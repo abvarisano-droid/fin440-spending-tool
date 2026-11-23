@@ -95,7 +95,7 @@ spending figures do not.
 - People made every scope and ship decision.
 
 ## Class check-ins (be ready for these questions)
-*These are what we said at the two check-ins, kept as history. Today's app: 5 pages, 105 tests,
+*These are what we said at the two check-ins, kept as history. Today's app: 5 pages, 137 tests,
 8 Proof checks; the Risk & CAPM page and the timing test were removed on Nov 19. Quote today's
 numbers, not these.*
 
@@ -129,6 +129,17 @@ numbers, not these.*
   - Excel showed `#NAME?`;
   - one Proof check was circular.
 - *What's left:* the presentation deck, and practice explaining each number.
+
+**Check-in with Dr. Van Alfen (Ashton and Jonathan)**
+- *His question:* Bloomberg or Yahoo Finance? **Yahoo Finance** (daily closes via `yfinance`;
+  the only outbound request is a ticker and a start date). Bank and card CSV exports both load.
+- *His suggestion:* let people type an exact dollar amount, simpler for the everyday person.
+  **Done (Nov 20):** "How much goes in" on Shadow and Roth: a percent of wants (default, the
+  suggestion: 25% of $614.12 rounds to $150) or an exact $ per month (bought on the 1st of each
+  month). One switch drives both pages. Example: $200/month puts in $1,200.00 over the six sample months.
+- *Also added (Taylor's suggestions):* split or rename a category, each new one flagged want or
+  need (Target out of Shopping into Home takes wants from $3,684.72 to $3,058.43), and ignore any
+  purchase (a gift for family) so it leaves every total. Plus a "Download the sample CSV" button.
 
 ## Chapter map (cite only covered chapters: 1, 2, 3, 5, 6, 7, 9, 11, 12)
 Since the Nov 19 cut, the app itself shows Ch 1, 2, 5, 7 and 12. Ch 6, 9 and 11 were the Risk &
