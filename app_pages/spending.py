@@ -182,7 +182,7 @@ with ui.section("category_editor", "Your categories"):
 options = list(dict.fromkeys(ALL_CATEGORIES + edits.ordered_categories(tx, list(wants_map()))))
 with st.expander("All transactions (change a category, or ignore a purchase)", key="all_tx"):
     edited = st.data_editor(
-        tx[["ignored", "date", "description", "amount", "category"]],
+        tx[["ignored", "description", "amount", "category", "date"]],  # key columns first for phones
         hide_index=True,
         disabled=["date", "description", "amount"],
         column_config={
@@ -195,6 +195,8 @@ with st.expander("All transactions (change a category, or ignore a purchase)", k
         },
         key="tx_editor",
     )
+    with st.container(key="swipe_hint_all_tx"):
+        st.caption(":material/swipe: Swipe the table sideways for more columns.")
     cats_changed = not edited["category"].equals(tx["category"])
     ignored_changed = not edited["ignored"].astype(bool).equals(tx["ignored"].astype(bool))
     if cats_changed or ignored_changed:

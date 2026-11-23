@@ -158,3 +158,15 @@ Append only, newest at the bottom. One entry per finished phase or cross-boundar
   option he suggested is the cd9b667 work; Yahoo Finance is the price source he asked about; card and
   bank statements both load (one amount column, or separate debit and credit).
 - **Tests:** 136 pass.
+
+## 2026-11-23, builder (claude): phone pass on the Nov 20 controls
+
+- **Checked at 390 wide** (sample data): sample download button, Split and Rename tabs, the All
+  transactions Ignore column, the Shadow and Roth "How much goes in" switch. 0 exceptions, no
+  page-level sideways scroll on any page.
+- **Fixed:** Roth inputs put the money column first, so on a phone "Per month" / the share slider
+  sits right under "How much goes in" instead of after the two age fields (desktop: money, ages,
+  return). All transactions columns now read Ignore, Merchant, Amount, Category, Date, with a
+  phone-only swipe hint `swipe_hint_all_tx` (covered by the existing `[class*="st-key-swipe_hint"]` rule).
+- **Designer:** add `swipe_hint_all_tx` to the DESIGN.md key list and swipe-hint rule.
+- Files: `app_pages/roth.py`, `app_pages/spending.py`. 136 tests pass.

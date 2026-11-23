@@ -44,7 +44,7 @@ with ui.section("roth_inputs"):
                              "the nearest \\$25. Exact $ per month: any amount. The Shadow page uses the "
                              "same choice.")
 
-    c1, c2, c3 = st.columns(3)
+    c2, c1, c3 = st.columns(3)  # money column first: on a phone the amount sits right under "How much goes in"
     with c1:
         current_age = st.number_input("Current age", 16, 80, 21, key="roth_age")
         retirement_age = st.number_input("Retirement age", 17, 90, 65, key="roth_retire")
