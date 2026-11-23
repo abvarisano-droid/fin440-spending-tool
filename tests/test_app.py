@@ -196,6 +196,14 @@ def test_ignored_purchase_leaves_every_total():
     assert at.metric[0].value == f"${3684.72 - amt:,.2f}"
 
 
+def test_proof_says_so_when_every_purchase_is_ignored():
+    at = _loaded()
+    at.session_state["transactions"] = at.session_state["transactions"].assign(ignored=True)
+    at.switch_page("app_pages/proof.py").run()
+    assert not at.exception and not at.error
+    assert any("No purchases left to check" in w.value for w in at.warning)
+
+
 def test_no_course_line_under_titles_and_links_on_proof():
     at = _loaded()
     for page in ("app_pages/spending.py", "app_pages/shadow.py", "app_pages/roth.py"):
