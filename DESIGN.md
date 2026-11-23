@@ -8,7 +8,7 @@ WEBSITE MAP: top nav (Upload, Spending breakdown, Shadow portfolio, Roth calcula
 
 Chosen direction (v4, 2026-11-19; v3 2026-11-18): **Liquid Glass v8, light, matched to the live Ashton Capes site** (`assets/glass.css`, `v8.css`, `kronos.css` on ashtoncapesvarisano.space; spec in second-brain `Resources/design/liquid-glass-v8.md`, Ashton: one look for every product). Cool paper with three faint static glows, frosted white glass cards, a floating glass header pill, display serif for titles and big numbers, Geist for body, one cyan accent with dark ink, teal text links. v2 (warm white and green) and v1 (serif ledger on cream) are retired; their layouts, keys and rules stay.
 
-**v4 redesign (2026-11-19, after Ashton's review of v3).** Same tokens, rebuilt from a ranked critique (HANDOFF). `styles.css` was rewritten from scratch as one ordered layer (v3 had three stacked layers overriding each other). What changed: branded header pill with the wordmark and a raised white pill for the current page; bigger serif titles (52px) with the course line as a teal glass chip and a 76ch lede; deeper glass (24px cards, 26px padding, three depth levels); the shadow value as a dark hero tile; soft cyan multiselect chips instead of solid teal blocks; glass `st.pills` with a cyan selected pill; `roth_mode` as a segmented control; quieter charts (legend on top, no axis domain or ticks, no x grid, single-teal ranked bars with rounded ends); KPI tiles two-up on a phone; the hover sheen sits behind card content so it never washes out text.
+**v4 redesign (2026-11-19, after Ashton's review of v3).** Same tokens, rebuilt from a ranked critique (HANDOFF). `styles.css` was rewritten from scratch as one ordered layer (v3 had three stacked layers overriding each other). What changed: branded header pill with the wordmark and a raised white pill for the current page; bigger serif titles (52px) with a 76ch lede (the teal course chip that sat under each title was removed on 2026-11-20; the FIN 440 chapter links now live in the Proof expander `proof_course`); deeper glass (24px cards, 26px padding, three depth levels); the shadow value as a dark hero tile; soft cyan multiselect chips instead of solid teal blocks; glass `st.pills` with a cyan selected pill; `roth_mode` as a segmented control; quieter charts (legend on top, no axis domain or ticks, no x grid, single-teal ranked bars with rounded ends); KPI tiles two-up on a phone; the hover sheen sits behind card content so it never washes out text.
 
 ## Layout alternatives (picked A)
 
@@ -34,7 +34,6 @@ Two families, like the site: display serif (`ui-serif, Georgia`, no font downloa
 | Page lede (first plain caption under a title) | Geist | 400 | 15.5px (14.5px phone), max 76ch | 0 | 1.6 |
 | Widget label | Geist | 500 | 14px | 0 | 1.4 |
 | Label (KPI labels) | Geist | 600 | 11px, uppercase | 0.13em | 1.3 |
-| Course line (`:material/school:` caption) | Geist | 500 | 12.5px, sentence case, teal, in a white glass chip with a teal 22% edge | 0 | 1.45 |
 | KPI value | serif | 400 | 34px (24px phone two-up; 46px / 36px on the shadow signature; 36px on the full-width first Roth tile on a phone) | -0.015em | 1.08 |
 | Header wordmark | serif | 400 | 20px (18px phone) | -0.02em | 1 |
 | Header "Menu" label (phone) | Geist | 500 | 14px | 0 | 1 |
@@ -55,7 +54,7 @@ Light only, like the site. Text pairs all pass WCAG AA, measured against the wor
 | KPI tile | white 62%, white edge, radius 18 | KPI wells | |
 | `text` (site `--ink`) | `#1A1D1B` | Body, headings, KPI values | 15.60:1 on bg, 14.23:1 on sky glow |
 | `muted` (site `--ink-muted`) | `#4F5752` | Captions, labels | 6.84:1 on bg, 6.24:1 on sky glow |
-| `accent` text (teal) | `#0A716C` | Links, course line, gains, focus, sliders, Roth growth, the signature on a gain | 4.89:1 on sky glow, 5.02:1 on mint, 5.36:1 on bg, 5.85:1 on white |
+| `accent` text (teal) | `#0A716C` | Links, gains, focus, sliders, Roth growth, the signature on a gain | 4.89:1 on sky glow, 5.02:1 on mint, 5.36:1 on bg, 5.85:1 on white |
 | `cyan` (site `--hi`) + ink | `#34E0D6` / `#0A1420` | Primary buttons (the one accent fill) | 11.27:1 |
 | ghost edge | `#C4C9C3` (hover `#8F958F`) | Secondary buttons, header Menu pill, uploader, expanders | |
 | `border` (site `--line`) | `#DCDFD8` | Widget hairlines | |
@@ -104,7 +103,7 @@ Sequential (teal ramp): `#EAFBFA` to `#19373F`, 10 stops in `config.toml`.
 - **Age axes start at the first age in the data** (no zero, no nice rounding), so the Roth charts do not open on an empty band from 20 to 22. `ui.chart` applies this to any chart whose x field is `age`; `ui.chart_fan` sets it directly.
 - **Chart toolbar hidden on touch screens**, where it covered card titles and could not be hovered away.
 - **Money in tables uses the `dollar` format** (`$6,963.81`, `-$219.61`); shares use one decimal; money inputs that are whole dollars use `%.0f`.
-- **Wide tables put the key numbers first and pin their label column**, and a swipe hint caption (`swipe_hint_{proof,compare,merchants}`) sits under each one. The hints show only at 640px and below; desktop tables fit, so CSS hides them above that.
+- **Wide tables put the key numbers first and pin their label column**, and a swipe hint caption (`swipe_hint_{proof,compare,merchants,all_tx}`) sits under each one. The hints show only at 640px and below; desktop tables fit, so CSS hides them above that.
 - **Proof table leads with Result** (`✓ Pass`), so a phone shows the verdict first; differences read `$0.00` / `-$1,779.75`, not scientific notation; the method for each check lives in an expander list.
 - **KPI wells share one height per row on desktop**; on a phone they stack at natural height.
 - **In-page links are ghost pills**; on a phone the Upload actions stack full width.
@@ -140,7 +139,7 @@ No scroll libraries, no grain overlay, no parallax. Streamlit reruns make cinema
 - Top `st.navigation` stays. The deploy button and the hosting toolbar actions are hidden in CSS; `client.toolbarMode = "minimal"`.
 - Empty state (no CSV yet): one `st.info` plus a page link to Upload. Caption weight, not a second hero.
 - Privacy line lives under the Upload title as `st.caption`. Repeat a one-line caption on Shadow (Yahoo Finance ticker only) and Roth (no income-limit check).
-- Lab pages (Spending, Shadow, Roth) put a FIN 440 / BKM chapter line first, with `:material/school:`. CSS paints that caption teal 500 (not muted). Upload and Proof have no school line.
+- No page puts a course line under its title (removed 2026-11-20). The FIN 440 / BKM chapter links, page by page, live in the Proof expander `proof_course`.
 - Streamlit usage telemetry is off: `[browser] gatherUsageStats = false` in `.streamlit/config.toml`. The only outbound request remains tickers, a start date, and the T-bill (`^IRX`) to Yahoo Finance.
 
 ---
@@ -154,7 +153,7 @@ Keyed containers already exist. CSS targets `.st-key-<key>`. Keep these keys sta
 Order, top to bottom:
 
 1. Title: "Upload your transactions". Caption: session-only privacy line.
-2. **`upload_source`**: file uploader, then "Use sample data" on the same block. It is the cyan primary until a file is chosen (deliberate, set in `upload.py`: with nothing uploaded it is the one next step), then drops to a ghost pill so "Load transactions" is the only cyan primary. Sample is still one click for the fictional CSV.
+2. **`upload_source`**: file uploader, then a horizontal row **`sample_actions`**: "Use sample data" and a ghost "Download the sample CSV" (`sample_csv_download`, the fictional file, so people can see the expected format or practice the upload). It is the cyan primary until a file is chosen (deliberate, set in `upload.py`: with nothing uploaded it is the one next step), then drops to a ghost pill so "Load transactions" is the only cyan primary. Sample is still one click for the fictional CSV.
 3. **`column_mapper`** (only after a real file): glass card, subheader "Check the columns", three columns (date/description | amount mode | sign). Preview table `raw_preview` directly under the card. Primary "Load transactions" under the preview.
 4. **`loaded_summary`**: glass card after a successful load. Subheader "Loaded". Nested **`loaded_kpis`**: three metrics (Purchases, Total spent, Date range). Caption with source name. Two actions in a horizontal row: page link to spending, "Clear data" as a ghost pill.
 
@@ -166,20 +165,21 @@ Empty: title, caption, `upload_source`, then `landing_preview`. No mapper, no su
 
 Order:
 
-1. Title. Course caption (`:material/school:` FIN 440 / BKM chapters). Then "Totals include only purchases unless you turn on transfers." Toggle "Include transfers and card payments" immediately under that (filter, not a card).
+1. Title. Then "Totals include only purchases unless you turn on transfers." Toggle "Include transfers and card payments" immediately under that (filter, not a card).
 2. **`spend_kpis`**: four metrics in one row: Total spent, Per month (avg), Discretionary, Discretionary share. The row container is unbordered; each metric is a glass KPI tile.
 3. Two-column row **3:2**: **`chart_by_category`** (bar, dollars on x, category on y) | **`table_by_category`** (totals + share progress). Top-aligned, each card as tall as its content (stretching the chart card to the table left ~120px of empty glass).
 4. **`chart_by_month`**: full-width stacked bars by month.
 5. **`top_merchants`**: top 10 table, full width. Merchant pinned, Category before Visits. Swipe hint `swipe_hint_merchants` under it (phone only).
-6. Expander **`all_tx`**: editable category column. Collapsed by default.
+6. **`category_editor`**: glass card, title "Your categories". Tabs "Split a category" (category, merchants to move, new name, an "It's a want" toggle, Split button) and "Rename a category" (category, new name, Rename button). Fields wrap at 640px; buttons are ghost pills.
+7. Expander **`all_tx`** ("All transactions (change a category, or ignore a purchase)"), collapsed by default. Editor `tx_editor` columns in order: Ignore (checkbox), Merchant (pinned), Amount, Category (editable), Date, so a phone sees the merchant and amount first. Swipe hint `swipe_hint_all_tx` under it (phone only). A muted caption counts ignored purchases.
 
 ### 3. Shadow portfolio (`app_pages/shadow.py`)
 
 This page holds the signature moment.
 
-1. Title. Course caption (Ch 2, 5, 7). Then: fractional shares, dividend-adjusted, no fees or taxes.
-2. **`shadow_controls`**: glass card. Ticker (1/3) and category multiselect (2/3).
-3. **`shadow_kpis`**: four metrics: You spent, **In {ticker} it'd be worth** (signature: the dark hero tile, 46px serif, 36px phone, full width and first on a phone; `#7FF0E8` on a gain, `#FFB4A6` on a loss, the delta chip carries the arrow), Annualized (XIRR), Priced as of. The second metric is the only oversized number in the product.
+1. Title. Then: fractional shares, dividend-adjusted, no fees or taxes.
+2. **`shadow_controls`**: glass card. `shadow_chip` pills, ticker (1/3) and wants multiselect (2/3), then "How much goes in": radio `shadow_invest_mode` (1/3, Percent of wants or Exact $ per month, shared with Roth) beside the share slider or the dollar input (2/3).
+3. **`shadow_kpis`**: four metrics: You spent (the label reads "You put in" when less than 100% of wants is invested, or in exact-$ mode), **In {ticker} it'd be worth** (signature: the dark hero tile, 46px serif, 36px phone, full width and first on a phone; `#7FF0E8` on a gain, `#FFB4A6` on a loss, the delta chip carries the arrow), Annualized (XIRR), Priced as of. The second metric is the only oversized number in the product.
 4. Skip-count `st.info` only when purchases sit after the latest close.
 5. **`chart_shadow`**: step-after line, spent vs shadow value. Spent series copper `#B0603A`, shadow series teal `#0A716C`.
 6. **`shadow_compare`**: full-width card under the signature chart. Title "Same purchases, four portfolios". 2 to 4 buy-and-hold lines on one plot (defaults: 100% VOO, 60/40 VOO/BND, 100% BND, 100% SCHD from `core.portfolios.PRESETS`). Color field `name` uses `ui.PORTFOLIO_COLORS`. This is a comparison, not a second signature: KPI values on this card stay at the 34px scale. Call `ui.chart`. Table `compare_table`: Portfolio pinned, Worth now and Gain first; swipe hint `swipe_hint_compare` (phone only).
@@ -188,8 +188,8 @@ This page holds the signature moment.
 
 ### 4. Roth IRA calculator (`app_pages/roth.py`)
 
-1. Title. Course caption (Ch 5). Then: real return = today's dollars; income limits unchecked.
-2. **`roth_inputs`**: glass card, three columns. Age/start | contribution source | rate (slider 6% to 10%, default 7%), convention, due, cap. Radio for contribution source; slider appears in-column when redirecting discretionary spending.
+1. Title. Then: real return = today's dollars; income limits unchecked.
+2. **`roth_inputs`**: glass card. Full width on top: the `roth_mode` segmented control (My spending / Enter my own); with My spending, the spending multiselect and "How much goes in" (radio `roth_invest_mode`, shared with Shadow). Then three columns, money first: share slider or Per month, then starting balance (and the suggestion caption) | current and retirement age | return (slider 6% to 10%, default 7%), convention, due, cap. On a phone the columns stack in that order, so the amount sits right under "How much goes in".
 3. **`roth_kpis`**: three metrics: Balance at {age}, You put in, Growth. Growth value is teal.
 4. Cap `st.info` only when the monthly amount exceeds the 2026 limit.
 5. **`roth_redirect`** (only when the data has wants spending): glass card, title "What your wants spending could become". One body line with the monthly wants average and the all-in balance in bold, then dataframe `redirect_table` (Plan, Balance at {age}, Per month; your plan row first when the source is a typed amount, then 25%, 50% and all of your wants), then a muted caption. The table sits inside the card: no own padding or hover lift. Numbers stay at body size; this is not a second signature.
@@ -214,16 +214,16 @@ Class topic: validation. Works with sample data; still `require_transactions` so
 
 Signatures stay stable: `section(key, title=None, border=True)`, `kpi_row(key, items)`, `chart(c, key=None)`, `chart_fan(...)`.
 
-- `page_header(title, *, course=None, lede=None)` (new in v4): keyed container `page_head` with `st.title`, the course chip (`course` is the chapter text; the helper adds `:material/school:`) and the lede caption. Pages adopt it through a builder request; until then CSS styles the plain title and captions the same way.
+- `page_header(title, *, course=None, lede=None)` (new in v4): keyed container `page_head` with `st.title` and the lede caption. `course` is kept for signature stability; no page passes it since the course line moved to Proof (2026-11-20).
 
 - `section`: keyed `st.container`. Glass card by default (`upload_source` passes `border=False`). Serif 400 h3 when `title` is set.
 - `kpi_row`: keyed container, equal `st.columns`, each `st.metric(..., border=True)`. CSS makes each a glass tile (top-aligned, 112px min) with serif 400 34px values; labels and deltas wrap, values never truncate. The shadow signature metric is wrapped as `.st-key-shadow_signature` (gain: `#7FF0E8`) or `.st-key-shadow_signature_down` (loss: `#FFB4A6`) and drawn as the dark hero tile, 46px. Roth growth (third `roth_kpis` value) is teal.
-- `chart`: Altair theme `spend_shadow` (also registered globally): legend on top (left, horizontal, 2 columns; line charts key with a short stroke, others with a dot), no view stroke, axis labels muted `#4F5752` 12px with 500 titles, y grid `#E3E9E8` only (no x grid), no axis domain or ticks except a hairline x domain, lines 2.25px with round caps, view clip off so long category labels stay whole, background transparent on the glass card. Field `series`: domain Spent (cumulative) then Value in {ticker}, range `SPENT` (`#B0603A`) / `SHADOW` (`#0A716C`). Field `part`: Contributions / Growth in `CONTRIBUTIONS` / `GROWTH`. Field `category`: pinned `CATEGORY_COLORS` (14 distinct fills); the scale domain is only categories present in the frame, so empty ones stay out of the legend. Custom categories (renamed or split on Spending) follow the built-ins in the domain, in order of first appearance, filled from `CUSTOM_CATEGORY_COLORS` (cerulean `#1B8FB5`, orange `#E0832F`, indigo `#3D3FA8`, wine `#7E1F3B`, emerald `#2A9D5C`, cycling past five). If `category` is on x or y, color is unset and the mark is a bar, `ui.chart` draws one teal `#0A716C` fill with 5px rounded bar ends and no legend (a ranked list: the axis already names each bar). Stacked category bars get a 1px white seam between segments. Field `name` or `portfolio`: `PORTFOLIO_COLORS` (VOO teal, 60/40 blue, BND muted, SCHD plum, SPY ink). An x field named `age` gets a tight scale (no zero, no nice). Named constants: `ui.SPENT`, `ui.SHADOW`, `ui.CONTRIBUTIONS`, `ui.GROWTH`, `ui.ACCENT`, `ui.MUTED`, `ui.PORTFOLIO_COLORS`, `ui.MARKET_NAMES`. Color encodings set a 2-column wrapping legend.
+- `chart`: Altair theme `spend_shadow` (also registered globally): legend on top (left, horizontal, 2 columns; line charts key with a short stroke, others with a dot), no view stroke, axis labels muted `#4F5752` 12px with 500 titles, y grid `#E3E9E8` only (no x grid), no axis domain or ticks except a hairline x domain, lines 2.25px with round caps, view clip off so long category labels stay whole, background transparent on the glass card. Field `series`: domain Spent (cumulative) then Value in {ticker}, range `SPENT` (`#B0603A`) / `SHADOW` (`#0A716C`). Field `part`: Contributions / Growth in `CONTRIBUTIONS` / `GROWTH`. Field `category`: pinned `CATEGORY_COLORS` (14 distinct fills); the scale domain is only categories present in the frame, so empty ones stay out of the legend. Custom categories (renamed or split on Spending) follow the built-ins in the domain, in order of first appearance, filled from `CUSTOM_CATEGORY_COLORS` (cerulean `#1B8FB5`, pumpkin `#D35400` (3.82:1 on paper; was `#E0832F` at 2.58:1), indigo `#3D3FA8`, wine `#7E1F3B`, emerald `#2A9D5C`, cycling past five). If `category` is on x or y, color is unset and the mark is a bar, `ui.chart` draws one teal `#0A716C` fill with 5px rounded bar ends and no legend (a ranked list: the axis already names each bar). Stacked category bars get a 1px white seam between segments. Field `name` or `portfolio`: `PORTFOLIO_COLORS` (VOO teal, 60/40 blue, BND muted, SCHD plum, SPY ink). An x field named `age` gets a tight scale (no zero, no nice). Named constants: `ui.SPENT`, `ui.SHADOW`, `ui.CONTRIBUTIONS`, `ui.GROWTH`, `ui.ACCENT`, `ui.MUTED`, `ui.PORTFOLIO_COLORS`, `ui.MARKET_NAMES`. Color encodings set a 2-column wrapping legend.
 - Extra helpers: `chart_fan(percentiles_df, key=...)` (Roth). `chart_histogram`, `chart_risk_return` and `chart_sml` stay in `ui.py` for the kept engines but no page calls them since the Risk and Timing test pages were removed (2026-11-19). Pages pass engine frames; they do not restyle these.
 - Primary button: cyan `#34E0D6` pill with `#0A1420` ink, 600. "Use sample data" is primary until a file is chosen. Secondary / "Use sample data" after a file / "Clear data" / in-page `stPageLink`: frosted ghost pills, `#C4C9C3` edge, ink text, 44px tall. Download (`proof_xlsx`) is primary.
 - `st.pills` (`shadow_chip`): glass pills, 38px (44px phone); the picked one fills cyan with ink. Multiselect chips: cyan 20% glass, teal 28% edge, ink text. `roth_mode` radio: a segmented control (grey track, the selected option a raised white pill; full width on a phone); other radios stay native, with a 2px `#7A817B` ring when unselected. Toggles: teal track when on, `#7A817B` track with a white knob when off. Multiselects wrap every chip onto as many lines as needed at every width (no one-line strip, no inner scroll, no max height).
 - Fields: 44px, white 86%, `#8F958F` edge, teal edge plus a 3px halo on focus. File dropzone: 1.5px dashed `#9AA19B`, radius 18, 96px tall (88px phone), teal edge on hover.
-- `st.caption` for helper copy. Course lines with `:material/school:` are teal 500 (`[aria-label="school icon"]`); other captions stay muted. `st.info` for the empty-upload pointer and skip/cap notices only.
+- `st.caption` for helper copy, muted. (The teal `:material/school:` course-line rule in CSS is dormant: no page draws one.) `st.info` for the empty-upload pointer and skip/cap notices only.
 - Tables: header `#F4F8FA`, cell lines `#E6EBE8`, a soft outer edge (ink 8%), radius 14, tabular nums. Expanders: glass rows (18px radius); inside a card they become a quieter paper inset.
 
 ---
@@ -232,9 +232,9 @@ Signatures stay stable: `section(key, title=None, border=True)`, `kpi_row(key, i
 
 `core/state.load_styles()` injects `styles.css` through `st.html`, so the file must never contain a `<` followed by a letter (the sanitizer drops the whole stylesheet). Target these keys:
 
-`upload_source`, `column_mapper`, `loaded_summary`, `loaded_kpis`, `loaded_actions`, `spend_kpis`, `chart_by_category`, `table_by_category`, `chart_by_month`, `top_merchants`, `shadow_controls`, `shadow_kpis`, `chart_shadow`, `shadow_compare`, `roth_inputs`, `roth_kpis`, `chart_roth`, `roth_mc_controls`, `chart_roth_fan`, `roth_mc_kpis`, `roth_redirect`, `landing_preview`, `proof_checks`, `proof_download`, `proof_process`, `swipe_hint_proof`, `swipe_hint_compare`, `swipe_hint_merchants`.
+`upload_source`, `column_mapper`, `loaded_summary`, `loaded_kpis`, `loaded_actions`, `spend_kpis`, `chart_by_category`, `table_by_category`, `chart_by_month`, `top_merchants`, `shadow_controls`, `shadow_kpis`, `chart_shadow`, `shadow_compare`, `roth_inputs`, `roth_kpis`, `chart_roth`, `roth_mc_controls`, `chart_roth_fan`, `roth_mc_kpis`, `roth_redirect`, `landing_preview`, `proof_checks`, `proof_download`, `proof_process`, `proof_course`, `sample_actions`, `category_editor`, `swipe_hint_proof`, `swipe_hint_compare`, `swipe_hint_merchants`, `swipe_hint_all_tx`.
 
-Plus expanders `all_tx`, `shadow_ledger`, `roth_math`, `proof_how`, tables `raw_preview`, `cat_table`, `top_table`, `tx_editor`, `ledger_table`, `roth_table`, `redirect_table`, `compare_table`, `proof_table`, download `proof_xlsx`, and signature wraps `shadow_signature` / `shadow_signature_down`. `proof_download` stays unbordered. Dataframe keys (`redirect_table`, `compare_table`, `proof_table`) sit inside cards: they do not get their own padding or hover lift. Course captions have no widget key: CSS targets `[data-testid="stCaptionContainer"]:has([aria-label="school icon"])` (Streamlit 1.64 tags captions `stCaptionContainer`). The phone menu button is `[data-testid="stHeader"] [data-testid="stExpandSidebarButton"]`.
+Plus expanders `all_tx`, `shadow_ledger`, `roth_math`, `proof_how`, tables `raw_preview`, `cat_table`, `top_table`, `tx_editor`, `ledger_table`, `roth_table`, `redirect_table`, `compare_table`, `proof_table`, download `proof_xlsx`, radios `shadow_invest_mode` / `roth_invest_mode` ("How much goes in"), and signature wraps `shadow_signature` / `shadow_signature_down`. `proof_download` stays unbordered. Dataframe keys (`redirect_table`, `compare_table`, `proof_table`) sit inside cards: they do not get their own padding or hover lift. Streamlit 1.64 tags captions `stCaptionContainer`. The phone menu button is `[data-testid="stHeader"] [data-testid="stExpandSidebarButton"]`.
 
 ---
 
@@ -264,11 +264,11 @@ Checked against the running app at 1280px and 390px (sample data, fictional), wa
 
 - [x] Exactly one signature moment: yes. Shadow "it'd be worth" is the only dark tile and the only 46px (36px phone) number; Roth MC and compare stay at 34px.
 - [x] Three layout alternatives compared: yes. Liquid Glass v8 light shipped; Night desk and Split studio parked.
-- [x] Type scale pinned: yes. Table in Type: serif 400 h1 52px (36px phone) -0.03em, h2 30px, h3 22px, KPI 34px, signature 46px, Geist body 16px, lede 15.5px, captions 14px, labels 11px uppercase .13em, course chip 12.5px sentence case.
+- [x] Type scale pinned: yes. Table in Type: serif 400 h1 52px (36px phone) -0.03em, h2 30px, h3 22px, KPI 34px, signature 46px, Geist body 16px, lede 15.5px, captions 14px, labels 11px uppercase .13em.
 - [x] Motion in numbers: yes. Page-enter 420ms / 8px with 30ms stagger, card lift 300ms / 3px, tile lift 2px, primary lift 200ms / 2px, sheen 160ms, press scale 0.98, stale fade 250ms, easing `cubic-bezier(0.2, 0.8, 0.2, 1)`.
 - [x] Transform and opacity only: yes. Motion is transform and opacity; colors and shadows change without moving layout.
 - [x] Reduced-motion fallback: yes. Transitions, lifts, presses, sheen transition, entrance animation and smooth scroll all off. Reduced-transparency gives solid white glass; more-contrast darkens the edges.
 - [x] No 3D; one quiet video: yes. The Upload `landing_preview` tutorial starts muted, plays once (no loop), sits inside a glass card and leaves once a file is picked or data loads. No cinematic hero; under reduced motion the reduced-motion rules still drop every CSS transition and lift (the video is user content with its own controls).
 - [x] Mobile-first wrap: yes. Columns wrap at 640px. 390px: full-width 44px buttons, KPI tiles two-up, title clears the header pill, no page-level sideways scroll, wide tables scroll inside their card with a swipe hint, nav is a labeled Menu pill.
-- [ ] Lighthouse 95 / CLS 0.00: no. Streamlit is not Lighthouse-clean. Contrast passes AA on the worst glow: text 14.23, muted 6.24, teal 4.89, red 5.83, cyan ink 11.27; course chip teal 5.59; hero label 5.72, gain 6.93, loss 5.51 (worst case, on the glow); nav links 7.45; chip ink 16.3; field edges 3.06 (non-text). Focus: 2px teal outline, 3px offset, plus a 3px halo on buttons, pills and fields. Light fills (fan outer, Other, Entertainment gold) are never text and the fan carries a teal edge.
+- [ ] Lighthouse 95 / CLS 0.00: no. Streamlit is not Lighthouse-clean. Contrast passes AA on the worst glow: text 14.23, muted 6.24, teal 4.89, red 5.83, cyan ink 11.27; hero label 5.72, gain 6.93, loss 5.51 (worst case, on the glow); nav links 7.45; chip ink 16.3; field edges 3.06 (non-text). Focus: 2px teal outline, 3px offset, plus a 3px halo on buttons, pills and fields. Custom category fills clear 3:1 on paper (cerulean 3.41, pumpkin 3.82, indigo 7.79, wine 8.98, emerald 3.17). Light fills (fan outer, Other, Entertainment gold) are never text and the fan carries a teal edge.
 - [x] Specific decision: yes. Ashton's own site system (Liquid Glass v8 light, matched to the live site assets), not a default dashboard.

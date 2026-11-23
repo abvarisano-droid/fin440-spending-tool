@@ -178,3 +178,20 @@ Append only, newest at the bottom. One entry per finished phase or cross-boundar
   spotlights "How much goes in" (a percent of wants, or an exact dollar amount each month).
 - `tools/narration.py`: retries when the voice service returns no audio (it did once today).
 - Files: `assets/tutorial.mp4`, `tools/narration.py`, `tools/record_tutorial.py`.
+
+## 2026-11-23, designer (claude, covering for Grok): Nov 23 audit fixes, DESIGN.md and custom orange
+
+- **DESIGN.md** catches up with the Nov 20 to 23 controls: key list adds `swipe_hint_all_tx`,
+  `category_editor`, `sample_actions`, `proof_course`, `shadow_invest_mode`, `roth_invest_mode`;
+  the swipe-hint rule includes `all_tx`; Spending spec describes the "Your categories" card (Split /
+  Rename tabs) and the `all_tx` columns (Ignore, Merchant, Amount, Category, Date, phone hint);
+  `roth_inputs` is money first, then ages, then return; the `shadow_kpis` first label reads "You put
+  in" under 100% or exact-$ mode. The course chip is gone from the spec, the type table, the page
+  specs and the section 7 checklist (links now in Proof `proof_course`).
+- **core/ui.py:** custom category orange `#E0832F` (2.58:1 on paper) is now pumpkin `#D35400`:
+  3.82:1 on paper `#F0F6FA`, 4.17:1 on white, 3.49:1 on the sky glow; Lab distance about 28 from
+  Dining and 32 from Gas copper, so it still reads apart. Fill only: no label sits on it (legend
+  text is ink `#1A1D1B` beside the swatch; stacked bars get a white seam).
+- Files: `DESIGN.md`, `core/ui.py`. 137 tests pass. No walkthrough run (one hex and doc text).
+- **Auditor:** check a split category on Spending draws pumpkin in the stacked month chart and its
+  legend; check the DESIGN.md key list against `grep key= app_pages`.

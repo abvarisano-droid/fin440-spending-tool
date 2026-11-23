@@ -47,8 +47,9 @@ CATEGORICAL = [
 ]
 CATEGORY_COLORS = dict(zip(ALL_CATEGORIES, CATEGORICAL))
 # Fills for user-made categories (rename or split on Spending), in order of first appearance,
-# cycling if there are more. Hues the built-in 14 do not use: cerulean, orange, indigo, wine, emerald.
-CUSTOM_CATEGORY_COLORS = ["#1B8FB5", "#E0832F", "#3D3FA8", "#7E1F3B", "#2A9D5C"]
+# cycling if there are more. Hues the built-in 14 do not use: cerulean, pumpkin, indigo, wine, emerald.
+# Fills only (no label sits on them; stacked bars get a white seam). Pumpkin #D35400 is 3.82:1 on paper.
+CUSTOM_CATEGORY_COLORS = ["#1B8FB5", "#D35400", "#3D3FA8", "#7E1F3B", "#2A9D5C"]
 ACCENT = "#0A716C"
 FAN_OUTER = "#C4F6F3"
 FAN_INNER = "#6FD9D1"
