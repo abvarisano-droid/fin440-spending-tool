@@ -282,7 +282,8 @@ def tutorial(browser, video_dir, clips):
     d.chip(3, "Spending")
     d.line("spending")
     d.spot(".st-key-spend_kpis", settle=2200)
-    d.spot(".st-key-chart_by_category")
+    d.spot(".st-key-chart_by_category", settle=1200)
+    d.spot(".st-key-category_editor")
     d.wait_out()
 
     # 4. shadow
@@ -312,7 +313,8 @@ def tutorial(browser, video_dir, clips):
     d.load(".st-key-roth_mc_kpis")
     d.chip(5, "Roth calculator")
     d.line("roth")
-    d.spot(".st-key-roth_inputs")
+    d.spot(".st-key-roth_inputs", settle=2400)
+    d.spot(".st-key-roth_invest_mode", pad=14)
     d.wait_out()
     d.line("redirect")
     d.spot(".st-key-roth_redirect")

@@ -21,13 +21,14 @@ LINES = {
     "loaded": "Your file stays in this browser tab. Nothing is saved, and nothing is sent anywhere. "
               "No file handy? The sample data works just as well.",
     "spending": "First, your spending breakdown. What you spent, your monthly average, "
-                "and how much went to wants, like dining out and shopping.",
+                "and how much went to wants, like dining out and shopping. "
+                "You can split or rename a category, or ignore a one-off, like a gift.",
     "shadow": "Now the fun part. The shadow portfolio pretends every purchase bought an index fund "
               "that same day, and shows what it would be worth today.",
     "compare": "Tap a fund to try it, and see four mixes side by side. "
                "Every dollar you spend is a dollar you could put to work.",
     "roth": "The Roth calculator starts from your own spending. What you spent on wants becomes "
-            "your starting balance, and it suggests a monthly amount that fits how you spend.",
+            "your starting balance. Then put in a percent of your wants, or an exact dollar amount each month.",
     "redirect": "And this is where your coffee habit turns into a retirement number.",
     "proof": "Finally, Proof. The key numbers are rechecked against independent math, "
              "and you can download the Excel workbook to check them yourself.",
@@ -37,7 +38,14 @@ LINES = {
 
 async def _speak(text: str, path: str) -> None:
     import edge_tts
-    await edge_tts.Communicate(text, VOICE, rate=RATE).save(path)
+    for attempt in range(4):  # the voice service now and then answers with no audio; a retry fixes it
+        try:
+            await edge_tts.Communicate(text, VOICE, rate=RATE).save(path)
+            return
+        except edge_tts.exceptions.NoAudioReceived:
+            if attempt == 3:
+                raise
+            await asyncio.sleep(2)
 
 
 def duration(path: str) -> float:

@@ -170,3 +170,11 @@ Append only, newest at the bottom. One entry per finished phase or cross-boundar
   phone-only swipe hint `swipe_hint_all_tx` (covered by the existing `[class*="st-key-swipe_hint"]` rule).
 - **Designer:** add `swipe_hint_all_tx` to the DESIGN.md key list and swipe-hint rule.
 - Files: `app_pages/roth.py`, `app_pages/spending.py`. 136 tests pass.
+
+## 2026-11-23, builder (claude): tutorial re-recorded for the Nov 20 features
+
+- New `assets/tutorial.mp4`: 107 s, 8.2 MB, 1920x1080. Headers have no course line; the Spending
+  step now spotlights "Your categories" (line adds split, rename, ignore a one-off); the Roth step
+  spotlights "How much goes in" (a percent of wants, or an exact dollar amount each month).
+- `tools/narration.py`: retries when the voice service returns no audio (it did once today).
+- Files: `assets/tutorial.mp4`, `tools/narration.py`, `tools/record_tutorial.py`.
