@@ -15,8 +15,35 @@ MAX_NAME = 30
 
 
 def ensure_columns(df: pd.DataFrame) -> pd.DataFrame:
-    """Older frames (or a fresh upload) get an all-False `ignored` column."""
-    return df if "ignored" in df.columns else df.assign(ignored=False)
+    """Older frames (or a fresh upload) get all-False `ignored` and `not_want` columns.
+
+    `not_want` marks a purchase the user unticked from wants (a Shopping row that was really a
+    need). It still counts as spending; it just isn't shadowed or redirected."""
+    for col in ("ignored", "not_want"):
+        if col not in df.columns:
+            df = df.assign(**{col: False})
+    return df
+
+
+def _rewant(out: pd.DataFrame, wants_map: dict[str, bool]) -> pd.DataFrame:
+    """discretionary = the category's want flag, minus rows the user unticked."""
+    out["discretionary"] = (out["category"].map(lambda c: is_want(c, wants_map)).astype(bool)
+                            & ~out["not_want"].astype(bool))
+    return out
+
+
+def set_wants(df: pd.DataFrame, wants: pd.Series, wants_map: dict[str, bool]) -> pd.DataFrame:
+    """Apply the Want checkboxes (aligned by position). Unticking a want marks it `not_want`;
+    ticking it again clears that. Needs stay needs (move them with a split instead)."""
+    out = ensure_columns(df).copy()
+    base = out["category"].map(lambda c: is_want(c, wants_map)).astype(bool)
+    out["not_want"] = (base & ~pd.Series(wants, index=out.index).astype(bool)).values
+    return _rewant(out, wants_map)
+
+
+def unticked(df: pd.DataFrame) -> pd.Series:
+    """Rows the user unticked from wants (all False on frames without the column)."""
+    return df["not_want"].astype(bool) if "not_want" in df.columns else pd.Series(False, index=df.index)
 
 
 def is_want(category: str, wants_map: dict[str, bool]) -> bool:
@@ -59,10 +86,11 @@ def set_ignored(df: pd.DataFrame, ignored: pd.Series) -> pd.DataFrame:
 
 def recategorize(df: pd.DataFrame, categories: pd.Series, wants_map: dict[str, bool]) -> pd.DataFrame:
     """Replace the categories (aligned by position) and recompute wants from them."""
-    out = df.copy()
-    out["category"] = pd.Series(categories).values
-    out["discretionary"] = out["category"].map(lambda c: is_want(c, wants_map)).astype(bool)
-    return out
+    out = ensure_columns(df).copy()
+    new = pd.Series(categories, index=out.index)
+    out.loc[new != out["category"], "not_want"] = False  # a new category starts from its own flag
+    out["category"] = new.values
+    return _rewant(out, wants_map)
 
 
 def rename_category(df: pd.DataFrame, old: str, new: str,
@@ -78,11 +106,11 @@ def rename_category(df: pd.DataFrame, old: str, new: str,
     merging = new in set(df["category"]) or new in ALL_CATEGORIES or new in wants_map
     if not merging:
         wants_map[new] = is_want(old, wants_map)
-    out = df.copy()
+    out = ensure_columns(df).copy()
     rows = out["category"] == old
     out.loc[rows, "category"] = new
-    out.loc[rows, "discretionary"] = is_want(new, wants_map)
     wants_map.pop(old, None)
+    out = _rewant(out, wants_map)
     return out, wants_map
 
 
@@ -100,7 +128,7 @@ def split_category(df: pd.DataFrame, source: str, merchants: list[str], new: str
         raise ValueError(f"None of those merchants are in {source}.")
     wants_map = dict(wants_map)
     wants_map[new] = bool(want)
-    out = df.copy()
+    out = ensure_columns(df).copy()
     out.loc[rows, "category"] = new
-    out.loc[rows, "discretionary"] = bool(want)
-    return out, wants_map
+    out.loc[rows, "not_want"] = False  # moved rows take the new category's flag
+    return _rewant(out, wants_map), wants_map

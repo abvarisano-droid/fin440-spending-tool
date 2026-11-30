@@ -3,7 +3,7 @@ import pandas as pd
 import streamlit as st
 
 from core import invest, lab, ui
-from core.edits import want_categories
+from core.edits import unticked, want_categories
 from core.portfolios import PRESETS
 from core.prices import clean_ticker, fetch_adjusted_close, fetch_many
 from core.shadow import build_shadow
@@ -58,7 +58,7 @@ ticker = clean_ticker(raw_ticker)
 if ticker is None:
     st.error("That doesn't look like a ticker. Use letters, numbers, dots or dashes.")
     st.stop()
-spend = tx[tx["category"].isin(cats)]
+spend = tx[tx["category"].isin(cats) & ~unticked(tx)]  # unticked wants stay out
 if spend.empty:
     st.warning("Pick at least one category.")
     st.stop()

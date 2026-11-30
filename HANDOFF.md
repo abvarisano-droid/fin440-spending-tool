@@ -196,3 +196,20 @@ Append only, newest at the bottom. One entry per finished phase or cross-boundar
 - **Auditor:** check a split category on Spending draws pumpkin in the stacked month chart and its
   legend; check the DESIGN.md key list against `grep key= app_pages`.
 - 2026-11-20 grok: Ashton: this is a personal tool, so Risk vs CAPM / SML stays gone (page already removed 2026-11-19). Do not put beta, alpha, or the security market line on Compare or Shadow. Timing-as-a-module on Shadow is still optional if we want a luck read of their own dates; that is personal, not CAPM. Next spice if we build: story card after load, merchant roast, skip-it slider.
+
+## 2026-11-30, builder (claude), branch feat/playground: Playground page, untick a want
+
+- **Playground** (`app_pages/playground.py`, `core/playground.py`, nav between Roth and Proof): no file
+  needed. Race some ETFs: practice money (lump sum on a start date 1 to 10 years back, plus an amount on
+  the 1st of each month after it) through up to 4 funds on real Yahoo prices, line chart vs money put in,
+  winner callout, worth / gain / return / XIRR table. Grow a Roth: one monthly amount at 5%, 7% and a
+  fund's own 10-year CAGR (labelled as the past, not a promise). Keys: `play_controls`, `play_funds`,
+  `play_period`, `play_kpis`, `play_chart`, `play_roth_controls`, `play_roth_fund`, `play_roth_kpis`,
+  `play_roth_chart`.
+- **Untick a want** (Ashton): All transactions has a **Want** checkbox per row. Unticking sets
+  `not_want`; the row stays spending but leaves Shadow, Roth (My spending start) and Proof wants.
+  Survives renames; a category change or a split resets it. Ticking a need does nothing (split it into
+  a want category instead). Caption counts unticked purchases.
+- Tests: 150 pass. Auditor: sample, untick STARBUCKS $4.86 on May 1 gives wants $3,679.86 and total
+  spent still $6,963.81; Playground 5 years, $1,000 + $100/month = $7,000 put in.
+- Not merged to main: Ashton reviews the branch first (presentation day).

@@ -77,3 +77,28 @@ def test_recategorize_uses_custom_flags():
                                                "Transfers & Payments"]), {"Clothing": True, "Home": False})
     assert list(out["discretionary"]) == [True, False, True, False, False]
     assert edits.ordered_categories(out) == ["Transfers & Payments", "Groceries", "Shopping", "Clothing", "Home"]
+
+
+def test_untick_a_want_keeps_it_as_spending():
+    # untick the first TARGET row ($20): wants drop from 100 to 80, spending stays 640
+    out = edits.set_wants(_tx(), pd.Series([True, False, True, False, False]), {})
+    assert list(out["not_want"]) == [False, True, False, False, False]
+    assert out.loc[out["discretionary"], "amount"].sum() == 80.0
+    assert spending_only(out)["amount"].sum() == 140.0
+    assert list(edits.unticked(out)) == [False, True, False, False, False]
+
+
+def test_ticking_a_need_does_nothing():
+    out = edits.set_wants(_tx(), pd.Series([True, True, True, True, False]), {})   # KROGER ticked
+    assert not out["not_want"].any() and not out.loc[3, "discretionary"]
+
+
+def test_untick_survives_a_rename_but_not_a_category_change_or_split():
+    out = edits.set_wants(_tx(), pd.Series([False, True, True, False, False]), {})  # untick NIKE
+    renamed, m = edits.rename_category(out, "Shopping", "Retail", {})
+    assert not renamed.loc[0, "discretionary"] and renamed.loc[1, "discretionary"]
+    moved = edits.recategorize(out, pd.Series(["Shopping", "Shopping", "Groceries", "Groceries",
+                                               "Transfers & Payments"]), {})
+    assert not moved.loc[0, "discretionary"]                 # same category: still unticked
+    split, _ = edits.split_category(out, "Shopping", ["NIKE"], "Clothing", True, {})
+    assert split.loc[0, "discretionary"] and not split.loc[0, "not_want"]   # moved: takes Clothing's flag

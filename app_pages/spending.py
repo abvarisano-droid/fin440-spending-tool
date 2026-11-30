@@ -27,6 +27,11 @@ if n_ignored:
     st.caption(f":material/visibility_off: {n_ignored} ignored purchase(s), "
                f"\\${tx.loc[tx['ignored'], 'amount'].sum():,.2f}, left out of every total and page. "
                "Untick them under All transactions to count them again.")
+unticked_rows = edits.unticked(df)
+if unticked_rows.any():
+    st.caption(f":material/remove_done: {int(unticked_rows.sum())} purchase(s) unticked from wants, "
+               f"\\${df.loc[unticked_rows, 'amount'].sum():,.2f}: still spending, "
+               "but not shadowed or redirected. Tick them again under All transactions.")
 
 months = max(df["date"].dt.to_period("M").nunique(), 1)
 total = df["amount"].sum()
@@ -180,14 +185,18 @@ with ui.section("category_editor", "Your categories"):
         st.button("Rename", icon=":material/edit:", key="rename_btn", on_click=_rename)
 
 options = list(dict.fromkeys(ALL_CATEGORIES + edits.ordered_categories(tx, list(wants_map()))))
-with st.expander("All transactions (change a category, or ignore a purchase)", key="all_tx"):
+with st.expander("All transactions (change a category, untick a want, or ignore a purchase)", key="all_tx"):
     edited = st.data_editor(
-        tx[["ignored", "description", "amount", "category", "date"]],  # key columns first for phones
+        tx[["ignored", "discretionary", "description", "amount", "category", "date"]],  # key columns first for phones
         hide_index=True,
         disabled=["date", "description", "amount"],
         column_config={
             "ignored": st.column_config.CheckboxColumn(
                 "Ignore", help="Tick to leave a purchase out of every total, like a gift for family."),
+            "discretionary": st.column_config.CheckboxColumn(
+                "Want", help="Ticked rows are wants: the Shadow portfolio invests them and the Roth redirects "
+                             "them. Untick one that was really a need. To make a need a want, split it into "
+                             "a want category above."),
             "date": st.column_config.DateColumn("Date"),
             "description": "Merchant",
             "amount": st.column_config.NumberColumn("Amount", format="dollar"),
@@ -199,11 +208,14 @@ with st.expander("All transactions (change a category, or ignore a purchase)", k
         st.caption(":material/swipe: Swipe the table sideways for more columns.")
     cats_changed = not edited["category"].equals(tx["category"])
     ignored_changed = not edited["ignored"].astype(bool).equals(tx["ignored"].astype(bool))
-    if cats_changed or ignored_changed:
+    wants_changed = not edited["discretionary"].astype(bool).equals(tx["discretionary"].astype(bool))
+    if cats_changed or ignored_changed or wants_changed:
         updated = tx
         if cats_changed:
             updated = edits.recategorize(updated, edited["category"], wants_map())
         if ignored_changed:
             updated = edits.set_ignored(updated, edited["ignored"])
+        if wants_changed and not cats_changed:  # a category change resets that row's want flag
+            updated = edits.set_wants(updated, edited["discretionary"], wants_map())
         set_transactions(updated, SOURCE)
         st.rerun()

@@ -1,5 +1,6 @@
 """Headless smoke test of every page. The shadow page needs network for prices."""
 from streamlit.testing.v1 import AppTest
+from core import edits
 
 
 def _loaded():
@@ -243,3 +244,22 @@ def test_playground_guards():
     assert any("lump sum, a monthly" in e.value for e in at.error)
     at.number_input(key="play_roth_age").set_value(70).run()
     assert any("Retire at must be after" in e.value for e in at.error)
+
+
+def test_unticked_want_leaves_shadow_and_roth_but_stays_spending():
+    at = _loaded()
+    tx = edits.ensure_columns(at.session_state["transactions"])
+    row = tx.index[tx["description"] == "AMAZON.COM*MK12"][0]
+    amt = float(tx.loc[row, "amount"])
+    wants = tx["discretionary"].copy()
+    wants.loc[row] = False
+    at.session_state["transactions"] = edits.set_wants(tx, wants, {})
+    at.switch_page("app_pages/spending.py").run()
+    assert not at.exception and not at.error
+    assert at.metric[0].value == "$6,963.81"                          # still spending
+    assert at.metric[2].value == f"${3684.72 - amt:,.2f}"             # but not a want
+    assert any("1 purchase(s) unticked from wants" in c.value for c in at.caption)
+    at.switch_page("app_pages/shadow.py").run()
+    assert at.metric[0].value == f"${3684.72 - amt:,.2f}"
+    at.switch_page("app_pages/roth.py").run()
+    assert at.number_input(key="roth_start_sp").value == round(3684.72 - amt, 2)

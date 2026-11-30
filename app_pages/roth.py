@@ -2,7 +2,7 @@ import altair as alt
 import streamlit as st
 
 from core import invest, montecarlo, tvm, ui
-from core.edits import ordered_categories, want_categories
+from core.edits import ordered_categories, unticked, want_categories
 from core.prices import clean_ticker, fetch_history
 from core.state import discretionary_monthly, get_transactions, spending_only
 from core.suggest import first_year_over, monthly_from_share, starting_room, suggest_monthly
@@ -36,7 +36,7 @@ with ui.section("roth_inputs"):
             st.warning("Pick at least one category.")
             st.stop()
         months = max(spend["date"].dt.to_period("M").nunique(), 1)
-        picked_total = float(spend.loc[spend["category"].isin(cats), "amount"].sum())
+        picked_total = float(spend.loc[spend["category"].isin(cats) & ~unticked(spend), "amount"].sum())
         wants_monthly = picked_total / months
         sugg = suggest_monthly(wants_monthly)
         invest_mode = invest.mode_radio(
