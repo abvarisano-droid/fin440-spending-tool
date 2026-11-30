@@ -17,6 +17,7 @@ page = st.navigation(
         st.Page("app_pages/spending.py", title="Spending breakdown", icon=":material/pie_chart:"),
         st.Page("app_pages/shadow.py", title="Shadow portfolio", icon=":material/trending_up:"),
         st.Page("app_pages/roth.py", title="Roth calculator", icon=":material/savings:"),
+        st.Page("app_pages/playground.py", title="Playground", icon=":material/sports_esports:"),
         st.Page("app_pages/proof.py", title="Proof", icon=":material/verified:"),
     ],
     position="top",

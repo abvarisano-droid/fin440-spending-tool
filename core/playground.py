@@ -1,0 +1,72 @@
+"""Playground: invest practice money (no spending file needed) and watch it grow.
+
+ETFs: a lump sum on the start date plus an optional amount on the 1st of every month after it,
+priced with the same rules as the shadow portfolio (core/shadow.py): each buy fills at the first
+close on or after its date, adjusted closes (dividends reinvested), fractional shares, no fees.
+
+Roth: the same TVM engine as the Roth page (core/tvm.py), run at a few annual returns so the
+graph shows how much the rate matters. One of them is a fund's own 10-year pace (CAGR).
+"""
+
+from __future__ import annotations
+
+import pandas as pd
+
+from core.shadow import ShadowResult, build_shadow
+
+PERIODS = {"1 year": 1, "3 years": 3, "5 years": 5, "10 years": 10}
+FUNDS = {"VOO": "S&P 500", "SCHD": "Dividend", "QQQ": "Nasdaq 100", "BND": "Bonds", "XLV": "Health care",
+         "GLD": "Gold"}
+MAX_FUNDS = 4
+PUT_IN = "Money put in"
+CAUTIOUS, TYPICAL = 0.05, 0.07
+
+
+def start_date(years: int, today: pd.Timestamp | None = None) -> pd.Timestamp:
+    """The day `years` ago from today (the lump sum's date)."""
+    today = (today or pd.Timestamp.today()).normalize()
+    return today - pd.DateOffset(years=years)
+
+
+def practice_buys(start: pd.Timestamp, end: pd.Timestamp, lump: float, monthly: float) -> pd.DataFrame:
+    """Lump sum on `start`, then `monthly` on the 1st of each month after `start` through `end`.
+
+    Returns the frame build_shadow expects: date, description, amount."""
+    if lump < 0 or monthly < 0:
+        raise ValueError("Amounts can't be negative.")
+    if lump == 0 and monthly == 0:
+        raise ValueError("Put in a lump sum, a monthly amount, or both.")
+    rows = []
+    if lump > 0:
+        rows.append((start, "Lump sum", float(lump)))
+    if monthly > 0:
+        first = (start + pd.offsets.MonthBegin(1)).normalize()  # the next 1st after the start
+        for d in pd.date_range(first, end, freq="MS"):
+            rows.append((d, "Monthly", float(monthly)))
+    if not rows:
+        raise ValueError("No buys fall inside that window.")
+    return pd.DataFrame(rows, columns=["date", "description", "amount"])
+
+
+def race(buys: pd.DataFrame, prices: dict[str, pd.Series]) -> tuple[dict[str, ShadowResult], pd.DataFrame]:
+    """Run the same buys through each fund. Returns results by fund and a long frame
+    (date, name, value) with one line per fund plus the running money put in."""
+    results = {t: build_shadow(buys, p) for t, p in prices.items()}
+    frames = []
+    for t, r in results.items():
+        frames.append(r.timeline.assign(name=f"100% {t}")[["date", "name", "value"]])
+    if results:
+        longest = max(results.values(), key=lambda r: len(r.timeline)).timeline
+        frames.append(longest.assign(name=PUT_IN, value=longest["invested"])[["date", "name", "value"]])
+    return results, pd.concat(frames, ignore_index=True) if frames else pd.DataFrame(columns=["date", "name", "value"])
+
+
+def cagr(prices: pd.Series) -> float | None:
+    """Compound annual growth from the first to the last close: (last/first)^(365/days) - 1."""
+    p = prices.dropna().sort_index()
+    if len(p) < 2:
+        return None
+    days = (p.index[-1] - p.index[0]).days
+    if days < 365:
+        return None
+    return float((p.iloc[-1] / p.iloc[0]) ** (365.0 / days) - 1)

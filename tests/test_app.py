@@ -217,3 +217,29 @@ def test_sample_csv_can_be_downloaded():
     at = AppTest.from_file("../streamlit_app.py", default_timeout=60).run()
     assert not at.exception
     assert at.get("download_button")   # next to "Use sample data", before anything is loaded
+
+
+def test_playground_works_without_a_file():
+    # 5 years back from today: $1,000 once + $100 on each of the next 60 firsts = $7,000 (needs network)
+    at = AppTest.from_file("../streamlit_app.py", default_timeout=90).run()
+    at.switch_page("app_pages/playground.py").run()
+    assert not at.exception and not at.error, [e.value for e in at.error]
+    metrics = {m.label: m.value for m in at.metric}
+    assert metrics["You put in"] in ("$7,000", "$105,600")     # first KPI row (ETFs) is listed first
+    assert {"In VOO", "In QQQ", "In BND"} <= set(metrics)
+    assert any("wins" in s.value for s in at.success)
+    # Roth tab: $200 a month from 21 to 65 is 44 x 12 x 200 = $105,600 put in, at every return
+    assert "$105,600" in [m.value for m in at.metric if m.label == "You put in"]
+    assert any(m.label == "Typical 7%" for m in at.metric)
+
+
+def test_playground_guards():
+    at = AppTest.from_file("../streamlit_app.py", default_timeout=90).run()
+    at.switch_page("app_pages/playground.py").run()
+    at.text_input(key="play_extra").input("bad tick!").run()
+    assert any("doesn't look like a ticker" in w.value for w in at.warning)
+    at.number_input(key="play_lump").set_value(0).run()
+    at.number_input(key="play_monthly").set_value(0).run()
+    assert any("lump sum, a monthly" in e.value for e in at.error)
+    at.number_input(key="play_roth_age").set_value(70).run()
+    assert any("Retire at must be after" in e.value for e in at.error)

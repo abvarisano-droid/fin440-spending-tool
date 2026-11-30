@@ -1,0 +1,143 @@
+import altair as alt
+import pandas as pd
+import streamlit as st
+
+from core import playground as pg
+from core import tvm, ui
+from core.prices import clean_ticker, fetch_adjusted_close, fetch_history
+
+ui.page_header(
+    "Playground",
+    lede="Practice money, real prices. No file needed: pick an amount and some funds and see how it "
+         "would have grown, or how a Roth could grow from here. Nothing here is advice, and past "
+         "returns don't promise future ones.",
+)
+
+etf_tab, roth_tab = st.tabs([":material/show_chart: Race some ETFs", ":material/savings: Grow a Roth"])
+
+# --- ETFs: the same buys in each fund, real Yahoo prices ------------------------------------
+with etf_tab:
+    with ui.section("play_controls"):
+        c1, c2, c3 = st.columns(3)
+        lump = c1.number_input("Put in once ($)", 0, 1_000_000, 1_000, step=100, key="play_lump")
+        monthly = c2.number_input("Plus each month ($)", 0, 10_000, 100, step=25, key="play_monthly")
+        period = c3.segmented_control("Starting", list(pg.PERIODS), default="5 years", key="play_period",
+                                      help="The lump sum goes in on this day; the monthly amount goes in "
+                                           "on the 1st of every month after it.")
+        funds = st.pills("Funds to race (up to 4)", list(pg.FUNDS), selection_mode="multi",
+                         default=["VOO", "QQQ", "BND"], format_func=lambda t: f"{t} · {pg.FUNDS[t]}",
+                         key="play_funds")
+        extra_raw = st.text_input("Add any ticker (optional)", max_chars=10, key="play_extra",
+                                  placeholder="e.g. VTI, NVDA, ARKK")
+
+    tickers = list(dict.fromkeys(list(funds or [])))
+    if extra_raw.strip():
+        extra = clean_ticker(extra_raw)
+        if extra is None:
+            st.warning(f"'{extra_raw}' doesn't look like a ticker, so it was left out.")
+        elif extra not in tickers:
+            tickers.append(extra)
+    if not tickers:
+        st.info("Pick at least one fund to start the race.")
+    elif len(tickers) > pg.MAX_FUNDS:
+        st.warning(f"Up to {pg.MAX_FUNDS} funds at once keeps the graph readable. Unpick one.")
+    elif not period:
+        st.info("Pick when the money starts.")
+    else:
+        start = pg.start_date(pg.PERIODS[period])
+        try:
+            buys = pg.practice_buys(start, pd.Timestamp.today().normalize(), lump, monthly)
+            with st.spinner("Getting prices..."):
+                prices = {t: fetch_adjusted_close(t, start - pd.Timedelta(days=7)) for t in tickers}
+            results, lines = pg.race(buys, prices)
+        except (RuntimeError, ValueError) as exc:
+            st.error(str(exc))
+        else:
+            put_in = max(r.invested for r in results.values())
+            best = max(results, key=lambda t: results[t].value)
+            b = results[best]
+            st.success(f":material/emoji_events: **{best} wins.** \\${b.invested:,.0f} put in since "
+                       f"{start:%b %Y} would be worth **\\${b.value:,.0f}** today "
+                       f"({b.simple_return:+.1%}).")
+            ui.kpi_row("play_kpis", [dict(label="You put in", value=f"${put_in:,.0f}",
+                                          help=f"{len(buys)} buys from {start:%b %d, %Y}.")] + [
+                dict(label=f"In {t}", value=f"${r.value:,.0f}",
+                     delta=f"{'+' if r.gain >= 0 else '-'}${abs(r.gain):,.0f} ({r.simple_return:+.1%})")
+                for t, r in results.items()
+            ])
+            with ui.section("play_chart", "How it grew"):
+                ui.chart(
+                    alt.Chart(lines).mark_line().encode(
+                        x=alt.X("date:T", title=None, axis=alt.Axis(format="%b %Y", labelOverlap=True)),
+                        y=alt.Y("value:Q", title="Worth ($)", axis=alt.Axis(format="$,.0f")),
+                        color=alt.Color("name:N"),
+                        strokeDash=alt.condition(alt.datum.name == pg.PUT_IN, alt.value([5, 4]), alt.value([1, 0])),
+                        tooltip=[alt.Tooltip("date:T", title="Date", format="%b %d, %Y"),
+                                 alt.Tooltip("name:N", title="Line"),
+                                 alt.Tooltip("value:Q", title="Worth", format="$,.2f")],
+                    ),
+                    key="play_line",
+                )
+                table = pd.DataFrame([
+                    {"Fund": f"{t} · {pg.FUNDS.get(t, 'your pick')}", "Worth now": r.value, "Gain": r.gain,
+                     "Return": r.simple_return * 100, "Per year (XIRR)": (r.xirr or 0) * 100}
+                    for t, r in sorted(results.items(), key=lambda kv: -kv[1].value)
+                ])
+                st.dataframe(table, hide_index=True, key="play_table", column_config={
+                    "Worth now": st.column_config.NumberColumn(format="dollar"),
+                    "Gain": st.column_config.NumberColumn(format="dollar"),
+                    "Return": st.column_config.NumberColumn(format="%.1f%%"),
+                    "Per year (XIRR)": st.column_config.NumberColumn(format="%.1f%%"),
+                })
+                st.caption(f":material/info: Adjusted closes from Yahoo Finance, dividends reinvested, no fees "
+                           f"or taxes. Priced as of {b.as_of:%b %d, %Y}.")
+
+# --- Roth: the same monthly amount at a few returns --------------------------------------------
+with roth_tab:
+    with ui.section("play_roth_controls"):
+        r1, r2, r3 = st.columns(3)
+        r_monthly = r1.number_input("Per month ($)", 25, 625, 200, step=25, key="play_roth_monthly",
+                                    help="Capped at $625/month, the $7,500 yearly IRA limit.")
+        r_age = r2.number_input("Starting age", 16, 70, 21, key="play_roth_age")
+        r_retire = r3.number_input("Retire at", 30, 90, 65, key="play_roth_retire")
+        pace_fund = st.pills("Also try a fund's last-10-year pace", list(pg.FUNDS), default="VOO",
+                             format_func=lambda t: f"{t} · {pg.FUNDS[t]}", key="play_roth_fund")
+
+    if r_retire <= r_age:
+        st.error("Retire at must be after the starting age.")
+    else:
+        scenarios = {f"Cautious {pg.CAUTIOUS:.0%}": pg.CAUTIOUS, f"Typical {pg.TYPICAL:.0%}": pg.TYPICAL}
+        if pace_fund:
+            try:
+                pace = pg.cagr(fetch_history(pace_fund, 10))
+            except RuntimeError as exc:
+                pace = None
+                st.warning(str(exc))
+            if pace is not None:
+                scenarios[f"{pace_fund} pace {pace:.1%}"] = pace
+        helps = {f"Cautious {pg.CAUTIOUS:.0%}": "A safer mix with more bonds.",
+                 f"Typical {pg.TYPICAL:.0%}": "Close to the stock market's long-run average after inflation, "
+                                              "the same default as the Roth page."}
+        frames, kpis = [], []
+        for name, rate in scenarios.items():
+            proj = tvm.roth_projection(int(r_age), int(r_retire), float(r_monthly), rate)
+            frames.append(proj.assign(name=name)[["age", "name", "balance"]])
+            kpis.append(dict(label=name, value=f"${proj['balance'].iloc[-1]:,.0f}", help=helps.get(
+                name, "What you'd have if this fund's last 10 years repeated every year until you retire. "
+                      "A hot decade rarely repeats for 40 years, and this number isn't adjusted for inflation.")))
+        put = float(proj["total_contributed"].iloc[-1])
+        ui.kpi_row("play_roth_kpis", [dict(label="You put in", value=f"${put:,.0f}",
+                                           help="Same for every line: only the return changes.")] + kpis)
+        with ui.section("play_roth_chart", f"Balance by age, \\${r_monthly:,.0f} a month"):
+            ui.chart(
+                alt.Chart(pd.concat(frames, ignore_index=True)).mark_line().encode(
+                    x=alt.X("age:Q", title="Age", scale=alt.Scale(zero=False)),
+                    y=alt.Y("balance:Q", title="Balance ($)", axis=alt.Axis(format="$,.0f")),
+                    color=alt.Color("name:N"),
+                    tooltip=[alt.Tooltip("age:Q", title="Age"), alt.Tooltip("name:N", title="Return"),
+                             alt.Tooltip("balance:Q", title="Balance", format="$,.0f")],
+                ),
+                key="play_roth_line",
+            )
+            st.caption(":material/info: Monthly deposits at the end of each month, APR compounding, no taxes "
+                       "on growth (that's the Roth). A fund's 10-year pace is its past, not a promise.")
