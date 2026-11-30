@@ -263,3 +263,15 @@ def test_unticked_want_leaves_shadow_and_roth_but_stays_spending():
     assert at.metric[0].value == f"${3684.72 - amt:,.2f}"
     at.switch_page("app_pages/roth.py").run()
     assert at.number_input(key="roth_start_sp").value == round(3684.72 - amt, 2)
+
+
+def test_roth_keeps_extras_tucked_away():
+    at = _loaded()
+    at.switch_page("app_pages/roth.py").run()
+    assert not at.exception and not at.error
+    labels = [e.label for e in at.expander]
+    assert "More settings (optional)" in labels and "Change the simulation (optional)" in labels
+    # the tucked-away settings still work and still change the answer
+    before = at.metric[0].value
+    at.radio(key="roth_conv").set_value("effective").run()
+    assert not at.exception and at.metric[0].value != before

@@ -261,3 +261,8 @@ Append only, newest at the bottom. One entry per finished phase or cross-boundar
 - Ashton pushed main at abc8ae9 (Playground, Want untick, color pass). Live check: 0 exceptions; Playground $7,000 in, VOO $10,625, QQQ $11,184, BND $7,368; Proof 8 of 8.
 - Deck: test count 137 to 150 (slides 9, 10 and notes); slide 3 Spending row adds "untick a want"; slide 12 notes the Playground; slide 14 demo path adds Playground. Thumbnails checked, no overflow.
 - GROUP_PREP: 6 pages, 150 tests.
+
+## 2026-11-30 claude: simpler Roth page; slide 6 re-priced
+- Roth: shorter lede; rate convention, start-of-month and IRA cap toggles moved into a "More settings (optional)" expander (`roth_more`); Monte Carlo method, volatility, target and simulation count moved into "Change the simulation (optional)" (`roth_sim_more`); the Monte Carlo average check moved into Show the math. Same keys and defaults, so every number is unchanged. Test added (151 pass).
+- Deck slide 6 and its notes re-priced to Nov 30 closes: VOO $3,577.85 (-2.9%), 60/40 $3,621.02 (-1.7%), BND $3,685.76 (+0.0%), SCHD $3,945.49 (+7.1%).
+- Designer (optional): the two expanders could use the page accent.

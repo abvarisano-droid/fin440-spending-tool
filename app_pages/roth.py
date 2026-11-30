@@ -10,9 +10,8 @@ from core.suggest import first_year_over, monthly_from_share, starting_room, sug
 ui.page_header(
     "Roth IRA calculator",
     lede=(
-        "Monthly contributions grow tax-free. Use a real (after-inflation) return to read every "
-        "number in today's dollars. Roth eligibility has income limits, which this calculator "
-        "doesn't check."
+        "Put part of what you spend on wants into a Roth IRA and see what it grows to by retirement. "
+        "Growth is tax-free, and every number is in today's dollars."
     ),
 )
 
@@ -95,6 +94,9 @@ with ui.section("roth_inputs"):
                              help="A Roth earns whatever it holds. 7% is the common long-run real (after-inflation) "
                                   "return for an S&P 500 fund, about 10% before inflation. Use 6% "
                                   "for a conservative mix with bonds or a bad decade.")
+    with st.expander("More settings (optional)", key="roth_more"):
+        st.caption("The defaults match a standard calculator. Roth eligibility has income limits, which "
+                   "this calculator doesn't check.")
         convention = st.radio(
             "Rate convention", ["apr", "effective"], key="roth_conv",
             format_func={"apr": "APR, monthly compounding (r/12)",
@@ -189,7 +191,8 @@ def _simulate(*args, **kwargs):
 with ui.section("roth_mc_controls", "With uncertain returns"):
     st.caption("The chart above earns the same return every month. Real markets don't. Here every "
                "month draws a random return with the same average, thousands of times.")
-    m1, m2, m3, m4 = st.columns(4)
+    sim_box = st.expander("Change the simulation (optional)", key="roth_sim_more")
+    m1, m2, m3, m4 = sim_box.columns(4)
     method = m1.radio("Returns", ["normal", "bootstrap"], key="mc_method",
                       format_func={"normal": "Normal (pick the volatility)",
                                    "bootstrap": "Replay real fund months"}.get)
@@ -247,7 +250,7 @@ ui.kpi_row("roth_mc_kpis", [
 ])
 closed = montecarlo.expected_fv_closed_form(int(current_age), int(retirement_age), monthly, starting,
                                             r * 12, due, enforce)
-st.caption(
+mc_check = (
     f"Check: the average of {mc['n_sims']:,} runs is \\${mc['mean_final']:,.0f}"
     + (f", vs \\${closed:,.0f} from the fixed-return formula. They should be close, since the "
        "average return is the same. The median sits below the average because losses compound: "
@@ -256,6 +259,7 @@ st.caption(
     + history_note
 )
 with st.expander("Show the math", key="roth_math"):
+    st.caption(mc_check)
     fv, segments = tvm.fv_segments(starting, pmts, r, due)
     due_term = r"\cdot(1+r)" if due else ""
     if len(segments) == 1:
