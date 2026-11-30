@@ -89,6 +89,8 @@ with etf_tab:
                     "Return": st.column_config.NumberColumn(format="%.1f%%"),
                     "Per year (XIRR)": st.column_config.NumberColumn(format="%.1f%%"),
                 })
+                with st.container(key="swipe_hint_play"):
+                    st.caption(":material/swipe: Swipe the table sideways for more columns.")
                 st.caption(f":material/info: Adjusted closes from Yahoo Finance, dividends reinvested, no fees "
                            f"or taxes. Priced as of {b.as_of:%b %d, %Y}.")
 
