@@ -27,4 +27,4 @@ def test_email_names_merchant_charge_deadline_and_bbb():
     assert "$17.99 on October 3, 2026" in text
     assert "by December 7, 2026" in text
     assert "Better Business Bureau" in text and "[Your name]" in text
-    assert "—" not in text  # no em dashes
+    assert chr(0x2014) not in text and chr(0x2013) not in text  # house style: no long dashes
