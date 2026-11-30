@@ -195,3 +195,4 @@ Append only, newest at the bottom. One entry per finished phase or cross-boundar
 - Files: `DESIGN.md`, `core/ui.py`. 137 tests pass. No walkthrough run (one hex and doc text).
 - **Auditor:** check a split category on Spending draws pumpkin in the stacked month chart and its
   legend; check the DESIGN.md key list against `grep key= app_pages`.
+- 2026-11-20 grok: Ashton: this is a personal tool, so Risk vs CAPM / SML stays gone (page already removed 2026-11-19). Do not put beta, alpha, or the security market line on Compare or Shadow. Timing-as-a-module on Shadow is still optional if we want a luck read of their own dates; that is personal, not CAPM. Next spice if we build: story card after load, merchant roast, skip-it slider.
