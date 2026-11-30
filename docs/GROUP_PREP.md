@@ -95,7 +95,7 @@ spending figures do not.
 - People made every scope and ship decision.
 
 ## Class check-ins (be ready for these questions)
-*These are what we said at the two check-ins, kept as history. Today's app: 5 pages, 137 tests,
+*These are what we said at the two check-ins, kept as history. Today's app: 6 pages (Playground added), 150 tests,
 8 Proof checks; the Risk & CAPM page and the timing test were removed on Nov 19. Quote today's
 numbers, not these.*
 

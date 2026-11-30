@@ -256,3 +256,8 @@ Append only, newest at the bottom. One entry per finished phase or cross-boundar
 - **Auditor:** check multi pills show selected on load (VOO, QQQ, BND); every Playground line has its
   fixed color and "Money put in" is the lighter dashed grey; a typed ticker draws orange; Roth tab lines
   read blue, teal, orange; the Shadow signature tile is unchanged; contrast claims in DESIGN.md Palette.
+
+## 2026-11-30 claude: Playground live, deck updated
+- Ashton pushed main at abc8ae9 (Playground, Want untick, color pass). Live check: 0 exceptions; Playground $7,000 in, VOO $10,625, QQQ $11,184, BND $7,368; Proof 8 of 8.
+- Deck: test count 137 to 150 (slides 9, 10 and notes); slide 3 Spending row adds "untick a want"; slide 12 notes the Playground; slide 14 demo path adds Playground. Thumbnails checked, no overflow.
+- GROUP_PREP: 6 pages, 150 tests.
