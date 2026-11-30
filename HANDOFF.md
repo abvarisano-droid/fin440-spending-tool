@@ -266,3 +266,8 @@ Append only, newest at the bottom. One entry per finished phase or cross-boundar
 - Roth: shorter lede; rate convention, start-of-month and IRA cap toggles moved into a "More settings (optional)" expander (`roth_more`); Monte Carlo method, volatility, target and simulation count moved into "Change the simulation (optional)" (`roth_sim_more`); the Monte Carlo average check moved into Show the math. Same keys and defaults, so every number is unchanged. Test added (151 pass).
 - Deck slide 6 and its notes re-priced to Nov 30 closes: VOO $3,577.85 (-2.9%), 60/40 $3,621.02 (-1.7%), BND $3,685.76 (+0.0%), SCHD $3,945.49 (+7.1%).
 - Designer (optional): the two expanders could use the page accent.
+
+## 2026-11-30 claude: cancel-a-subscription email on Spending
+- New `core/cancel.py`: subscription merchants (any category with "subscription" in its name), last charge, and a copy-ready cancellation email (cancel now, written confirmation, refund later charges; BBB, FTC and state AG complaint plus a bank dispute if no confirmation within 7 days). Placeholders for name and account email; nothing is sent anywhere.
+- Spending page: "Cancel a subscription" card (`cancel_helper`, `cancel_pick`) under Top 10 merchants, with st.code so it has a copy button. 155 tests pass; no sideways scroll at 390.
+- Designer (optional): the st.code box inside `cancel_helper` could use the card's font.

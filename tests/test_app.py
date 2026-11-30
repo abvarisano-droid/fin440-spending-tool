@@ -275,3 +275,12 @@ def test_roth_keeps_extras_tucked_away():
     before = at.metric[0].value
     at.radio(key="roth_conv").set_value("effective").run()
     assert not at.exception and at.metric[0].value != before
+
+
+def test_spending_offers_a_cancel_email_for_subscriptions():
+    at = _loaded()
+    at.switch_page("app_pages/spending.py").run()
+    assert not at.exception
+    pick = at.selectbox(key="cancel_pick")
+    assert pick.options and pick.value == pick.options[0]
+    assert any("Better Business Bureau" in c.value and pick.value in c.value for c in at.code)

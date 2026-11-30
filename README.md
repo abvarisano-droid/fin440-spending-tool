@@ -60,7 +60,7 @@ Grok (designer) owns the look: `DESIGN.md`, `.streamlit/config.toml`, `styles.cs
 - `core/state.load_styles()` injects `styles.css` automatically once it exists.
 - Every block is keyed, so CSS can target `.st-key-<key>`: `upload_source`, `column_mapper`,
   `loaded_summary`, `loaded_kpis`, `loaded_actions`, `spend_kpis`, `chart_by_category`, `table_by_category`,
-  `chart_by_month`, `top_merchants`, `shadow_controls`, `shadow_kpis`, `chart_shadow`,
+  `chart_by_month`, `top_merchants`, `cancel_helper`, `shadow_controls`, `shadow_kpis`, `chart_shadow`,
   `shadow_compare`, `roth_inputs`, `roth_more`, `roth_kpis`, `chart_roth`, `roth_mc_controls`, `roth_sim_more`, `chart_roth_fan`,
   `roth_mc_kpis`, `roth_redirect` (table `redirect_table`), `landing_preview`, `proof_checks`, `proof_download`,
   `proof_process`, `proof_course` (the FIN 440 chapter links, moved off the page headers on Nov 20), `category_editor`, `sample_actions`, `play_controls`, `play_kpis`, `play_chart`, `play_roth_controls`, `play_roth_kpis`, `play_roth_chart` (Use sample data plus Download the sample CSV). Chart helpers: `chart_fan`, `chart_histogram`. The Risk & CAPM and Timing test pages were
