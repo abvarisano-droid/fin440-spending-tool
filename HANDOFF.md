@@ -213,3 +213,46 @@ Append only, newest at the bottom. One entry per finished phase or cross-boundar
 - Tests: 150 pass. Auditor: sample, untick STARBUCKS $4.86 on May 1 gives wants $3,679.86 and total
   spent still $6,963.81; Playground 5 years, $1,000 + $100/month = $7,000 put in.
 - Not merged to main: Ashton reviews the branch first (presentation day).
+
+## 2026-11-30, designer (claude, covering for Grok): v5 color and fun pass, Playground colors, multi-pill fix
+
+- **Asked by Ashton** ("kinda boring, a little more color and fun"). Same glass, type, layout and one
+  signature; color added in small, fixed, AA-checked places. No confetti, balloons, grain or parallax.
+- **Fixed:** multi-select `st.pills` (`play_funds`) showed no selected state. Streamlit marks multi
+  pills `aria-pressed` / `data-selected`, single pills `aria-checked`; the selected rule now covers all three.
+- **Per-page accents** (`--ss-page`, picked from the current nav link, with a page key as backup):
+  Upload teal, Spending rust `#B03A0C`, Shadow violet `#6D3FC0`, Roth blue `#1F5FC9`, Playground magenta
+  `#BE185D`, Proof green `#16774A` (each 4.66 to 5.63:1 on the sky glow). Nav icons wear their page's
+  color and the current nav pill is tinted; a gradient bar sits under each title over a soft static
+  wash; card titles get a small gradient dot; chart top rules run page color, cyan, second color; KPI
+  tiles get a faint page tint and a short accent bar (cyan on the signature tile, which keeps its dark glass);
+  the selected tab label and the segmented control's picked option use the page color.
+- **Chips:** gain mint fill with `#0A5F5A` ink (6.24:1), loss coral fill with red (5.40:1), hairline edge, 600.
+- **Chart colors (`core/ui.py`):** fixed vivid fund colors in `PORTFOLIO_COLORS`: VOO teal, SCHD plum
+  `#8A3FA6`, QQQ blue `#3B5BDB`, BND slate `#4A5D73`, XLV rose `#D6336C`, GLD gold `#B7791F`, 60/40
+  azure `#1C7ED6` (was `#3F6F9E`, which bunched with the slate), "Money put in" warm grey `#8A8178`.
+  Other "100% X" tickers cycle `FUND_FALLBACK_COLORS` (orange, cerulean, green). Roth scenarios via
+  `_named_color`: "Cautious..." blue `#2F6BD6`, "Typical..." teal, "... pace ..." orange `#D9480F`.
+  Every line is 3:1 or better on paper (GLD the lowest at 3.34).
+- **Playground:** fund pills carry a dot in their line color (hollow ring off, filled dot plus a tint
+  and 2px edge when picked), so the pills double as the legend; the winner `st.success` is a
+  warm-to-cool ribbon with a gold trophy badge that pops in once on mount. `play_controls`,
+  `play_roth_controls`, `play_chart`, `play_roth_chart` and `category_editor` now get the glass card
+  (they drew Streamlit's grey border).
+- **Fine pointer only:** nav icons tip, pills lift 1px, the KPI accent bar stretches. All off under
+  reduced motion; reduced transparency and more contrast cover the new cards and tinted tiles.
+- **Files:** `styles.css` (pill fix in section 7, new section 17), `core/ui.py`, `DESIGN.md` (v5 notes,
+  page accents table, fund and scenario colors, Playground page spec and keys, section 7 rerun).
+- **Verified:** 150 tests pass. `tools/walkthrough.py` tag `color` plus Playground captures (both tabs,
+  1280 and 390, and NVDA at 1 year for the fallback color and loss chips): 0 exceptions, no page-level
+  sideways scroll.
+- **Builder requests (optional, page files):**
+  1. `play_table` scrolls sideways on a phone with no hint; add a phone-only caption keyed
+     `swipe_hint_play` under it (the existing `[class*="st-key-swipe_hint"]` rule hides it on desktop).
+  2. The "Money put in" legend key draws solid while the line is dashed; mapping the dash through an
+     encoding with a legend (or `strokeDash` with `legend=None` and a caption) would match.
+  3. Fund pill dots map by position to `core.playground.FUNDS` (VOO, SCHD, QQQ, BND, XLV, GLD). If that
+     order or list changes, tell the designer so `styles.css` and `PORTFOLIO_COLORS` follow.
+- **Auditor:** check multi pills show selected on load (VOO, QQQ, BND); every Playground line has its
+  fixed color and "Money put in" is the lighter dashed grey; a typed ticker draws orange; Roth tab lines
+  read blue, teal, orange; the Shadow signature tile is unchanged; contrast claims in DESIGN.md Palette.

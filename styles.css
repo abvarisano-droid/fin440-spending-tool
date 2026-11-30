@@ -581,7 +581,7 @@ h3 {
   align-items: center;
 }
 
-/* st.pills (Try a fund): glass pills; the picked one fills cyan. */
+/* st.pills (Try a fund, Playground funds and pace): glass pills; a picked one fills cyan. */
 button[data-variant="pills"] {
   min-height: 38px;
   padding: 0 14px;
@@ -600,13 +600,15 @@ button[data-variant="pills"] p {
   color: var(--ss-ink) !important;
 }
 
-button[data-variant="pills"][aria-checked="true"] {
+/* Single pills say aria-checked; multi pills (selection_mode="multi") say aria-pressed and
+   data-selected, so all three mark a picked pill. */
+button[data-variant="pills"]:is([aria-checked="true"], [aria-pressed="true"], [data-selected="true"]) {
   background: var(--ss-cyan) !important;
   border-color: var(--ss-cyan) !important;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 6px 16px -10px rgba(10, 113, 108, 0.7);
 }
 
-button[data-variant="pills"][aria-checked="true"] p {
+button[data-variant="pills"]:is([aria-checked="true"], [aria-pressed="true"], [data-selected="true"]) p {
   color: var(--ss-cyan-ink) !important;
   font-weight: 600;
 }
@@ -624,7 +626,7 @@ button[data-variant="pills"][aria-checked="true"] p {
   .st-key-use_sample button:hover,
   .st-key-clear_btn button:hover,
   [data-testid="stMain"] [data-testid="stPageLink-NavLink"]:hover,
-  button[data-variant="pills"]:not([aria-checked="true"]):hover {
+  button[data-variant="pills"]:not([aria-checked="true"], [aria-pressed="true"], [data-selected="true"]):hover {
     background: #ffffff !important;
     border-color: var(--ss-field-edge) !important;
   }
@@ -1333,4 +1335,474 @@ button[data-variant="pills"]:focus-visible,
   overflow: visible !important;
   -webkit-mask-image: none !important;
   mask-image: none !important;
+}
+
+/* ---------------------------------------------------------------- 17. Color and fun (v5, 2026-11-30) */
+/* Each page gets its own accent, picked from the current nav link (top nav on desktop, the
+   slide-out nav on a phone) or, as a backup, a key only that page draws. The accent is a
+   non-text color (icons, bars, dots, rules) except where noted; every one also clears 4.5:1 on
+   the sky glow, so it may carry text. Soft tints sit under ink text only.
+   Upload teal 4.89, Spending rust 5.09, Shadow violet 5.63, Roth blue 4.97, Playground
+   magenta 5.05, Proof green 4.66 (all on the sky glow #E1ECFA). */
+:root {
+  --ss-page: #0a716c;
+  --ss-page-2: #34e0d6;
+  --ss-page-soft: #d9f7f1;
+  /* Fund colors: the same hexes as core/ui.PORTFOLIO_COLORS, so a pill matches its line. */
+  --ss-fund-voo: #0a716c;
+  --ss-fund-schd: #8a3fa6;
+  --ss-fund-qqq: #3b5bdb;
+  --ss-fund-bnd: #4a5d73;
+  --ss-fund-xlv: #d6336c;
+  --ss-fund-gld: #b7791f;
+  --ss-gain-chip: #c8f3ea;
+  --ss-gain-chip-ink: #0a5f5a;
+  --ss-loss-chip: #fbdcd4;
+}
+
+:root:has(a[aria-current="page"][href$="/spending"]),
+:root:has(.st-key-spend_kpis) {
+  --ss-page: #b03a0c;
+  --ss-page-2: #f2a03d;
+  --ss-page-soft: #fce8da;
+}
+
+:root:has(a[aria-current="page"][href$="/shadow"]),
+:root:has(.st-key-shadow_controls) {
+  --ss-page: #6d3fc0;
+  --ss-page-2: #34e0d6;
+  --ss-page-soft: #ece4fa;
+}
+
+:root:has(a[aria-current="page"][href$="/roth"]),
+:root:has(.st-key-roth_inputs) {
+  --ss-page: #1f5fc9;
+  --ss-page-2: #34e0d6;
+  --ss-page-soft: #e1eafb;
+}
+
+:root:has(a[aria-current="page"][href$="/playground"]),
+:root:has(.st-key-play_controls),
+:root:has(.st-key-play_roth_controls) {
+  --ss-page: #be185d;
+  --ss-page-2: #f59f00;
+  --ss-page-soft: #fbe3ee;
+}
+
+:root:has(a[aria-current="page"][href$="/proof"]),
+:root:has(.st-key-proof_checks) {
+  --ss-page: #16774a;
+  --ss-page-2: #8fd14f;
+  --ss-page-soft: #ddf3e6;
+}
+
+/* Nav: every link's icon wears its page's color; the current page's pill is tinted with it.
+   Link text stays ink or muted, so contrast is unchanged. */
+[data-testid="stTopNavLink"] [data-testid="stIconMaterial"],
+[data-testid="stSidebarNavLink"] [data-testid="stIconMaterial"] {
+  display: inline-block;
+  color: #0a716c !important;
+  transition: transform 220ms var(--ss-ease);
+}
+
+:is([data-testid="stTopNavLink"], [data-testid="stSidebarNavLink"])[href$="/spending"] [data-testid="stIconMaterial"] { color: #b03a0c !important; }
+:is([data-testid="stTopNavLink"], [data-testid="stSidebarNavLink"])[href$="/shadow"] [data-testid="stIconMaterial"] { color: #6d3fc0 !important; }
+:is([data-testid="stTopNavLink"], [data-testid="stSidebarNavLink"])[href$="/roth"] [data-testid="stIconMaterial"] { color: #1f5fc9 !important; }
+:is([data-testid="stTopNavLink"], [data-testid="stSidebarNavLink"])[href$="/playground"] [data-testid="stIconMaterial"] { color: #be185d !important; }
+:is([data-testid="stTopNavLink"], [data-testid="stSidebarNavLink"])[href$="/proof"] [data-testid="stIconMaterial"] { color: #16774a !important; }
+
+[data-testid="stTopNavLink"][aria-current="page"] {
+  background: linear-gradient(180deg, #ffffff, var(--ss-page-soft));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ss-page) 26%, transparent), 0 6px 14px -8px color-mix(in srgb, var(--ss-page) 70%, transparent);
+}
+
+[data-testid="stSidebarNavLink"][aria-current="page"] {
+  background: var(--ss-page-soft) !important;
+}
+
+/* The wordmark dot picks up the page color, ringed in cyan. */
+[data-testid="stHeader"]::after {
+  background: radial-gradient(circle at 5px 50%, var(--ss-page) 0 3px, var(--ss-cyan) 3.5px 5px, transparent 5.5px);
+}
+
+/* Page header: a short gradient bar under the title and a soft static wash of the page tint. */
+.st-key-page_head {
+  position: relative;
+  isolation: isolate;
+}
+
+.st-key-page_head::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  left: -40px;
+  top: -40px;
+  width: min(560px, 90%);
+  height: 220px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--ss-page-soft) 90%, transparent), transparent);
+  pointer-events: none;
+}
+
+.st-key-page_head h1::after {
+  content: "";
+  display: block;
+  width: 72px;
+  height: 5px;
+  margin-top: 14px;
+  border-radius: var(--ss-r-pill);
+  background: linear-gradient(90deg, var(--ss-page), var(--ss-page-2));
+}
+
+/* Card titles: a small gradient dot in the page's colors. */
+[class*="st-key-"] h3 [data-heading-text]::before {
+  content: "";
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 10px;
+  border-radius: 50%;
+  vertical-align: 0.12em;
+  background: linear-gradient(135deg, var(--ss-page), var(--ss-page-2));
+}
+
+/* Chart cards: the Kronos top rule now runs page color, cyan, then the page's second color. */
+[class*="st-key-chart_"]::before,
+.st-key-shadow_compare::before,
+.st-key-play_chart::before,
+.st-key-play_roth_chart::before {
+  background: linear-gradient(90deg, transparent, var(--ss-page) 18%, var(--ss-cyan) 50%, var(--ss-page-2) 82%, transparent);
+  height: 3px;
+}
+
+/* Playground and category cards join the glass family (they drew Streamlit's grey border). */
+.st-key-play_controls,
+.st-key-play_roth_controls,
+.st-key-play_chart,
+.st-key-play_roth_chart,
+.st-key-category_editor {
+  position: relative;
+  isolation: isolate;
+  gap: 0.75rem;
+  padding: 24px 26px !important;
+  background: var(--ss-glass) !important;
+  border: 1px solid var(--ss-edge) !important;
+  border-radius: var(--ss-r-card) !important;
+  box-shadow: var(--ss-hi), var(--ss-depth-2);
+  transition: transform 300ms var(--ss-ease), box-shadow 300ms var(--ss-ease);
+}
+
+.st-key-play_chart::before,
+.st-key-play_roth_chart::before {
+  content: "";
+  position: absolute;
+  top: -1px;
+  left: 28px;
+  right: 28px;
+  border-radius: 2px;
+  pointer-events: none;
+}
+
+.st-key-play_chart [data-testid="stVegaLiteChart"],
+.st-key-play_chart [data-testid="stVegaLiteChart"] svg,
+.st-key-play_roth_chart [data-testid="stVegaLiteChart"],
+.st-key-play_roth_chart [data-testid="stVegaLiteChart"] svg {
+  overflow: visible !important;
+}
+
+/* KPI tiles: a soft page tint and a short accent bar on top. The signature tile keeps its dark
+   glass and gets a cyan bar. */
+[class*="_kpis"] [data-testid="stMetric"] {
+  position: relative;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--ss-page-soft) 55%, #ffffff), rgba(255, 255, 255, 0.62)) !important;
+}
+
+[class*="_kpis"] [data-testid="stMetric"]::before {
+  content: "";
+  position: absolute;
+  top: -1px;
+  left: 20px;
+  width: 44px;
+  height: 3px;
+  border-radius: 0 0 3px 3px;
+  background: linear-gradient(90deg, var(--ss-page), var(--ss-page-2));
+  transform-origin: left center;
+  transition: transform 300ms var(--ss-ease);
+  pointer-events: none;
+}
+
+.st-key-shadow_signature [data-testid="stMetric"]::before,
+.st-key-shadow_signature_down [data-testid="stMetric"]::before {
+  background: var(--ss-cyan);
+}
+
+.st-key-shadow_signature [data-testid="stMetric"],
+.st-key-shadow_signature_down [data-testid="stMetric"] {
+  background: var(--ss-hero) !important;
+}
+
+/* Gain and loss chips: a fuller fill, a hairline edge and a heavier weight. Ink 6.24:1 on the
+   gain fill, red 5.40:1 on the loss fill. The signature tile keeps its own on-dark chip. */
+[class*="_kpis"] [data-testid="stColumn"]:not(:has(.st-key-shadow_signature, .st-key-shadow_signature_down)) [data-testid="stMetricDelta"] {
+  background: var(--ss-gain-chip) !important;
+  box-shadow: inset 0 0 0 1px rgba(10, 113, 108, 0.24);
+  font-weight: 600;
+}
+
+[class*="_kpis"] [data-testid="stColumn"]:not(:has(.st-key-shadow_signature, .st-key-shadow_signature_down)) [data-testid="stMetricDelta"],
+[class*="_kpis"] [data-testid="stColumn"]:not(:has(.st-key-shadow_signature, .st-key-shadow_signature_down)) [data-testid="stMetricDelta"] * {
+  color: var(--ss-gain-chip-ink) !important;
+  font-weight: 600 !important;
+}
+
+[class*="_kpis"] [data-testid="stColumn"]:not(:has(.st-key-shadow_signature, .st-key-shadow_signature_down)) [data-testid="stMetricDelta"]:has([data-testid="stMetricDeltaIcon-Down"]) {
+  background: var(--ss-loss-chip) !important;
+  box-shadow: inset 0 0 0 1px rgba(163, 49, 31, 0.24);
+}
+
+[class*="_kpis"] [data-testid="stColumn"]:not(:has(.st-key-shadow_signature, .st-key-shadow_signature_down)) [data-testid="stMetricDelta"]:has([data-testid="stMetricDeltaIcon-Down"]),
+[class*="_kpis"] [data-testid="stColumn"]:not(:has(.st-key-shadow_signature, .st-key-shadow_signature_down)) [data-testid="stMetricDelta"]:has([data-testid="stMetricDeltaIcon-Down"]) * {
+  color: var(--ss-red) !important;
+}
+
+/* Tabs: the selected tab reads in the page color (4.66:1 or better) over a gradient bar, and
+   each tab's icon wears the page color. */
+[data-testid="stTab"] p [role="img"] {
+  color: var(--ss-page);
+}
+
+[data-testid="stTab"][aria-selected="true"] p {
+  color: var(--ss-page) !important;
+  font-weight: 600;
+}
+
+[data-testid="stTabs"] .react-aria-SelectionIndicator {
+  height: 3px !important;
+  border-radius: 3px;
+  background: linear-gradient(90deg, var(--ss-page), var(--ss-page-2)) !important;
+}
+
+/* Segmented control (Playground "Starting"): a grey track, the picked option a raised white
+   pill in the page color (5.05:1 or better on white). */
+[data-testid="stButtonGroup"] [role="radiogroup"]:has(button[data-variant="segmented_control"]) {
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--ss-r-pill);
+  background: rgba(26, 29, 27, 0.06);
+  box-shadow: inset 0 1px 2px rgba(26, 29, 27, 0.06);
+  width: fit-content;
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+
+button[data-variant="segmented_control"] {
+  min-height: 36px;
+  padding: 0 14px !important;
+  border: 0 !important;
+  border-radius: var(--ss-r-pill) !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  touch-action: manipulation;
+}
+
+button[data-variant="segmented_control"] p {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ss-muted) !important;
+}
+
+button[data-variant="segmented_control"][aria-checked="true"] {
+  background: #ffffff !important;
+  box-shadow: 0 1px 2px rgba(26, 29, 27, 0.1), 0 4px 12px -6px rgba(40, 46, 42, 0.3), inset 0 0 0 1px color-mix(in srgb, var(--ss-page) 30%, transparent) !important;
+}
+
+button[data-variant="segmented_control"][aria-checked="true"] p {
+  color: var(--ss-page) !important;
+  font-weight: 600;
+}
+
+button[data-variant="segmented_control"]:focus-visible {
+  outline: 2px solid var(--ss-teal);
+  outline-offset: 2px;
+}
+
+/* Playground fund pills: each carries a dot in its line color, so the pills double as the
+   legend. Picked: a tint of that color, a 2px edge in it and a filled dot; not picked: the
+   ghost pill with a hollow ring. Order follows core.playground.FUNDS (VOO, SCHD, QQQ, BND,
+   XLV, GLD). Ink text throughout. */
+.st-key-play_funds [role="toolbar"] button[data-variant="pills"] {
+  --ss-fund: var(--ss-muted);
+}
+.st-key-play_funds [role="toolbar"] button[data-variant="pills"]:nth-of-type(1) { --ss-fund: var(--ss-fund-voo); }
+.st-key-play_funds [role="toolbar"] button[data-variant="pills"]:nth-of-type(2) { --ss-fund: var(--ss-fund-schd); }
+.st-key-play_funds [role="toolbar"] button[data-variant="pills"]:nth-of-type(3) { --ss-fund: var(--ss-fund-qqq); }
+.st-key-play_funds [role="toolbar"] button[data-variant="pills"]:nth-of-type(4) { --ss-fund: var(--ss-fund-bnd); }
+.st-key-play_funds [role="toolbar"] button[data-variant="pills"]:nth-of-type(5) { --ss-fund: var(--ss-fund-xlv); }
+.st-key-play_funds [role="toolbar"] button[data-variant="pills"]:nth-of-type(6) { --ss-fund: var(--ss-fund-gld); }
+
+.st-key-play_funds button[data-variant="pills"] p::before {
+  content: "";
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 8px;
+  border-radius: 50%;
+  vertical-align: -0.05em;
+  box-shadow: inset 0 0 0 2px var(--ss-fund);
+}
+
+.st-key-play_funds button[data-variant="pills"]:is([aria-pressed="true"], [data-selected="true"]) {
+  background: color-mix(in srgb, var(--ss-fund) 13%, #ffffff) !important;
+  border-color: var(--ss-fund) !important;
+  box-shadow: inset 0 0 0 1px var(--ss-fund), 0 6px 16px -10px var(--ss-fund) !important;
+}
+
+.st-key-play_funds button[data-variant="pills"]:is([aria-pressed="true"], [data-selected="true"]) p {
+  color: var(--ss-ink) !important;
+  font-weight: 600;
+}
+
+.st-key-play_funds button[data-variant="pills"]:is([aria-pressed="true"], [data-selected="true"]) p::before {
+  background: var(--ss-fund);
+}
+
+/* The Playground winner: a warm-to-cool glass ribbon with a gold trophy badge. It pops in once
+   when it mounts (Streamlit keeps it mounted across reruns, so it does not replay). */
+[data-testid="stTabs"] [data-testid="stAlertContainer"]:has([data-testid="stAlertContentSuccess"]) {
+  background: linear-gradient(110deg, #fff1cf 0%, #fdf7ea 30%, #e3faf6 70%, #fbe3ee 100%) !important;
+  border: 1px solid rgba(183, 121, 31, 0.38);
+  box-shadow: var(--ss-hi), 0 14px 30px -20px rgba(183, 121, 31, 0.8);
+  animation: ss-win 520ms var(--ss-ease) both;
+}
+
+[data-testid="stTabs"] [data-testid="stAlertContentSuccess"],
+[data-testid="stTabs"] [data-testid="stAlertContentSuccess"] p,
+[data-testid="stTabs"] [data-testid="stAlertContentSuccess"] strong {
+  color: var(--ss-ink) !important;
+}
+
+[data-testid="stTabs"] [data-testid="stAlertContentSuccess"] p {
+  font-size: 15.5px;
+}
+
+[data-testid="stTabs"] [data-testid="stAlertContentSuccess"] [data-testid="stAlertDynamicIcon"] {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  margin: -5px 6px 0 -4px;
+  border-radius: 50%;
+  font-size: 19px !important;
+  color: #7a4a00 !important;
+  background: radial-gradient(circle at 35% 30%, #ffe9a8, #f5b83d);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 3px 8px -3px rgba(183, 121, 31, 0.9);
+}
+
+@keyframes ss-win {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Fine pointers only: small hover moves. Nav icons tip, pills lift 1px, the KPI accent bar
+   stretches. Transform only. */
+@media (hover: hover) and (pointer: fine) {
+  [data-testid="stTopNavLink"]:hover [data-testid="stIconMaterial"] {
+    transform: translateY(-1px) rotate(-8deg) scale(1.12);
+  }
+
+  button[data-variant="pills"]:hover:not(:active) {
+    transform: translateY(-1px);
+  }
+
+  [class*="_kpis"] [data-testid="stMetric"]:hover::before {
+    transform: scaleX(2.2);
+  }
+
+  .st-key-play_controls:hover,
+  .st-key-play_roth_controls:hover,
+  .st-key-play_chart:hover,
+  .st-key-play_roth_chart:hover,
+  .st-key-category_editor:hover {
+    transform: translateY(-3px);
+    box-shadow: var(--ss-hi), var(--ss-depth-3);
+  }
+}
+
+@media (max-width: 640px) {
+  .st-key-play_controls,
+  .st-key-play_roth_controls,
+  .st-key-play_chart,
+  .st-key-play_roth_chart,
+  .st-key-category_editor {
+    padding: 18px 16px !important;
+    border-radius: 20px !important;
+  }
+
+  .st-key-play_chart::before,
+  .st-key-play_roth_chart::before {
+    left: 20px;
+    right: 20px;
+  }
+
+  .st-key-page_head h1::after {
+    width: 56px;
+    height: 4px;
+    margin-top: 10px;
+  }
+
+  [class*="_kpis"] [data-testid="stMetric"]::before {
+    left: 14px;
+    width: 36px;
+  }
+
+  button[data-variant="segmented_control"] {
+    min-height: 40px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-testid="stTabs"] [data-testid="stAlertContainer"] {
+    animation: none !important;
+  }
+
+  [data-testid="stTopNavLink"]:hover [data-testid="stIconMaterial"],
+  button[data-variant="pills"]:hover,
+  [class*="_kpis"] [data-testid="stMetric"]:hover::before {
+    transform: none !important;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .st-key-play_controls,
+  .st-key-play_roth_controls,
+  .st-key-play_chart,
+  .st-key-play_roth_chart,
+  .st-key-category_editor {
+    background: #ffffff !important;
+  }
+
+  [class*="_kpis"] [data-testid="stColumn"]:not(:has(.st-key-shadow_signature, .st-key-shadow_signature_down)) [data-testid="stMetric"] {
+    background: #ffffff !important;
+  }
+
+  .st-key-shadow_signature [data-testid="stMetric"],
+  .st-key-shadow_signature_down [data-testid="stMetric"] {
+    background: #0a1420 !important;
+  }
+}
+
+@media (prefers-contrast: more) {
+  .st-key-play_controls,
+  .st-key-play_roth_controls,
+  .st-key-play_chart,
+  .st-key-play_roth_chart,
+  .st-key-category_editor {
+    border-color: #4f5752 !important;
+  }
 }

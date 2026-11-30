@@ -17,7 +17,7 @@ import pandas as pd
 from core.categorize import ALL_CATEGORIES
 from core.portfolios import PRESETS
 
-# Tokens from DESIGN.md v4 (Ashton Capes site, Liquid Glass v8 light). Pages may pass these into Altair color scales.
+# Tokens from DESIGN.md v5 (Ashton Capes site, Liquid Glass v8 light, plus the v5 color pass). Pages may pass these into Altair color scales.
 TEXT = "#1A1D1B"
 MUTED = "#4F5752"
 BORDER = "#DCDFD8"
@@ -57,15 +57,44 @@ HIST_FILL = "#2FA59E"  # solid bars, about 3:1 on white
 # 3:1 non-text stroke on white/paper (the light fills alone are too faint).
 BAND_STROKE = "#0A716C"
 PORTFOLIO_ORDER = list(PRESETS.keys()) + ["SPY (market)", "SPY"]
-# Lines need 3:1 on white. SCHD is plum (7.16:1 on white, 6.57:1 on paper), apart from teal, blue and grey.
+# Lines need 3:1 on white and on paper. One fixed, vivid color per fund, the same on Shadow and
+# Playground (and on the Playground fund pills in styles.css, --ss-fund-*). White / paper ratios:
+# VOO teal 5.85 / 5.36, SCHD plum 6.28 / 5.76, QQQ blue 5.67 / 5.20, BND slate 6.76 / 6.21,
+# XLV rose 4.62 / 4.24, GLD gold 3.64 / 3.34, money put in warm grey 3.82 / 3.51 (lighter than
+# BND and dashed by the page, so the two never read alike).
+PUT_IN_COLOR = "#8A8178"
 PORTFOLIO_COLORS = {
     "100% VOO": "#0A716C",
-    "60/40 VOO/BND": "#3F6F9E",
-    "100% BND": "#4F5752",
-    "100% SCHD": "#7B3F8C",
+    "60/40 VOO/BND": "#1C7ED6",  # azure, 4.20:1 on white; brighter than BND slate so the two read apart
+    "100% BND": "#4A5D73",
+    "100% SCHD": "#8A3FA6",
+    "100% QQQ": "#3B5BDB",
+    "100% XLV": "#D6336C",
+    "100% GLD": "#B7791F",
+    "Money put in": PUT_IN_COLOR,
     "SPY (market)": "#1A1D1B",
     "SPY": "#1A1D1B",
 }
+# Any other "100% X" (a ticker typed on Playground): orange, cerulean, green, cycling. 4.30, 4.53
+# and 4.37:1 on white.
+FUND_FALLBACK_COLORS = ["#D9480F", "#0B7FAB", "#2B8A3E"]
+# Roth scenario lines run cool to warm: cautious blue, typical teal, a fund's pace orange.
+SCENARIO_CAUTIOUS = "#2F6BD6"  # 5.01:1 on white
+SCENARIO_TYPICAL = "#0A716C"
+SCENARIO_PACE = "#D9480F"  # 4.30:1 on white
+
+
+def _named_color(name: str) -> str | None:
+    """The pinned color for a portfolio, fund or Roth scenario name, or None for unknowns."""
+    if name in PORTFOLIO_COLORS:
+        return PORTFOLIO_COLORS[name]
+    if name.startswith("Cautious"):
+        return SCENARIO_CAUTIOUS
+    if name.startswith("Typical"):
+        return SCENARIO_TYPICAL
+    if " pace " in name:
+        return SCENARIO_PACE
+    return None
 
 
 @alt.theme.register("spend_shadow", enable=True)
@@ -145,12 +174,16 @@ def _portfolio_scale(names: list[str]) -> alt.Scale:
     extras = [c for c in CATEGORICAL if c not in PORTFOLIO_COLORS.values()]
     domain: list[str] = []
     range_: list[str] = []
-    extra_i = 0
+    extra_i = fund_i = 0
     ordered = [n for n in PORTFOLIO_ORDER if n in names] + [n for n in names if n not in PORTFOLIO_ORDER]
     for name in ordered:
         domain.append(name)
-        if name in PORTFOLIO_COLORS:
-            range_.append(PORTFOLIO_COLORS[name])
+        pinned = _named_color(name)
+        if pinned is not None:
+            range_.append(pinned)
+        elif name.startswith("100% "):
+            range_.append(FUND_FALLBACK_COLORS[fund_i % len(FUND_FALLBACK_COLORS)])
+            fund_i += 1
         else:
             range_.append(extras[extra_i % len(extras)])
             extra_i += 1
