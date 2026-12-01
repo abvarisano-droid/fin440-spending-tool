@@ -122,13 +122,13 @@ if raw is not None:
             st.error(str(exc))  # already says what to fix in the file
             st.stop()
         except Exception as exc:
-            st.error(f"Couldn't parse with that mapping: {exc}")
+            st.error(f"Couldn't parse with that mapping: {ingest.cell_preview(str(exc))}")
             st.stop()
         if tx.empty:
             st.error("No spending rows found. Try flipping 'Purchases show up as'.")
             st.stop()
         set_transactions(tx, source)
-        st.success(f"Loaded {len(tx):,} purchases from {source}.")
+        st.success(f"Loaded {len(tx):,} purchases from {ingest.cell_preview(source)}.")
         report = ingest.skip_report(raw, mapping, purchases_negative, dayfirst)
         parts = [f"{v['count']:,} {why}" for why, v in report.items() if v["count"]]
         n_skipped = sum(v["count"] for v in report.values())
@@ -156,7 +156,7 @@ if tx is not None:
             dict(label="Date range", value=f"{tx['date'].min():%b %Y} to {tx['date'].max():%b %Y}",
                  help=f"{tx['date'].min():%b %d, %Y} to {tx['date'].max():%b %d, %Y}"),
         ])
-        st.caption(f"Source: {st.session_state.get('source_name', 'unknown')}")
+        st.caption(f"Source: {ingest.cell_preview(st.session_state.get('source_name', 'unknown'))}")
         with st.container(horizontal=True, key="loaded_actions"):
             st.page_link("app_pages/spending.py", label="See spending breakdown", icon=":material/arrow_forward:")
             if st.button("Clear data", icon=":material/delete:", key="clear_btn"):

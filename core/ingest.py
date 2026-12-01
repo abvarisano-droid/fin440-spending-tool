@@ -157,6 +157,7 @@ class AmountFormatError(ValueError):
     """An amount column mixes decimal styles or can't be read without guessing."""
 
 
+MIN_DATE = pd.Timestamp("1990-01-01")  # an earlier date is treated as unreadable
 MAX_AMOUNT = 10_000_000  # a larger single amount is treated as unreadable
 _DOT_END = r"\.\d{1,2}$"
 _COMMA_END = r",\d{1,2}$"
@@ -241,7 +242,7 @@ def to_number(s: pd.Series, strict: bool = False) -> pd.Series:
     plain = core.str.replace(thousands, "", regex=False).str.replace(decimal, ".", regex=False)
     nums = pd.to_numeric(plain.where(valid), errors="coerce")
     nums = nums.where(nums.abs() <= MAX_AMOUNT)  # absurd amounts read as unreadable
-    return nums.where(~negative, -nums.abs())
+    return nums.where(~negative, -nums.abs()).astype(float)
 
 
 def guess_purchases_negative(df: pd.DataFrame, m: ColumnMap) -> bool:
@@ -313,7 +314,9 @@ def _parse_dates(s: pd.Series, dayfirst: bool | None) -> pd.Series:
     out = pd.to_datetime(s.where(~iso), errors="coerce", format="mixed", dayfirst=dayfirst)
     if iso.any():
         out = out.where(~iso, pd.to_datetime(s.where(iso), errors="coerce", format="mixed"))
-    return out
+    # dates before 1990 or more than a year ahead are typos, not purchases: unreadable
+    latest = pd.Timestamp.today().normalize() + pd.DateOffset(years=1)
+    return out.where((out >= MIN_DATE) & (out <= latest))
 
 
 def normalize(df: pd.DataFrame, m: ColumnMap, purchases_negative: bool,
