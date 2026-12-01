@@ -11,8 +11,9 @@ ui.page_header(
     "Roth IRA calculator",
     lede=(
         "Put part of what you spend on wants into a Roth IRA and see what it grows to by retirement. "
-        "Growth is tax-free, and every number is in today's dollars. Upload a file to fund it from your "
-        "spending, or type your own numbers."
+        "Growth is tax-free. The projection is in today's dollars at the real return you choose, and the "
+        "\"Replay real fund months\" simulation shows nominal (future) dollars. Upload a file to fund it from "
+        "your spending, or type your own numbers."
     ),
 )
 
