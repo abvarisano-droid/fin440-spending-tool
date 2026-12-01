@@ -136,7 +136,7 @@ def test_strict_mixed_styles_names_the_rows():
     with pytest.raises(ingest.AmountFormatError) as e:
         _num("-5,00", "12.50", strict=True)
     msg = str(e.value)
-    assert "'Amount'" in msg and "row 2: '-5,00'" in msg and "row 3: '12.50'" in msg
+    assert "'Amount'" in msg and "row 2: '\\-5,00'" in msg and "row 3: '12.50'" in msg
     assert isinstance(e.value, ValueError)
 
 
