@@ -930,7 +930,7 @@ button[data-variant="pills"]:active,
 
 /* Proof checks: the table is for desktop; a phone gets the same checks as a list, so each check
    name is readable in full instead of being cut off by the narrow first columns. */
-@media (min-width: 641px) {
+@media (width > 640px) {
   .st-key-proof_list {
     display: none !important;
   }
