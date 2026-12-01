@@ -37,8 +37,8 @@ with ui.section("shadow_controls"):
                                help="Any Yahoo Finance ticker, e.g. VOO, VTI, QQQ, SCHD.")
     present = want_categories(tx)
     if not present:
-        st.info("No discretionary (wants) spending found: dining, coffee, entertainment, shopping, "
-                "subscriptions or travel. Change categories on the Spending page.")
+        st.info("No wants found yet. Wants are the spending you chose, like dining, coffee, entertainment, "
+                "shopping, subscriptions or travel. To add more, change a category on the Spending page.")
         st.stop()
     cats = c2.multiselect("Wants to shadow", present, default=present, key="shadow_cats",
                           help="Only discretionary spending: the money you chose to spend, and could have "
@@ -94,7 +94,8 @@ ui.kpi_row("shadow_kpis", [
               "not a close. Prices refresh hourly."),
 ])
 
-st.caption(f":material/payments: Investing {plan}, out of \\${spend['amount'].sum():,.2f} of wants.")
+st.caption(f":material/payments: Investing {plan}, out of \\${spend['amount'].sum():,.2f} of wants. "
+           "Annualized returns (XIRR) swing a lot over a few months, so the total gain is the steadier number.")
 if res.skipped:
     st.info(f"{res.skipped} purchase(s) are after the latest {ticker} close and are left out.")
 

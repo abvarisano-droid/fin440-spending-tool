@@ -232,11 +232,11 @@ def to_number(s: pd.Series, strict: bool = False) -> pd.Series:
         if problem == "mix":
             raise AmountFormatError(
                 f"Amounts in '{name}' mix decimal styles ({shown}). "
-                "Fix the file so every amount uses one style, then upload again.")
+                "Use one style for every amount (a dot or a comma before the cents), then upload again.")
         raise AmountFormatError(
-            f"Amounts in '{name}' can't be read safely ({shown}): the comma or dot could be a "
-            "thousands separator or a decimal point. Add the cents (for example 1,234.00) so every "
-            "amount uses one style, then upload again.")
+            f"Amounts in '{name}' can't be read safely ({shown}): a comma or dot here could mean a "
+            "decimal point or a thousands separator. Add the cents (for example 1,234.00) to every "
+            "amount, then upload again.")
 
     thousands = "," if decimal == "." else "."
     plain = core.str.replace(thousands, "", regex=False).str.replace(decimal, ".", regex=False)
@@ -282,7 +282,7 @@ def date_convention(s: pd.Series, strict: bool = True) -> str:
         shown = ", ".join(f"row {_row(i)}: '{cell_preview(txt[i].strip())}'" for i in picks[:3])
         raise DateFormatError(
             f"Dates in '{name}' mix day-first and month-first ({shown}). "
-            "Fix the file so every date uses one order, then upload again.")
+            "Use one order for every date (day first or month first), then upload again.")
     if first_big.any():
         return "day-first"
     if second_big.any():

@@ -11,7 +11,8 @@ ui.page_header(
     "Roth IRA calculator",
     lede=(
         "Put part of what you spend on wants into a Roth IRA and see what it grows to by retirement. "
-        "Growth is tax-free, and every number is in today's dollars."
+        "Growth is tax-free, and every number is in today's dollars. Upload a file to fund it from your "
+        "spending, or type your own numbers."
     ),
 )
 
@@ -32,7 +33,7 @@ with ui.section("roth_inputs"):
         cats = st.multiselect("Spending to redirect", present, default=want_categories(spend),
                               key="roth_cats", help="Wants are picked by default, like on the Shadow page.")
         if not cats:
-            st.warning("Pick at least one category.")
+            st.warning("Pick at least one category to fund the Roth from.")
             st.stop()
         months = max(spend["date"].dt.to_period("M").nunique(), 1)
         picked_total = float(spend.loc[spend["category"].isin(cats) & ~unticked(spend), "amount"].sum())
@@ -242,7 +243,8 @@ end = pcts.iloc[-1]
 odds = montecarlo.prob_reaching(mc["final"], target)
 ui.kpi_row("roth_mc_kpis", [
     dict(label=f"Median at {int(retirement_age)}", value=f"${end['p50']:,.0f}",
-         help="Half the simulations end above this, half below."),
+         help="Half the simulations end above this, half below. Replay real fund months gives nominal "
+              "(future) dollars; Normal uses the same dollars as the chart above."),
     dict(label="Bad case (5th percentile)", value=f"${end['p5']:,.0f}",
          help="1 in 20 simulations ends below this."),
     dict(label=f"Odds of reaching \\${target:,.0f}", value=f"{odds:.0%}",

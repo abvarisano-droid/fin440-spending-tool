@@ -38,7 +38,7 @@ with etf_tab:
         elif extra not in tickers:
             tickers.append(extra)
     if not tickers:
-        st.info("Pick at least one fund to start the race.")
+        st.info("Pick at least one fund above to start the race.")
     elif len(tickers) > pg.MAX_FUNDS:
         st.warning(f"Up to {pg.MAX_FUNDS} funds at once keeps the graph readable. Unpick one.")
     elif not period:
@@ -142,4 +142,5 @@ with roth_tab:
                 key="play_roth_line",
             )
             st.caption(":material/info: Monthly deposits at the end of each month, APR compounding, no taxes "
-                       "on growth (that's the Roth). A fund's 10-year pace is its past, not a promise.")
+                       "on growth (that's the Roth). A fund's 10-year pace is its past, not a promise, and the "
+                       "pace line isn't adjusted for inflation.")
