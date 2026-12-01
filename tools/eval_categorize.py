@@ -200,10 +200,10 @@ def main(argv=None) -> None:
     v1 = v2 = None
     if v1p.exists():
         v1 = load_labelled(v1p, label_map)
-        report("full v1 (synthetic, same-generator held-out)", *v1, collapse)
+        report("full v1 (synthetic, all rows)", *v1, collapse)
     if v2p.exists():
         v2 = load_labelled(v2p, label_map, strip_prefix=True)
-        report("full v2 (synthetic, same-generator held-out)", *v2, collapse)
+        report("full v2 (synthetic, same generator as v1, not merchant-disjoint)", *v2, collapse)
     if v1 and v2:
         seen = {merchant_token(x) for x in v1[0]}
         idx = [i for i, x in enumerate(v2[0]) if merchant_token(x) not in seen]

@@ -97,3 +97,71 @@ def test_label_map_is_valid_and_covers_sample():
     assert not m["source_label"].duplicated().any()
     sample = pd.read_csv(ev.SAMPLE, keep_default_na=False)
     assert set(sample["source_label"]) <= set(m["source_label"])
+
+
+# --- DoDataThings fetch and sample build: no network, fake openers and tmp files ---
+
+import hashlib
+import io
+import sys
+
+
+def _tools_on_path(monkeypatch):
+    monkeypatch.syspath_prepend(str(ROOT / "tools"))
+    for name in ("fetch_dodatathings", "build_dodatathings_sample"):
+        sys.modules.pop(name, None)
+    import fetch_dodatathings
+    import build_dodatathings_sample
+    return fetch_dodatathings, build_dodatathings_sample
+
+
+def test_fetch_one_keeps_file_on_matching_hash(tmp_path, monkeypatch):
+    fetch, _ = _tools_on_path(monkeypatch)
+    payload = b"description,category\nSTARBUCKS 12,Restaurants\n"
+    sha = hashlib.sha256(payload).hexdigest()
+    dest = tmp_path / "dodatathings_v1.csv"
+    fetch.fetch_one("https://example.invalid/x.csv", dest, sha,
+                    opener=lambda url, timeout=60: io.BytesIO(payload))
+    assert dest.read_bytes() == payload
+    assert not (tmp_path / "dodatathings_v1.csv.part").exists()
+
+
+def test_fetch_one_wrong_hash_leaves_no_file(tmp_path, monkeypatch):
+    fetch, _ = _tools_on_path(monkeypatch)
+    payload = b"not the pinned bytes"
+    dest = tmp_path / "dodatathings_v1.csv"
+    try:
+        fetch.fetch_one("https://example.invalid/x.csv", dest, "0" * 64,
+                        opener=lambda url, timeout=60: io.BytesIO(payload))
+    except fetch.ChecksumError as e:
+        assert "SHA256 mismatch" in str(e)
+    else:
+        raise AssertionError("expected ChecksumError on wrong hash")
+    assert not dest.exists()
+    assert not (tmp_path / "dodatathings_v1.csv.part").exists()
+
+
+def test_main_network_failure_prints_one_line_and_returns_1(tmp_path, monkeypatch, capsys):
+    fetch, _ = _tools_on_path(monkeypatch)
+    import urllib.error
+
+    def failing_opener(url, timeout=60):
+        raise urllib.error.URLError("no network")
+
+    assert fetch.main(opener=failing_opener, dest=tmp_path) == 1
+    err_lines = [ln for ln in capsys.readouterr().err.splitlines() if ln.strip()]
+    assert len(err_lines) == 1
+    assert "could not download" in err_lines[0]
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_build_check_rejects_wrong_hash(tmp_path, monkeypatch):
+    fetch, build = _tools_on_path(monkeypatch)
+    bad = tmp_path / "dodatathings_v1.csv"
+    bad.write_bytes(b"tampered rows\n")
+    try:
+        build.check_external(bad, "dodatathings_v1.csv")
+    except fetch.ChecksumError:
+        pass
+    else:
+        raise AssertionError("expected ChecksumError for a file with the wrong hash")
