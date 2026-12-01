@@ -58,10 +58,10 @@ if raw is not None:
     cols = list(raw.columns)
     none_opt = ["(none)"]
 
-    def pick(label, current, key, allow_none=False):
+    def pick(label, current, key, allow_none=False, help=None):
         options = (none_opt if allow_none else []) + cols
         index = options.index(current) if current in options else 0
-        choice = st.selectbox(label, options, index=index, key=key)
+        choice = st.selectbox(label, options, index=index, key=key, help=help)
         return None if choice == "(none)" else choice
 
     with ui.section("column_mapper", "Check the columns"):
@@ -84,6 +84,10 @@ if raw is not None:
             elif convention:
                 st.caption(f"Dates read {convention.replace('-', ' ')} (found in the file).")
             desc_col = pick("Description", detected.description, "map_desc")
+            category_col = pick(
+                "Bank's category (optional)", detected.category, "map_category", allow_none=True,
+                help="Used only for purchases our rules can't place.",
+            )
         with c2:
             mode = st.radio(
                 "Amounts are in",
@@ -99,7 +103,7 @@ if raw is not None:
                 debit_col = pick("Debit (money out)", detected.debit, "map_debit")
                 credit_col = pick("Credit (money in)", detected.credit, "map_credit", allow_none=True)
         with c3:
-            mapping = ingest.ColumnMap(date_col, desc_col, amount_col, debit_col, credit_col)
+            mapping = ingest.ColumnMap(date_col, desc_col, amount_col, debit_col, credit_col, category=category_col)
             if amount_col:
                 guess = ingest.guess_purchases_negative(raw, mapping)
                 sign = st.radio(

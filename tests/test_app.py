@@ -363,3 +363,37 @@ def test_upload_empty_file_says_so():
     at.file_uploader(key="csv_file").set_value(("empty.csv", b"", "text/csv")).run()
     assert not at.exception
     assert [e.value for e in at.error] == ["That file is empty."]
+
+
+def test_upload_uses_the_banks_category_only_for_unknown_merchants():
+    csv = (b"Date,Description,Category,Amount\n"
+           b"01/05/2026,ZQX HOLDINGS 4471,Food & Drink,-20.00\n"
+           b"01/06/2026,STARBUCKS,Shopping,-5.25\n")
+    at = _upload_and_load(csv)
+    at.button(key="load_btn").click().run()
+    assert not at.exception
+    cats = dict(zip(at.session_state["transactions"]["description"],
+                    at.session_state["transactions"]["category"]))
+    assert cats["ZQX HOLDINGS 4471"] == "Dining"
+    assert cats["STARBUCKS"] == "Coffee"
+
+
+def test_sample_has_no_other_caption():
+    at = _loaded()
+    at.switch_page("app_pages/spending.py").run()
+    assert not at.exception and not at.error
+    assert not any("landed in Other" in c.value for c in at.caption)
+
+
+def test_other_share_caption_under_totals():
+    # ZQX (no keyword, no bank label) lands in Other: $30.00 of $40.00 spent is 75%
+    csv = (b"Date,Description,Amount\n"
+           b"01/05/2026,ZQX HOLDINGS 4471,-30.00\n"
+           b"01/06/2026,STARBUCKS,-10.00\n")
+    at = _upload_and_load(csv)
+    at.button(key="load_btn").click().run()
+    assert not at.exception and not at.error
+    assert at.session_state["transactions"].set_index("description").loc["ZQX HOLDINGS 4471", "category"] == "Other"
+    at.switch_page("app_pages/spending.py").run()
+    assert not at.exception and not at.error
+    assert any("75% of spending (\\$30.00) landed in Other." in c.value for c in at.caption)
