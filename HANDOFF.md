@@ -291,3 +291,11 @@ Append only, newest at the bottom. One entry per finished phase or cross-boundar
 - **Also:** future-dated purchases say so instead of blaming the ticker (QA M1, `core/prices.py`); renaming to an existing name in another case merges into it (QA L1, `core/edits.py`); a non-CSV or empty file gets a plain message (QA L6).
 - **Not in this PR (separate small PR):** QA M3 Roth shows default results with no spending; L3 phone menu stays open; L4 Proof table hides Check at 320; L5 tight KPI tiles at 320.
 - **Tests:** 214 pass. `tests/test_sample_totals.py` pins the sample to the cent (260 rows, $6,963.81 spent, $3,684.72 wants, every category total, first and last date): unchanged by this work.
+
+## 2026-12-01 claude (overnight, fin440-manager): categorisation fixes (needs Ashton's look before merge)
+- **Bank's category as a fallback:** `BANK_CATEGORY_MAP` in `core/categorize.py` maps common issuer labels (Food & Drink, Bills & Utilities, Health & Wellness, Travel ...) to ours, used only when no keyword matches. The column mapper has an optional "Bank's category" picker (`map_category`). Ambiguous labels (automotive, home, fees, gifts, bare "payment") stay Other.
+- **Keywords:** word-bounded regex keywords, a short PRIORITY list (pharmacies, warehouse-club fuel, Metro PCS), misfire fixes (Uber Eats, Costco Gas, subway fare, steam cleaning) and general merchant words mined only from the DoDataThings v1 synthetic set; v2 stays held out. Broad words narrowed after negative checks.
+- **Spending:** a caption under Totals gives the share of spending in Other when there is any (`table_by_category`).
+- **Eval (synthetic or invented sets, not real-world accuracy):** invented 0.838 to 1.000 (used to write fixes, so not held out); full v2 held-out 0.330 to 0.552; v2 merchant-disjoint 0.227 to 0.348; share predicted Other on full v2 0.691 to 0.474.
+- **Bundled sample:** no number changes (`tests/test_sample_totals.py` unchanged).
+- **Auditor:** check `tests/test_categorize_rules.py` negatives; run `python tools/eval_categorize.py` after `python tools/fetch_dodatathings.py`.

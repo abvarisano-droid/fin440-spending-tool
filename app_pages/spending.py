@@ -76,6 +76,10 @@ with c2, ui.section("table_by_category", "Totals"):
         },
         key="cat_table",
     )
+    other = by_cat.loc[by_cat["category"] == "Other", "amount"].sum()
+    if other > 0:
+        st.caption(f"{other / total:.0%} of spending (\\${other:,.2f}) landed in Other. "
+                   "Change a row's category under All transactions.")
 
 monthly = (
     df.assign(month=df["date"].dt.to_period("M").dt.to_timestamp())
