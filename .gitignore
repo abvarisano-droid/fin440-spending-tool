@@ -6,6 +6,10 @@ __pycache__/
 # never commit real statements; only the fictional sample is allowed
 *.csv
 !sample_data/sample_transactions.csv
+!tests/fixtures/categorize_*.csv
+!tests/fixtures/dodatathings_label_map.csv
+!tests/fixtures/dodatathings_prediction_collapse.csv
+tests/fixtures/external/
 docs/deck/*.png
 docs/deck/*.pptx
 docs/deck/numbers.json
