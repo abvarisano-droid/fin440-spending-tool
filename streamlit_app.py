@@ -6,7 +6,12 @@ styles.css, owned by the designer. This file and the pages only hold structure a
 
 import streamlit as st
 
-from core.state import load_styles
+# A hosted process can keep an old core module after a deploy while running new page files.
+from core.freshness import reload_stale_modules
+
+reload_stale_modules()
+
+from core.state import load_styles  # noqa: E402
 
 st.set_page_config(page_title="Spend Shadow", page_icon=":material/savings:", layout="wide")
 load_styles()
