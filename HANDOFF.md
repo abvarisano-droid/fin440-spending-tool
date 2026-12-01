@@ -271,3 +271,14 @@ Append only, newest at the bottom. One entry per finished phase or cross-boundar
 - New `core/cancel.py`: subscription merchants (any category with "subscription" in its name), last charge, and a copy-ready cancellation email (cancel now, written confirmation, refund later charges; BBB, FTC and state AG complaint plus a bank dispute if no confirmation within 7 days). Placeholders for name and account email; nothing is sent anywhere.
 - Spending page: "Cancel a subscription" card (`cancel_helper`, `cancel_pick`) under Top 10 merchants, with st.code so it has a copy button. 155 tests pass; no sideways scroll at 390.
 - Designer (optional): the st.code box inside `cancel_helper` could use the card's font.
+
+## 2026-12-01 claude (overnight, fin440-manager): phase 9 audit fixes
+- **Audit** (read-only worker, synthetic data only): 68 of 68 hand checks pass; no wrong displayed numbers; only the fictional sample CSV is tracked in git, and no data file names appear in the last 61 commits; nothing writes uploads to disk or logs; the workbook holds no merchant text, so no formula injection.
+- **Fixed:**
+  - A blank Description cell crashed the load (pandas 3 keeps NaN through `astype(str)`); it now reads "(no description)". `core/ingest.py`.
+  - Rows with an unreadable date or amount were dropped silently; Upload now warns "Skipped N of M rows ..." via new `ingest.count_unreadable`. Totals unchanged.
+  - Phone full width for the Proof workbook download (`proof_xlsx`) and the sample CSV download (`sample_csv_download`): their element containers join the 640px full-width list in `styles.css` (covering design).
+  - `[server] maxUploadSize = 10` (MB) in `.streamlit/config.toml` (covering design).
+- **Left for Ashton (changes a number or a method):** comma-decimal and trailing-minus amounts parse wrong (`-12,50` reads as 1250); month-first dates misread day-first files; non-finite amounts pass through; the $25 floor on the suggested monthly; Playground XIRR shows 0.0% when it can't be computed.
+- **Tests:** 162 pass (was 155). Files: `core/ingest.py`, `app_pages/upload.py`, `styles.css`, `.streamlit/config.toml`, `tests/test_ingest.py`, `tests/test_app.py`, `tests/test_config.py`.
+- **Auditor / designer:** check the Proof download and the sample CSV download fill the column at 390 (not checked in a browser tonight; Playwright isn't installed in the venv).

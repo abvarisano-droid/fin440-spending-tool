@@ -5,6 +5,10 @@ gatherUsageStats = false
 [client]
 toolbarMode = "minimal"
 
+# Bank CSVs are small; cap uploads so a huge file can't stall the app.
+[server]
+maxUploadSize = 10
+
 # Theme: design v4, Ashton Capes site Liquid Glass v8 light (live site assets/glass.css + v8.css + kronos.css).
 [theme]
 base = "light"
