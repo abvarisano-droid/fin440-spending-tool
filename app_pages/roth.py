@@ -21,6 +21,13 @@ has_data = spend is not None and not spend.empty
 sugg = None
 wants_monthly = None
 
+if not has_data:
+    # "My spending" is only offered below when there is spending to fund from; say so up front
+    # so the default-input results are not mistaken for the user's own numbers.
+    st.info("No spending loaded, so these results use the example inputs below. Load a file on Upload to "
+            "fund the plan from your own wants. (The \"My spending\" funding option appears once there is "
+            "spending to fund from.)")
+
 with ui.section("roth_inputs"):
     mode = "Enter my own"
     if has_data:

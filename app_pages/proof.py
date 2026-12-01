@@ -38,6 +38,14 @@ with ui.section("proof_checks", "Live checks"):
                  column_order=["Result", "App", "Check", "Difference", "Independent"],
                  column_config={"Result": st.column_config.TextColumn("Result", width="small"),
                                 "Check": st.column_config.TextColumn("Check", width="large")})
+    # Phones only (CSS hides the table there and this list on desktop): the same rows, the check
+    # name first, so it is never cut off.
+    with st.container(key="proof_list"):
+        for row in proof.checks_frame(checks).to_dict("records"):
+            st.markdown(
+                f"**{row['Check']}**  \n{row['Result']}. App {row['App']}, independent "
+                f"{row['Independent']}, difference {row['Difference']}.".replace("$", "\\$")
+            )
     with st.container(key="swipe_hint_proof"):
         st.caption(":material/swipe: Swipe the table sideways for more columns.")
     with st.expander("How each check is computed", key="proof_how"):
