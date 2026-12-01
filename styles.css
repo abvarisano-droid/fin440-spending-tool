@@ -1084,7 +1084,9 @@ button[data-variant="pills"]:focus-visible,
   [data-testid="stMain"] .stPageLink,
   [data-testid="stMain"] [data-testid="stPageLink-NavLink"],
   [data-testid="stMain"] .st-key-use_sample,
-  [data-testid="stMain"] .st-key-clear_btn {
+  [data-testid="stMain"] .st-key-clear_btn,
+  [data-testid="stMain"] .st-key-proof_xlsx,
+  [data-testid="stMain"] .st-key-sample_csv_download {
     width: 100% !important;
   }
 

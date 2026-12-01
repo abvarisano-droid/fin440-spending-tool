@@ -146,7 +146,7 @@ def normalize(df: pd.DataFrame, m: ColumnMap, purchases_negative: bool) -> pd.Da
 
     out = pd.DataFrame()
     out["date"] = pd.to_datetime(df[m.date], errors="coerce", format="mixed").dt.normalize()
-    out["description"] = df[m.description].astype(str).str.strip()
+    out["description"] = df[m.description].fillna("(no description)").astype(str).str.strip().replace("", "(no description)")
 
     if m.debit is not None:
         spend = to_number(df[m.debit]).fillna(0).abs()
@@ -158,10 +158,25 @@ def normalize(df: pd.DataFrame, m: ColumnMap, purchases_negative: bool) -> pd.Da
         spend = -raw if purchases_negative else raw
 
     out["amount"] = spend.round(2)
-    out["bank_category"] = df[m.category].astype(str).str.strip() if m.category else ""
+    out["bank_category"] = df[m.category].fillna("").astype(str).str.strip() if m.category else ""
 
     out = out.dropna(subset=["date", "amount"])
     out = out[out["amount"] > 0]
     return out.sort_values("date").reset_index(drop=True)
 
 
+def count_unreadable(df: pd.DataFrame, m: ColumnMap) -> int:
+    """Rows that normalize() drops because the date or amount can't be parsed.
+    Uses the same parsing as normalize. Rows dropped on purpose (refunds, deposits,
+    amounts <= 0) are not counted."""
+    if not m.is_complete():
+        return 0
+    df = df.dropna(how="all")
+    bad = pd.to_datetime(df[m.date], errors="coerce", format="mixed").isna()
+    if m.debit is not None:
+        money_bad = to_number(df[m.debit]).isna()
+        if m.credit is not None:
+            money_bad &= to_number(df[m.credit]).isna()
+    else:
+        money_bad = to_number(df[m.amount]).isna()
+    return int((bad | money_bad).sum())
