@@ -397,3 +397,30 @@ def test_other_share_caption_under_totals():
     at.switch_page("app_pages/spending.py").run()
     assert not at.exception and not at.error
     assert any("75% of spending (\\$30.00) landed in Other." in c.value for c in at.caption)
+
+
+NO_SPENDING_NOTE = "No spending loaded, so these results use the example inputs below."
+
+
+def test_roth_says_example_inputs_when_nothing_is_loaded():
+    at = AppTest.from_file("../streamlit_app.py", default_timeout=60).run()
+    at.switch_page("app_pages/roth.py").run()
+    assert not at.exception and not at.error
+    assert any(NO_SPENDING_NOTE in i.value for i in at.info)
+    assert "roth_mode" not in [r.key for r in at.radio]
+    assert {m.label: m.value for m in at.metric}["You put in"] == "$105,600"  # still works on defaults
+
+
+def test_roth_says_example_inputs_when_only_transfers_are_loaded():
+    at = _loaded()
+    at.session_state["transactions"] = at.session_state["transactions"].assign(category="Transfers & Payments")
+    at.switch_page("app_pages/roth.py").run()
+    assert not at.exception and not at.error
+    assert any(NO_SPENDING_NOTE in i.value for i in at.info)
+    assert "roth_mode" not in [r.key for r in at.radio]
+
+
+def test_roth_has_no_example_note_with_spending_loaded():
+    at = _loaded()
+    at.switch_page("app_pages/roth.py").run()
+    assert not any(NO_SPENDING_NOTE in i.value for i in at.info)

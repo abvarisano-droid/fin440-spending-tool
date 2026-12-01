@@ -120,6 +120,20 @@ html {
   background: radial-gradient(circle at 5px 50%, var(--ss-cyan) 0 4.5px, transparent 5px);
 }
 
+/* The wordmark owns the right end of the pill. The toolbar reserves that space, so the nav row
+   (which folds tabs that do not fit into its own "more" menu) measures only what is left and
+   can never run under the wordmark. */
+[data-testid="stToolbar"] {
+  box-sizing: border-box;
+  padding-right: 196px;
+}
+
+@media (max-width: 640px) {
+  [data-testid="stToolbar"] {
+    padding-right: 168px;
+  }
+}
+
 /* Nav links: muted text, the current page is a raised white pill. */
 [data-testid="stTopNavLink"] {
   min-height: 40px;
@@ -910,6 +924,21 @@ button[data-variant="pills"]:active,
 /* Swipe hints under wide tables are for phones only: desktop tables fit. */
 @media (min-width: 641px) {
   [class*="st-key-swipe_hint"] {
+    display: none !important;
+  }
+}
+
+/* Proof checks: the table is for desktop; a phone gets the same checks as a list, so each check
+   name is readable in full instead of being cut off by the narrow first columns. */
+@media (min-width: 641px) {
+  .st-key-proof_list {
+    display: none !important;
+  }
+}
+
+@media (max-width: 640px) {
+  .st-key-proof_table,
+  .st-key-swipe_hint_proof {
     display: none !important;
   }
 }
@@ -1806,5 +1835,24 @@ button[data-variant="segmented_control"]:focus-visible {
   .st-key-play_roth_chart,
   .st-key-category_editor {
     border-color: #4f5752 !important;
+  }
+}
+
+/* Very narrow phones (320 to 360px): the Loaded tiles stack one per row, with tighter padding,
+   so a value like $6,963.81 or "May 2026 to Oct 2026" never touches the tile edge. */
+@media (max-width: 360px) {
+  [class*="_kpis"] [data-testid="stMetric"] {
+    padding: 12px 14px 12px !important;
+    overflow: hidden;
+  }
+
+  [class*="_kpis"] [data-testid="stMetricValue"] {
+    font-size: 1.3rem !important;
+    overflow-wrap: anywhere;
+  }
+
+  .st-key-loaded_kpis [data-testid="stColumn"] {
+    flex: 1 1 100% !important;
+    min-width: 100% !important;
   }
 }

@@ -48,3 +48,33 @@ def test_styles_css_phone_full_width_and_well_formed():
     assert blocks, "no @media (max-width: 640px) block in styles.css"
     for key in FULL_WIDTH_KEYS:
         assert any(key in block for block in blocks), f"{key} not in a 640px block"
+
+
+def test_header_reserves_room_for_the_wordmark():
+    css = STYLES.read_text(encoding="utf-8")
+    assert css.count("{") == css.count("}")
+    assert "<" not in css
+    # the wordmark lives in the header's ::after; the toolbar (nav row) reserves its width
+    assert '[data-testid="stHeader"]::after' in css and 'content: "Spend Shadow"' in css
+    assert '[data-testid="stToolbar"] {' in css
+    toolbar = css[css.index('[data-testid="stToolbar"] {'):]
+    toolbar = toolbar[: toolbar.index("}")]
+    reserved = int(toolbar.split("padding-right:")[1].split("px")[0])
+    assert reserved >= 170  # wordmark is about 150px wide plus its 26px inset
+    phone = [b for b in _media_blocks(css, PHONE_MEDIA) if '[data-testid="stToolbar"]' in b]
+    assert phone, "toolbar reserve is not set in a 640px block"
+
+
+def test_narrow_phone_rule_for_loaded_tiles():
+    css = STYLES.read_text(encoding="utf-8")
+    blocks = _media_blocks(css, "@media (max-width: 360px)")
+    assert blocks, "no @media (max-width: 360px) block in styles.css"
+    assert any(".st-key-loaded_kpis" in b and "padding" in b and "font-size" in b for b in blocks)
+
+
+def test_proof_checks_list_is_phone_only():
+    css = STYLES.read_text(encoding="utf-8")
+    phone = "".join(_media_blocks(css, PHONE_MEDIA))
+    desktop = "".join(_media_blocks(css, "@media (min-width: 641px)"))
+    assert ".st-key-proof_table" in phone  # table hidden on phones
+    assert ".st-key-proof_list" in desktop  # list hidden on desktop
