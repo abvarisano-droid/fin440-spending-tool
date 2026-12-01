@@ -363,3 +363,16 @@ def test_upload_empty_file_says_so():
     at.file_uploader(key="csv_file").set_value(("empty.csv", b"", "text/csv")).run()
     assert not at.exception
     assert [e.value for e in at.error] == ["That file is empty."]
+
+
+def test_upload_uses_the_banks_category_only_for_unknown_merchants():
+    csv = (b"Date,Description,Category,Amount\n"
+           b"01/05/2026,ZQX HOLDINGS 4471,Food & Drink,-20.00\n"
+           b"01/06/2026,STARBUCKS,Shopping,-5.25\n")
+    at = _upload_and_load(csv)
+    at.button(key="load_btn").click().run()
+    assert not at.exception
+    cats = dict(zip(at.session_state["transactions"]["description"],
+                    at.session_state["transactions"]["category"]))
+    assert cats["ZQX HOLDINGS 4471"] == "Dining"
+    assert cats["STARBUCKS"] == "Coffee"

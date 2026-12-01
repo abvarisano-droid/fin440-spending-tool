@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import re
 import unicodedata
 
 import pandas as pd
@@ -49,13 +50,77 @@ NON_SPEND = frozenset({"Transfers & Payments"})
 ALL_CATEGORIES = [name for name, _ in RULES] + ["Other"]
 
 
+# The bank's own category label, used ONLY when our keyword rules say "Other".
+# Keys are normalised labels (lowercase, "&" written as "and", single spaces).
+BANK_CATEGORY_MAP: dict[str, str] = {
+    "food and drink": "Dining",
+    "restaurants": "Dining",
+    "dining": "Dining",
+    "fast food": "Dining",
+    "coffee shops": "Coffee",
+    "groceries": "Groceries",
+    "supermarkets": "Groceries",
+    "gas": "Gas",
+    "gas and fuel": "Gas",
+    "fuel": "Gas",
+    # "automotive" left out: it mixes fuel, repairs, loans and parking, so it stays Other.
+    "travel": "Travel",
+    "airlines": "Travel",
+    "hotels": "Travel",
+    "lodging": "Travel",
+    "shopping": "Shopping",
+    "merchandise": "Shopping",
+    "general merchandise": "Shopping",
+    "clothing": "Shopping",
+    "electronics": "Shopping",
+    "personal care": "Shopping",  # matches where our rules put Ulta and Sephora
+    "entertainment": "Entertainment",
+    "movies": "Entertainment",
+    "music": "Entertainment",  # concerts and venues; streaming music is "streaming" below
+    "recreation": "Entertainment",
+    "health and wellness": "Health",
+    "health": "Health",
+    "medical": "Health",
+    "pharmacy": "Health",
+    "bills and utilities": "Housing & Utilities",
+    "utilities": "Housing & Utilities",
+    "phone": "Housing & Utilities",
+    "internet": "Housing & Utilities",
+    "cable": "Housing & Utilities",
+    "insurance": "Housing & Utilities",  # our rules put insurance here
+    "rent": "Housing & Utilities",
+    "mortgage": "Housing & Utilities",
+    # "home" left out: could be furniture (Shopping), repairs or rent, so it stays Other.
+    "education": "Education",
+    "tuition": "Education",
+    "books": "Education",  # our rules treat bookstores as Education
+    "subscriptions": "Subscriptions",
+    "streaming": "Subscriptions",
+    "transportation": "Transport",
+    "public transit": "Transport",
+    "parking": "Transport",
+    "rideshare": "Transport",
+    "taxi": "Transport",
+    "transfer": "Transfers & Payments",
+    "credit card payment": "Transfers & Payments",
+    # "fees and adjustments" and "gifts and donations" left out on purpose: stay Other.
+}
+
+
+def _norm_label(label) -> str:
+    """Normalise a bank category label for BANK_CATEGORY_MAP lookup."""
+    if not isinstance(label, str):
+        return ""
+    return re.sub(r"\s+", " ", label.lower().replace("&", " and ")).strip()
+
+
 def _fold(text: str) -> str:
     """Lowercase and drop accents for matching only (an accented e matches 'cafe')."""
     decomposed = unicodedata.normalize("NFKD", text)
     return "".join(ch for ch in decomposed if not unicodedata.combining(ch)).lower()
 
 
-def categorize_one(description) -> str:
+def categorize_one(description, bank_category=None) -> str:
     if not isinstance(description, str):  # None, NaN, numbers: no merchant text to match
         return "Other"
     d = f" {_fold(description)} "
@@ -64,14 +129,19 @@ def categorize_one(description) -> str:
     for name, keywords in RULES:
         if any(k in d for k in keywords):
             return name
-    return "Other"
+    # Keyword rules found nothing: fall back to the bank's own label if we map it.
+    return BANK_CATEGORY_MAP.get(_norm_label(bank_category), "Other")
 
 
 def categorize(df: pd.DataFrame) -> pd.DataFrame:
-    """Adds 'category' and 'discretionary' columns. Our rules decide; the bank's own
-    category is kept in 'bank_category' for reference only, so categories are consistent
-    across banks."""
+    """Adds 'category' and 'discretionary' columns. Our keyword rules decide; the bank's own
+    category (the 'bank_category' column) is only a fallback for rows our rules can't place
+    (they would be "Other"), and never overrides a keyword match."""
     out = df.copy()
-    out["category"] = out["description"].map(categorize_one)
+    if "bank_category" in out.columns:
+        out["category"] = [categorize_one(d, b)
+                           for d, b in zip(out["description"], out["bank_category"])]
+    else:
+        out["category"] = out["description"].map(categorize_one)
     out["discretionary"] = out["category"].isin(DISCRETIONARY)
     return out
