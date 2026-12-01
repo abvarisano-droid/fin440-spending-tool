@@ -99,6 +99,9 @@ if raw is not None:
     if st.button("Load transactions", type="primary", icon=":material/check:", key="load_btn"):
         try:
             tx = categorize(ingest.normalize(raw, mapping, purchases_negative))
+        except ingest.AmountFormatError as exc:
+            st.error(str(exc))  # already says what to fix in the file
+            st.stop()
         except Exception as exc:
             st.error(f"Couldn't parse with that mapping: {exc}")
             st.stop()

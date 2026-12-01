@@ -117,15 +117,94 @@ def detect_columns(df: pd.DataFrame) -> ColumnMap:
     return m
 
 
-def to_number(s: pd.Series) -> pd.Series:
-    """Parse '$1,234.56', '(12.00)', '-12', '12.00 CR' style strings to floats."""
+class AmountFormatError(ValueError):
+    """An amount column mixes decimal styles or can't be read without guessing."""
+
+
+_DOT_END = r"\.\d{1,2}$"
+_COMMA_END = r",\d{1,2}$"
+# one separator then exactly 3 digits (1,234 or 1.234): thousands or decimals, depending on style
+_GROUP_ONE = r"[1-9]\d{0,2}[.,]\d{3}"
+
+
+def to_number(s: pd.Series, strict: bool = False) -> pd.Series:
+    """Parse money strings to floats: '$1,234.56', '(12.00)', '-12', '12.00 CR', '1234.56-',
+    '€-5,00', '-1.234,56', 'USD 12.50'.
+
+    The decimal convention is decided ONCE per column, from the whole column:
+      - dot evidence: a cell ends in '.' + 1 or 2 digits ('12.50', '1,234.5'), or has repeated
+        comma groups ('1,234,567').
+      - comma evidence: a cell ends in ',' + 1 or 2 digits ('5,00', '1.234,5'), or has repeated
+        dot groups ('1.234.567').
+      Only dot evidence, or no evidence: dot style, where the comma is a thousands separator
+      ('1,000' is 1000, '12,345' is 12345; no 2-decimal currency writes 1,000 to mean 1.000).
+      Only comma evidence: comma style ('1.234,56' is 1234.56, '-5,00' is -5.0).
+      Both kinds of evidence: mixed. No evidence but a cell like '1.234' (a dot, then exactly 3
+      digits): ambiguous, since it could be a European thousands value. A cell that would read as
+      a 3-digit decimal under the column's own style (for example '1.234' beside '12.50', or
+      '1,234' beside '5,00') also counts as mixed.
+    Currency symbols, letters and spaces are ignored. A negative is a leading or trailing '-',
+    parentheses, or a 'CR' suffix.
+
+    strict=False (detection, guessing, counting): never raises; mixed and ambiguous columns fall
+    back to dot style. strict=True (normalize): raises AmountFormatError on mixed or ambiguous.
+    """
     if pd.api.types.is_numeric_dtype(s):
         return s.astype(float)
     txt = s.astype(str).str.strip()
-    negative = txt.str.startswith("(") & txt.str.endswith(")")
-    negative |= txt.str.upper().str.endswith("CR")
-    cleaned = txt.str.replace(r"[^\d.\-]", "", regex=True)
-    nums = pd.to_numeric(cleaned, errors="coerce")
+    negative = (txt.str.startswith("(") & txt.str.endswith(")")) | txt.str.upper().str.endswith("CR")
+    body = txt.str.replace("\u2212", "-", regex=False).str.replace(r"[^\d.,\-]", "", regex=True)
+    lead, trail = body.str.startswith("-"), body.str.endswith("-")
+    negative |= lead | trail
+    core = body.str.replace(r"^-|-$", "", regex=True)
+    valid = core.str.fullmatch(r"[.,]?\d[\d.,]*") & ~(lead & trail)
+
+    dot_ev = valid & (core.str.contains(_DOT_END) | core.str.fullmatch(r"\d{1,3}(,\d{3}){2,}"))
+    comma_ev = valid & (core.str.contains(_COMMA_END) | core.str.fullmatch(r"\d{1,3}(\.\d{3}){2,}"))
+    group = valid & core.str.fullmatch(_GROUP_ONE)
+    group_dot = group & core.str.contains(".", regex=False)
+    group_comma = group & core.str.contains(",", regex=False)
+
+    flagged = None  # cells to name if the column can't be read safely
+    if dot_ev.any() and comma_ev.any():
+        decimal, flagged = ".", pd.concat([comma_ev[comma_ev], dot_ev[dot_ev]])
+        problem = "mix"
+    elif dot_ev.any():
+        decimal, problem = ".", ("mix" if group_dot.any() else None)
+        if problem:
+            flagged = pd.concat([dot_ev[dot_ev], group_dot[group_dot]])
+    elif comma_ev.any():
+        decimal, problem = ",", ("mix" if group_comma.any() else None)
+        if problem:
+            flagged = pd.concat([comma_ev[comma_ev], group_comma[group_comma]])
+    elif group_dot.any():
+        decimal, problem, flagged = ".", "ambiguous", group_dot[group_dot]
+    else:
+        decimal, problem = ".", None
+
+    if problem and strict:
+        name = s.name if s.name is not None else "amount"
+        # first cell of each kind, then the rest in file order, at most 3 in all
+        picks: list = []
+        for kind in ([comma_ev, dot_ev] if problem == "mix" else [group]):
+            first = kind[kind].index[:1]
+            picks += [i for i in first if i not in picks]
+        picks += [i for i in flagged.index if i not in picks]
+        # spreadsheet numbering: header is row 1, so the first data row is row 2
+        pos = {label: n for n, label in enumerate(s.index, start=2)}
+        shown = ", ".join(f"row {pos[i]}: '{txt[i]}'" for i in picks[:3])
+        if problem == "mix":
+            raise AmountFormatError(
+                f"Amounts in '{name}' mix decimal styles ({shown}). "
+                "Fix the file so every amount uses one style, then upload again.")
+        raise AmountFormatError(
+            f"Amounts in '{name}' can't be read safely ({shown}): the comma or dot could be a "
+            "thousands separator or a decimal point. Add the cents (for example 1,234.00) so every "
+            "amount uses one style, then upload again.")
+
+    thousands = "," if decimal == "." else "."
+    plain = core.str.replace(thousands, "", regex=False).str.replace(decimal, ".", regex=False)
+    nums = pd.to_numeric(plain.where(valid), errors="coerce")
     return nums.where(~negative, -nums.abs())
 
 
@@ -149,12 +228,12 @@ def normalize(df: pd.DataFrame, m: ColumnMap, purchases_negative: bool) -> pd.Da
     out["description"] = df[m.description].fillna("(no description)").astype(str).str.strip().replace("", "(no description)")
 
     if m.debit is not None:
-        spend = to_number(df[m.debit]).fillna(0).abs()
+        spend = to_number(df[m.debit], strict=True).fillna(0).abs()
         if m.credit is not None:
             # a row with only a credit is income or a refund; zero it out
-            spend = spend.where(to_number(df[m.credit]).fillna(0) == 0, 0.0)
+            spend = spend.where(to_number(df[m.credit], strict=True).fillna(0) == 0, 0.0)
     else:
-        raw = to_number(df[m.amount])
+        raw = to_number(df[m.amount], strict=True)
         spend = -raw if purchases_negative else raw
 
     out["amount"] = spend.round(2)

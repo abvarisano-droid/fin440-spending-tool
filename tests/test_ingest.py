@@ -104,3 +104,79 @@ def test_sample_csv_loads():
     assert len(tx) > 100
     assert (tx["amount"] > 0).all()
     assert "Transfers & Payments" not in set(tx["category"])  # card payments are positive, dropped
+
+
+# ---- amount formats (QA finding H2): one decimal convention per column ----
+
+def _num(*cells, **kw):
+    return ingest.to_number(pd.Series(list(cells), name="Amount"), **kw).tolist()
+
+
+@pytest.mark.parametrize("cell,want", [
+    ("-5,00", -5.0),
+    ("€-5,00", -5.0),
+    ("-1.234,56", -1234.56),
+    ("1234.56-", -1234.56),
+    ("(12.50)", -12.5),
+    ("$1,234.56", 1234.56),
+    ("1,000", 1000.0),
+    ("USD 12.50", 12.5),
+    ("12.50 CR", -12.5),
+    ("£1.234,50", 1234.5),
+])
+def test_to_number_single_cells(cell, want):
+    assert _num(cell) == [want]
+
+
+def test_to_number_comma_decimal_column():
+    assert _num("12,50", "-5,00", "1.234,56", strict=True) == [12.5, -5.0, 1234.56]
+
+
+def test_strict_mixed_styles_names_the_rows():
+    with pytest.raises(ingest.AmountFormatError) as e:
+        _num("-5,00", "12.50", strict=True)
+    msg = str(e.value)
+    assert "'Amount'" in msg and "row 2: '-5,00'" in msg and "row 3: '12.50'" in msg
+    assert isinstance(e.value, ValueError)
+
+
+def test_strict_comma_thousands_without_decimals_is_clear():
+    assert _num("1,000", "25", strict=True) == [1000.0, 25.0]
+    assert _num("1,234", "2,500", strict=True) == [1234.0, 2500.0]
+
+
+def test_strict_dot_thousands_without_decimals_is_ambiguous():
+    with pytest.raises(ingest.AmountFormatError) as e:
+        _num("1.234", "2.500", strict=True)
+    assert "row 2: '1.234'" in str(e.value)
+
+
+def test_strict_three_digit_comma_beside_comma_decimals_is_mixed():
+    with pytest.raises(ingest.AmountFormatError):
+        _num("1,234", "5,00", strict=True)
+
+
+def test_strict_caps_examples_at_three():
+    with pytest.raises(ingest.AmountFormatError) as e:
+        _num("1,50", "2,50", "3,50", "4,50", "5.25", strict=True)
+    assert str(e.value).count("row ") == 3
+
+
+def test_lenient_never_raises():
+    assert _num("-5,00", "12.50") == [-500.0, 12.5]  # falls back to the dot convention
+    assert _num("1,234", "2,500") == [1234.0, 2500.0]
+
+
+def test_normalize_comma_decimal_csv_end_to_end():
+    df = _df('Date,Description,Amount\n05/01/2026,CAFE,"-5,00"\n05/02/2026,MARKT,"-1.234,56"\n'
+             '05/03/2026,GEHALT,"2.000,00"\n')
+    m = ingest.detect_columns(df)
+    assert ingest.guess_purchases_negative(df, m) is True
+    out = ingest.normalize(df, m, True)
+    assert out["amount"].tolist() == [5.0, 1234.56]
+
+
+def test_normalize_mixed_amount_column_raises():
+    df = _df('Date,Description,Amount\n05/01/2026,A,"-5,00"\n05/02/2026,B,12.50\n')
+    with pytest.raises(ingest.AmountFormatError):
+        ingest.normalize(df, ingest.detect_columns(df), True)
