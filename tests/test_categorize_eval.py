@@ -16,9 +16,10 @@ _spec = importlib.util.spec_from_file_location("eval_categorize",
 ev = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(ev)
 
-# Floors are today's accuracy rounded DOWN to 3 decimals (0.8375 and 0.3441 on 2026-12-01, sample scored with the prediction collapse).
-INVENTED_FLOOR = 0.837
-SAMPLE_FLOOR = 0.344
+# Floors are today's accuracy rounded DOWN to 3 decimals (1.0000 and 0.6323 on 2026-12-01 after the
+# keyword pass and its round 2 tightening; sample scored with the prediction collapse). Before it: 0.8375 and 0.3441.
+INVENTED_FLOOR = 1.0
+SAMPLE_FLOOR = 0.632
 
 
 def test_evaluate_hand_example():
