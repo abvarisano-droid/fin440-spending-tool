@@ -284,3 +284,12 @@ def test_spending_offers_a_cancel_email_for_subscriptions():
     pick = at.selectbox(key="cancel_pick")
     assert pick.options and pick.value == pick.options[0]
     assert any("Better Business Bureau" in c.value and pick.value in c.value for c in at.code)
+
+
+def test_upload_warns_about_unreadable_rows():
+    at = AppTest.from_file("../streamlit_app.py", default_timeout=60).run()
+    csv = b"Date,Description,Amount\n01/05/2026,COFFEE,-4.50\nnot a date,LUNCH,-12.00\n01/07/2026,GAS,abc\n01/08/2026,BOOKS,-20.00\n"
+    at.file_uploader(key="csv_file").set_value(("bad.csv", csv, "text/csv")).run()
+    at.button(key="load_btn").click().run()
+    assert not at.exception
+    assert any("Skipped 2 of 4 rows" in w.value for w in at.warning)

@@ -107,6 +107,9 @@ if raw is not None:
             st.stop()
         set_transactions(tx, source)
         st.success(f"Loaded {len(tx):,} purchases from {source}.")
+        n_unreadable = ingest.count_unreadable(raw, mapping)
+        if n_unreadable > 0:
+            st.warning(f"Skipped {n_unreadable:,} of {len(raw):,} rows with a date or amount that couldn't be read.")
 
 tx = get_transactions()
 if tx is not None:
