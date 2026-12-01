@@ -36,8 +36,34 @@ class ColumnMap:
         return self.date is not None and self.description is not None and has_money
 
 
+_MD_SPECIALS = set("\\`*_[]()#+-!$<>|:~&")
+_PREVIEW_LEN = 40
+
+
+def clip(value, limit: int = _PREVIEW_LEN) -> str:
+    """Cell text on one line, cut to `limit` characters with an ellipsis. Plain text."""
+    text = " ".join(str(value).split())
+    return text if len(text) <= limit else text[:limit] + "…"
+
+
+def cell_preview(value) -> str:
+    """Cell text that is safe to put in a markdown message (st.error, st.info): cut to about 40
+    characters, with every markdown special backslash-escaped so it can't render as a link, bold
+    text or math."""
+    return "".join("\\" + ch if ch in _MD_SPECIALS else ch for ch in clip(value))
+
+
+def _row(label) -> int:
+    """Spreadsheet row of a data row: the header is row 1, so index label 0 is row 2."""
+    return int(label) + 2
+
+
 def read_csv(file) -> pd.DataFrame:
     """Read an uploaded file object or path. Tries UTF-8 first, then Latin-1.
+
+    Every column is read as text, so the amount and date conventions are decided from what the
+    file says, not from what pandas guessed. Blank lines are kept while reading so index labels
+    match spreadsheet rows (row = label + 2); all-blank rows are then dropped.
 
     Only truly empty cells are missing. Text like "null", "NaN" or "N/A" stays text, so a
     merchant with that name is kept (pandas would otherwise turn it into NaN)."""
@@ -46,8 +72,8 @@ def read_csv(file) -> pd.DataFrame:
         raw = raw.encode("utf-8")
     for enc in ("utf-8-sig", "latin-1"):
         try:
-            df = pd.read_csv(io.BytesIO(raw), encoding=enc, skip_blank_lines=True,
-                             keep_default_na=False, na_values=[""])
+            df = pd.read_csv(io.BytesIO(raw), encoding=enc, skip_blank_lines=False,
+                             keep_default_na=False, na_values=[""], dtype=str)
             break
         except UnicodeDecodeError:
             continue
@@ -69,10 +95,16 @@ def _match(columns: list[str], hints: tuple[str, ...], taken: set[str]) -> str |
     return None
 
 
+def _all_numbers(s: pd.Series) -> bool:
+    """True if every filled cell is a plain number (or the column is empty)."""
+    vals = s.dropna().astype(str).str.strip()
+    return bool(pd.to_numeric(vals, errors="coerce").notna().all())
+
+
 def _mostly_dates(s: pd.Series) -> bool:
-    if pd.api.types.is_numeric_dtype(s):  # floats would parse as epoch timestamps
+    if _all_numbers(s):  # numbers would parse as epoch timestamps, serials as 1970 dates
         return False
-    parsed = pd.to_datetime(s, errors="coerce", format="mixed")
+    parsed = pd.to_datetime(_strip_offset(s), errors="coerce", format="mixed")
     return bool(parsed.notna().mean() > 0.8)
 
 
@@ -112,7 +144,7 @@ def detect_columns(df: pd.DataFrame) -> ColumnMap:
     if m.description:
         taken.add(m.description)
     else:
-        text_cols = [c for c in cols if c not in taken and not pd.api.types.is_numeric_dtype(df[c])]
+        text_cols = [c for c in cols if c not in taken and not _all_numbers(df[c])]
         if text_cols:
             m.description = max(text_cols, key=lambda c: df[c].astype(str).str.len().mean())
             taken.add(m.description)
@@ -125,6 +157,7 @@ class AmountFormatError(ValueError):
     """An amount column mixes decimal styles or can't be read without guessing."""
 
 
+MAX_AMOUNT = 10_000_000  # a larger single amount is treated as unreadable
 _DOT_END = r"\.\d{1,2}$"
 _COMMA_END = r",\d{1,2}$"
 # one separator then exactly 3 digits (1,234 or 1.234): thousands or decimals, depending on style
@@ -153,8 +186,6 @@ def to_number(s: pd.Series, strict: bool = False) -> pd.Series:
     strict=False (detection, guessing, counting): never raises; mixed and ambiguous columns fall
     back to dot style. strict=True (normalize): raises AmountFormatError on mixed or ambiguous.
     """
-    if pd.api.types.is_numeric_dtype(s):
-        return s.astype(float)
     txt = s.astype(str).str.strip()
     negative = (txt.str.startswith("(") & txt.str.endswith(")")) | txt.str.upper().str.endswith("CR")
     body = txt.str.replace("\u2212", "-", regex=False).str.replace(r"[^\d.,\-]", "", regex=True)
@@ -162,6 +193,7 @@ def to_number(s: pd.Series, strict: bool = False) -> pd.Series:
     negative |= lead | trail
     core = body.str.replace(r"^-|-$", "", regex=True)
     valid = core.str.fullmatch(r"[.,]?\d[\d.,]*") & ~(lead & trail)
+    valid &= ~txt.str.contains(r"\d\s*[eE]\s*[+\-]?\d")  # 1e30: scientific notation is not money
 
     dot_ev = valid & (core.str.contains(_DOT_END) | core.str.fullmatch(r"\d{1,3}(,\d{3}){2,}"))
     comma_ev = valid & (core.str.contains(_COMMA_END) | core.str.fullmatch(r"\d{1,3}(\.\d{3}){2,}"))
@@ -187,7 +219,7 @@ def to_number(s: pd.Series, strict: bool = False) -> pd.Series:
         decimal, problem = ".", None
 
     if problem and strict:
-        name = s.name if s.name is not None else "amount"
+        name = cell_preview(s.name if s.name is not None else "amount")
         # first cell of each kind, then the rest in file order, at most 3 in all
         picks: list = []
         for kind in ([comma_ev, dot_ev] if problem == "mix" else [group]):
@@ -195,8 +227,7 @@ def to_number(s: pd.Series, strict: bool = False) -> pd.Series:
             picks += [i for i in first if i not in picks]
         picks += [i for i in flagged.index if i not in picks]
         # spreadsheet numbering: header is row 1, so the first data row is row 2
-        pos = {label: n for n, label in enumerate(s.index, start=2)}
-        shown = ", ".join(f"row {pos[i]}: '{txt[i]}'" for i in picks[:3])
+        shown = ", ".join(f"row {_row(i)}: '{cell_preview(txt[i])}'" for i in picks[:3])
         if problem == "mix":
             raise AmountFormatError(
                 f"Amounts in '{name}' mix decimal styles ({shown}). "
@@ -209,6 +240,7 @@ def to_number(s: pd.Series, strict: bool = False) -> pd.Series:
     thousands = "," if decimal == "." else "."
     plain = core.str.replace(thousands, "", regex=False).str.replace(decimal, ".", regex=False)
     nums = pd.to_numeric(plain.where(valid), errors="coerce")
+    nums = nums.where(nums.abs() <= MAX_AMOUNT)  # absurd amounts read as unreadable
     return nums.where(~negative, -nums.abs())
 
 
@@ -242,12 +274,11 @@ def date_convention(s: pd.Series, strict: bool = True) -> str:
     if first_big.any() and second_big.any():
         if not strict:
             return "assumed month-first"
-        name = s.name if s.name is not None else "date"
-        pos = {label: n for n, label in enumerate(s.index, start=2)}  # header is row 1
+        name = cell_preview(s.name if s.name is not None else "date")
         picks = list(first_big[first_big].index[:1]) + list(second_big[second_big].index[:1])
         picks += [i for i in list(first_big[first_big].index) + list(second_big[second_big].index)
                   if i not in picks]
-        shown = ", ".join(f"row {pos[i]}: '{txt[i].strip()}'" for i in picks[:3])
+        shown = ", ".join(f"row {_row(i)}: '{cell_preview(txt[i].strip())}'" for i in picks[:3])
         raise DateFormatError(
             f"Dates in '{name}' mix day-first and month-first ({shown}). "
             "Fix the file so every date uses one order, then upload again.")
@@ -258,14 +289,27 @@ def date_convention(s: pd.Series, strict: bool = True) -> str:
     return "assumed month-first"
 
 
+_OFFSET = r"(?<=:\d{2})(\.\d+)?\s*(?:Z|[+\-]\d{2}(?::?\d{2})?)$"
+_SERIAL = r"^\s*\d{5}(?:\.\d+)?\s*$"  # Excel date serial such as 46085
+
+
+def _strip_offset(s: pd.Series) -> pd.Series:
+    """Drop a trailing UTC offset ('Z', '-05:00') from timestamps, keeping the wall-clock time as
+    written, so naive and offset values never mix."""
+    return s.astype(str).str.strip().str.replace(_OFFSET, r"\1", regex=True).where(s.notna())
+
+
 def _parse_dates(s: pd.Series, dayfirst: bool | None) -> pd.Series:
     """Parse a date column with one convention for every row (None: decide from the column)."""
+    s = _strip_offset(s)
+    serial = s.astype(str).str.match(_SERIAL)
+    s = s.where(~serial)  # Excel serials are never read as dates (normalize explains)
     if dayfirst is None:
         dayfirst = date_convention(s) == "day-first"
     else:
         date_convention(s)  # still refuses a column that mixes both orders
     # year-first (ISO) dates would flip day and month under dayfirst, so read them on their own
-    iso = s.astype(str).str.match(r"^\s*\d{4}[-/.]\d{1,2}[-/.]\d{1,2}")
+    iso = s.notna() & s.astype(str).str.match(r"^\s*\d{4}[-/.]\d{1,2}[-/.]\d{1,2}")
     out = pd.to_datetime(s.where(~iso), errors="coerce", format="mixed", dayfirst=dayfirst)
     if iso.any():
         out = out.where(~iso, pd.to_datetime(s.where(iso), errors="coerce", format="mixed"))
@@ -282,6 +326,12 @@ def normalize(df: pd.DataFrame, m: ColumnMap, purchases_negative: bool,
     if not m.is_complete():
         raise ValueError("Column mapping needs a date, a description and an amount (or debit) column.")
 
+    dates = df[m.date].dropna().astype(str)
+    if dates.str.match(_SERIAL).any():
+        raise DateFormatError(
+            f"The Date column holds numbers like {cell_preview(dates[dates.str.match(_SERIAL)].iloc[0].strip())} "
+            "(Excel date serials). Format that column as dates in your spreadsheet, save as CSV, "
+            "and upload again.")
     out = pd.DataFrame()
     out["date"] = _parse_dates(df[m.date], dayfirst).dt.normalize()
     out["description"] = df[m.description].fillna("(no description)").astype(str).str.strip().replace("", "(no description)")
@@ -347,16 +397,16 @@ def skip_report(df: pd.DataFrame, m: ColumnMap, purchases_negative: bool,
     df = df.dropna(how="all")
     reason = _skip_reasons(df, m, purchases_negative, dayfirst)
     money_cols = [c for c in (m.amount, m.debit, m.credit) if c is not None]
-    for pos, (label, why) in enumerate(reason.items(), start=2):
+    for label, why in reason.items():
         if not why:
             continue
         entry = report[why]
         entry["count"] += 1
         if len(entry["examples"]) < 3:
             row = df.loc[label]
-            cell = lambda c: "" if pd.isna(row[c]) else str(row[c])
+            cell = lambda c: "" if pd.isna(row[c]) else clip(row[c])
             entry["examples"].append({
-                "row": pos,
+                "row": _row(label),
                 "date": cell(m.date),
                 "description": cell(m.description),
                 "amount": " / ".join(cell(c) for c in money_cols),
