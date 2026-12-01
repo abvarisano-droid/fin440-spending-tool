@@ -75,7 +75,7 @@ def test_narrow_phone_rule_for_loaded_tiles():
 def test_proof_checks_list_is_phone_only():
     css = STYLES.read_text(encoding="utf-8")
     phone = "".join(_media_blocks(css, PHONE_MEDIA))
-    desktop = "".join(_media_blocks(css, "@media (width > 640px)"))
+    desktop = "".join(_media_blocks(css, "@media (min-width: 640.02px)"))
     assert ".st-key-proof_table" in phone  # table hidden on phones
     assert ".st-key-proof_list" in desktop  # list hidden on desktop
 
@@ -88,7 +88,7 @@ def test_proof_list_and_table_breakpoints_meet_without_gap():
     list_idx = css.index(".st-key-proof_list")
     header_idx = css.rfind("@media", 0, list_idx)
     query = css[header_idx : css.index("{", header_idx)].strip()
-    assert query == "@media (width > 640px)"
+    assert query == "@media (min-width: 640.02px)"
     list_blocks = _media_blocks(css, query)
     assert any(".st-key-proof_list" in b and "display: none" in b for b in list_blocks)
     # The table and its swipe hint are hidden by the phone query, which meets it at 640px.
