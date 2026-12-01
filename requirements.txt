@@ -1,3 +1,4 @@
+# redeployed 2026-12-01 after ingest changes
 streamlit==1.64.0
 pandas==3.0.6
 numpy==2.5.3
