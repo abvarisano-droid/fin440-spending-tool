@@ -17,7 +17,8 @@ tx = require_transactions()
 spend = spending_only(tx)
 is_sample = bool(st.session_state.get(SAMPLE_FLAG))
 if spend.empty:  # e.g. every purchase marked Ignore on the Spending page
-    st.warning("No purchases left to check. Untick some rows under All transactions on the Spending page.")
+    st.warning("No purchases left to check: every row is a transfer or marked Ignore. Untick some rows "
+               "under All transactions on the Spending page.")
     st.stop()
 
 try:

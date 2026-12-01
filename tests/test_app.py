@@ -302,7 +302,7 @@ def test_upload_reports_skipped_rows_by_reason():
     at.file_uploader(key="csv_file").set_value(("m.csv", csv, "text/csv")).run()
     at.button(key="load_btn").click().run()
     assert not at.exception
-    assert any("Loaded 2 purchases" in s.value for s in at.success)
+    assert any("Loaded 2 transactions" in s.value for s in at.success)
     msg = "Skipped 3 rows: 1 refund or credit, 1 zero amount, 1 unreadable date."
     assert any(msg in w.value for w in at.warning)  # an unreadable row is present, so a warning
     assert [e.label for e in at.expander if e.label == "See skipped rows"]
@@ -354,15 +354,16 @@ def test_upload_non_csv_gets_a_plain_message():
     at.file_uploader(key="csv_file").set_value(("export.csv", blob, "text/csv")).run()
     assert not at.exception
     msgs = [e.value for e in at.error]
-    assert msgs == ["That file doesn't look like a CSV. Export your transactions as CSV from your "
-                    "bank or card site and upload that file."]
+    assert msgs == ["That doesn't look like a CSV. Download your transactions as a CSV from your bank or card "
+                    "site, then upload that file."]
 
 
 def test_upload_empty_file_says_so():
     at = AppTest.from_file("../streamlit_app.py", default_timeout=60).run()
     at.file_uploader(key="csv_file").set_value(("empty.csv", b"", "text/csv")).run()
     assert not at.exception
-    assert [e.value for e in at.error] == ["That file is empty."]
+    assert [e.value for e in at.error] == ["That file is empty. Download your transactions again from your bank "
+                                           "or card site, then upload that file."]
 
 
 def test_upload_uses_the_banks_category_only_for_unknown_merchants():
@@ -382,7 +383,7 @@ def test_sample_has_no_other_caption():
     at = _loaded()
     at.switch_page("app_pages/spending.py").run()
     assert not at.exception and not at.error
-    assert not any("landed in Other" in c.value for c in at.caption)
+    assert not any("is in Other" in c.value for c in at.caption)
 
 
 def test_other_share_caption_under_totals():
@@ -396,7 +397,7 @@ def test_other_share_caption_under_totals():
     assert at.session_state["transactions"].set_index("description").loc["ZQX HOLDINGS 4471", "category"] == "Other"
     at.switch_page("app_pages/spending.py").run()
     assert not at.exception and not at.error
-    assert any("75% of spending (\\$30.00) landed in Other." in c.value for c in at.caption)
+    assert any("75% of spending (\\$30.00) is in Other" in c.value for c in at.caption)
 
 
 NO_SPENDING_NOTE = "No spending loaded, so these results use the example inputs below."

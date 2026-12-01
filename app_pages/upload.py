@@ -10,8 +10,10 @@ from core.state import SAMPLE_CSV, clear_transactions, get_transactions, set_tra
 ui.page_header(
     "Upload your transactions",
     lede=(
-        "Export a CSV from your bank or card. Your transactions stay in this browser session only: "
-        "they're never saved to disk or sent anywhere. Only purchases count as spending; refunds, "
+        "Step 1: upload a CSV from your bank or card, or press Use sample data below (fictional, no file "
+        "needed). A CSV is a plain spreadsheet export from your bank's site, one row per transaction. "
+        "Your transactions stay in this browser session: they're never saved to disk or sent anywhere. "
+        "The app only downloads fund prices and the Treasury bill rate from Yahoo Finance; nothing from your file is sent. Only purchases count as spending; refunds, "
         "deposits and other money coming in are left out, not subtracted."
     ),
 )
@@ -39,11 +41,12 @@ if uploaded is not None:
     try:
         raw = ingest.read_csv(uploaded)
     except pd.errors.EmptyDataError:
-        st.error("That file is empty.")
+        st.error("That file is empty. Download your transactions again from your bank or card site, "
+                 "then upload that file.")
         st.stop()
     except Exception:
-        st.error("That file doesn't look like a CSV. Export your transactions as CSV from your bank or "
-                 "card site and upload that file.")
+        st.error("That doesn't look like a CSV. Download your transactions as a CSV from your bank or card "
+                 "site, then upload that file.")
         st.stop()
     source = uploaded.name
 else:
@@ -126,13 +129,15 @@ if raw is not None:
             st.error(str(exc))  # already says what to fix in the file
             st.stop()
         except Exception as exc:
-            st.error(f"Couldn't parse with that mapping: {ingest.cell_preview(str(exc))}")
+            st.error(f"Couldn't read the file with these column choices: {ingest.cell_preview(str(exc))}. "
+                     "Check the Date, Description and Amount columns above, then press Load again.")
             st.stop()
         if tx.empty:
-            st.error("No spending rows found. Try flipping 'Purchases show up as'.")
+            st.error("No purchases found with these settings. Try flipping 'Purchases show up as' above, "
+                     "then press Load again.")
             st.stop()
         set_transactions(tx, source)
-        st.success(f"Loaded {len(tx):,} purchases from {ingest.cell_preview(source)}.")
+        st.success(f"Loaded {len(tx):,} transactions from {ingest.cell_preview(source)}.")
         report = ingest.skip_report(raw, mapping, purchases_negative, dayfirst)
         parts = [f"{v['count']:,} {why}" for why, v in report.items() if v["count"]]
         n_skipped = sum(v["count"] for v in report.values())
@@ -141,7 +146,10 @@ if raw is not None:
             unreadable = report["unreadable date"]["count"] + report["unreadable amount"]["count"]
             (st.warning if unreadable else st.info)(note)
             with st.expander("See skipped rows", key="skipped_rows"):
-                st.caption("Row numbers match a spreadsheet (the header is row 1). Up to 3 examples per reason.")
+                st.caption("Row numbers match a spreadsheet (the header is row 1). Up to 3 examples per reason. "
+                           "Refund or credit: money coming in (refunds, deposits), not spending, so it's left out. "
+                           "Zero amount: a $0 row (or one that rounds to $0.00), so there's nothing to count. "
+                           "Unreadable date or amount: that cell couldn't be read, so check the row in your file.")
                 for why, v in report.items():
                     for ex in v["examples"]:
                         st.text(f"Row {ex['row']} ({why}): date {ex['date'] or '(blank)'}, "

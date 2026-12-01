@@ -20,7 +20,8 @@ include_transfers = st.toggle(
 )
 df = spending_only(tx, include_transfers)
 if df.empty:
-    st.warning("Nothing left after excluding transfers and ignored purchases.")
+    st.warning("Nothing to show: every purchase here is a transfer, a card payment or marked Ignore. "
+               "Turn on transfers above, or untick Ignore under All transactions.")
     st.stop()
 n_ignored = int(tx["ignored"].sum())
 if n_ignored:
@@ -78,8 +79,8 @@ with c2, ui.section("table_by_category", "Totals"):
     )
     other = by_cat.loc[by_cat["category"] == "Other", "amount"].sum()
     if other > 0:
-        st.caption(f"{other / total:.0%} of spending (\\${other:,.2f}) landed in Other. "
-                   "Change a row's category under All transactions.")
+        st.caption(f"{other / total:.0%} of spending (\\${other:,.2f}) is in Other, the catch-all for merchants "
+                   "our rules didn't recognize. To fix a row, change its category under All transactions.")
 
 monthly = (
     df.assign(month=df["date"].dt.to_period("M").dt.to_timestamp())
