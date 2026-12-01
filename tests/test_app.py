@@ -292,7 +292,29 @@ def test_upload_warns_about_unreadable_rows():
     at.file_uploader(key="csv_file").set_value(("bad.csv", csv, "text/csv")).run()
     at.button(key="load_btn").click().run()
     assert not at.exception
-    assert any("Skipped 2 of 4 rows" in w.value for w in at.warning)
+    assert any("Skipped 2 rows: 1 unreadable date, 1 unreadable amount." in w.value for w in at.warning)
+
+
+def test_upload_reports_skipped_rows_by_reason():
+    at = AppTest.from_file("../streamlit_app.py", default_timeout=60).run()
+    csv = (b"Date,Description,Amount\n01/05/2026,COFFEE,-4.50\n01/06/2026,REFUND,12.00\n"
+           b"01/07/2026,TINY,-0.004\nnot a date,LUNCH,-12.00\n01/09/2026,BOOKS,-20.00\n")
+    at.file_uploader(key="csv_file").set_value(("m.csv", csv, "text/csv")).run()
+    at.button(key="load_btn").click().run()
+    assert not at.exception
+    assert any("Loaded 2 purchases" in s.value for s in at.success)
+    msg = "Skipped 3 rows: 1 refund or credit, 1 zero amount, 1 unreadable date."
+    assert any(msg in w.value for w in at.warning)  # an unreadable row is present, so a warning
+    assert [e.label for e in at.expander if e.label == "See skipped rows"]
+
+
+def test_upload_refund_only_skip_is_an_info_not_a_warning():
+    at = AppTest.from_file("../streamlit_app.py", default_timeout=60).run()
+    csv = b"Date,Description,Amount\n01/05/2026,COFFEE,-4.50\n01/06/2026,REFUND,12.00\n"
+    at.file_uploader(key="csv_file").set_value(("r.csv", csv, "text/csv")).run()
+    at.button(key="load_btn").click().run()
+    assert any("Skipped 1 row: 1 refund or credit." in i.value for i in at.info)
+    assert not at.warning
 
 
 def _upload_and_load(csv):
@@ -323,3 +345,21 @@ def test_upload_mixed_date_orders_show_an_error():
     at = _upload_and_load(csv)
     at.button(key="load_btn").click().run()
     assert any("mix day-first and month-first" in e.value for e in at.error)
+
+
+def test_upload_non_csv_gets_a_plain_message():
+    at = AppTest.from_file("../streamlit_app.py", default_timeout=60).run()
+    # pretty-printed JSON: pandas fails with "Expected 1 fields in line 3, saw 2"
+    blob = b'{\n  "transactions": [\n    {"date": "2026-05-01", "amount": 4.5}\n  ]\n}\n'
+    at.file_uploader(key="csv_file").set_value(("export.csv", blob, "text/csv")).run()
+    assert not at.exception
+    msgs = [e.value for e in at.error]
+    assert msgs == ["That file doesn't look like a CSV. Export your transactions as CSV from your "
+                    "bank or card site and upload that file."]
+
+
+def test_upload_empty_file_says_so():
+    at = AppTest.from_file("../streamlit_app.py", default_timeout=60).run()
+    at.file_uploader(key="csv_file").set_value(("empty.csv", b"", "text/csv")).run()
+    assert not at.exception
+    assert [e.value for e in at.error] == ["That file is empty."]

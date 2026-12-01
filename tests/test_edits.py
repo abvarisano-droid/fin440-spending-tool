@@ -65,6 +65,24 @@ def test_rename_onto_existing_merges_and_takes_its_flag():
     assert m == {}
 
 
+def test_rename_onto_a_different_case_of_an_existing_category_merges():
+    tx = _tx()
+    tx.loc[1, "category"] = "Coffee"  # TARGET row becomes Coffee (custom, a want)
+    out, m = edits.rename_category(tx, "Coffee", "dining", {"Coffee": True})
+    assert set(out["category"]) == {"Dining", "Shopping", "Groceries", "Transfers & Payments"}
+    assert (out["category"] == "Dining").sum() == 1
+    assert "Coffee" not in m and "dining" not in m
+
+
+def test_rename_to_a_new_case_of_the_same_name_is_a_plain_rename():
+    tx = _tx()
+    tx.loc[1, "category"] = "Coffee"
+    out, m = edits.rename_category(tx, "Coffee", "COFFEE", {"Coffee": True})
+    assert set(out["category"]) == {"COFFEE", "Shopping", "Groceries", "Transfers & Payments"}
+    assert m == {"COFFEE": True}
+    assert out.loc[out["category"] == "COFFEE", "discretionary"].all()
+
+
 def test_rename_guards():
     with pytest.raises(ValueError, match="can't be renamed"):
         edits.rename_category(_tx(), "Transfers & Payments", "Bills", {})

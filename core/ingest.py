@@ -37,13 +37,17 @@ class ColumnMap:
 
 
 def read_csv(file) -> pd.DataFrame:
-    """Read an uploaded file object or path. Tries UTF-8 first, then Latin-1."""
+    """Read an uploaded file object or path. Tries UTF-8 first, then Latin-1.
+
+    Only truly empty cells are missing. Text like "null", "NaN" or "N/A" stays text, so a
+    merchant with that name is kept (pandas would otherwise turn it into NaN)."""
     raw = file.read() if hasattr(file, "read") else open(file, "rb").read()
     if isinstance(raw, str):
         raw = raw.encode("utf-8")
     for enc in ("utf-8-sig", "latin-1"):
         try:
-            df = pd.read_csv(io.BytesIO(raw), encoding=enc, skip_blank_lines=True)
+            df = pd.read_csv(io.BytesIO(raw), encoding=enc, skip_blank_lines=True,
+                             keep_default_na=False, na_values=[""])
             break
         except UnicodeDecodeError:
             continue
@@ -299,18 +303,69 @@ def normalize(df: pd.DataFrame, m: ColumnMap, purchases_negative: bool,
     return out.sort_values("date").reset_index(drop=True)
 
 
-def count_unreadable(df: pd.DataFrame, m: ColumnMap, dayfirst: bool | None = None) -> int:
-    """Rows that normalize() drops because the date or amount can't be parsed.
-    Uses the same parsing as normalize. Rows dropped on purpose (refunds, deposits,
-    amounts <= 0) are not counted."""
-    if not m.is_complete():
-        return 0
-    df = df.dropna(how="all")
-    bad = _parse_dates(df[m.date], dayfirst).isna()
+SKIP_REASONS = ("refund or credit", "zero amount", "unreadable date", "unreadable amount")
+
+
+def _skip_reasons(df: pd.DataFrame, m: ColumnMap, purchases_negative: bool,
+                  dayfirst: bool | None) -> pd.Series:
+    """One reason per row that normalize() drops, '' for rows it keeps. Same parsing as
+    normalize, so loaded rows + skipped rows = raw rows."""
+    reason = pd.Series("", index=df.index, dtype=object)
+    date_bad = _parse_dates(df[m.date], dayfirst).isna()
     if m.debit is not None:
-        money_bad = to_number(df[m.debit]).isna()
+        debit = to_number(df[m.debit])
+        credit = to_number(df[m.credit]) if m.credit is not None else pd.Series(float("nan"), index=df.index)
+        amount_bad = debit.isna() & credit.isna()
+        spend = debit.fillna(0).abs()
         if m.credit is not None:
-            money_bad &= to_number(df[m.credit]).isna()
+            spend = spend.where(credit.fillna(0) == 0, 0.0)
+        credit_only = credit.fillna(0) != 0
     else:
-        money_bad = to_number(df[m.amount]).isna()
-    return int((bad | money_bad).sum())
+        raw = to_number(df[m.amount])
+        amount_bad = raw.isna()
+        spend = -raw if purchases_negative else raw
+        credit_only = pd.Series(False, index=df.index)
+    spend = spend.round(2)
+    reason[credit_only & (spend <= 0)] = "refund or credit"
+    reason[(reason == "") & (spend < 0)] = "refund or credit"
+    reason[(reason == "") & (spend == 0)] = "zero amount"
+    reason[amount_bad] = "unreadable amount"
+    reason[date_bad] = "unreadable date"
+    return reason
+
+
+def skip_report(df: pd.DataFrame, m: ColumnMap, purchases_negative: bool,
+                dayfirst: bool | None = None) -> dict:
+    """Why normalize() drops rows. Returns {reason: {"count": n, "examples": [...]}} for each of
+    'refund or credit', 'zero amount', 'unreadable date' and 'unreadable amount'. Each row has
+    one reason (an unreadable date wins over an unreadable amount). Examples are the first 3
+    rows per reason: {"row": spreadsheet row (header = 1), "date", "description", "amount"} with
+    the raw cells as text."""
+    report = {r: {"count": 0, "examples": []} for r in SKIP_REASONS}
+    if not m.is_complete():
+        return report
+    df = df.dropna(how="all")
+    reason = _skip_reasons(df, m, purchases_negative, dayfirst)
+    money_cols = [c for c in (m.amount, m.debit, m.credit) if c is not None]
+    for pos, (label, why) in enumerate(reason.items(), start=2):
+        if not why:
+            continue
+        entry = report[why]
+        entry["count"] += 1
+        if len(entry["examples"]) < 3:
+            row = df.loc[label]
+            cell = lambda c: "" if pd.isna(row[c]) else str(row[c])
+            entry["examples"].append({
+                "row": pos,
+                "date": cell(m.date),
+                "description": cell(m.description),
+                "amount": " / ".join(cell(c) for c in money_cols),
+            })
+    return report
+
+
+def count_unreadable(df: pd.DataFrame, m: ColumnMap, dayfirst: bool | None = None) -> int:
+    """Rows that normalize() drops because the date or amount can't be parsed. Rows dropped on
+    purpose (refunds, deposits, zero amounts) are not counted."""
+    rep = skip_report(df, m, False, dayfirst)
+    return rep["unreadable date"]["count"] + rep["unreadable amount"]["count"]

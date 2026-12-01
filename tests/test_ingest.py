@@ -242,3 +242,97 @@ def test_conflicting_conventions_raise_even_when_dayfirst_is_given():
     df = _df("Date,Description,Amount\n13/04/2026,A,-1.00\n04/13/2026,B,-3.00\n")
     with pytest.raises(ingest.DateFormatError):
         ingest.normalize(df, ingest.detect_columns(df), True, dayfirst=True)
+
+
+# ---- QA hardening: merchant text, accents, skipped-row report ----
+
+def test_categorize_one_accepts_none_nan_and_non_strings():
+    for bad in (None, float("nan"), 5, 1.5, pd.NA):
+        assert categorize_one(bad) == "Other"
+
+
+def test_categorize_survives_a_nan_description():
+    df = pd.DataFrame({"date": pd.to_datetime(["2026-01-01", "2026-01-02"]),
+                       "description": [float("nan"), "STARBUCKS"], "amount": [5.0, 6.0]})
+    out = categorize(df)
+    assert out["category"].tolist() == ["Other", "Coffee"]
+
+
+def test_null_like_merchants_are_kept_as_text_and_blank_is_missing():
+    df = _df("Date,Description,Amount\n2026-01-01,,-5\n2026-01-02,null,-6\n"
+             "2026-01-03,NaN,-7\n2026-01-04,STARBUCKS,-8\n")
+    out = categorize(ingest.normalize(df, ingest.detect_columns(df), True))
+    assert len(out) == 4
+    by_amount = out.set_index("amount")
+    assert by_amount.loc[5.0, "description"] == "(no description)"
+    assert by_amount.loc[6.0, "description"] == "null"
+    assert by_amount.loc[7.0, "description"] == "NaN"
+    assert by_amount["category"].to_dict() == {5.0: "Other", 6.0: "Other", 7.0: "Other", 8.0: "Coffee"}
+
+
+def test_na_text_merchants_keep_amounts_and_dates_parsing():
+    df = _df("Date,Description,Amount\n2026-01-01,N/A,-5\n2026-01-02,NULL,-6.50\n")
+    out = ingest.normalize(df, ingest.detect_columns(df), True)
+    assert out["description"].tolist() == ["N/A", "NULL"]
+    assert out["amount"].tolist() == [5.0, 6.5]
+
+
+def test_accented_merchants_match_their_plain_keywords():
+    assert categorize_one("CAFÉ ZÜRICH") == "Dining"
+    assert categorize_one("CRÈME COFFEE") == "Coffee"
+
+
+def test_accents_stay_in_the_stored_description():
+    df = pd.DataFrame({"date": pd.to_datetime(["2026-01-01"]), "description": ["CAFÉ ZÜRICH"], "amount": [5.0]})
+    assert categorize(df)["description"].iloc[0] == "CAFÉ ZÜRICH"
+
+
+_MIXED = ("Date,Description,Amount\n"
+          "2026-01-01,COFFEE,-4.50\n"
+          "2026-01-02,REFUND,12.00\n"
+          "2026-01-03,TINY,-0.004\n"
+          "bad date,LUNCH,-9.00\n"
+          "2026-01-05,GAS,abc\n"
+          "2026-01-06,BOOKS,-20.00\n")
+
+
+def test_skip_report_counts_each_reason_with_examples():
+    df = _df(_MIXED)
+    rep = ingest.skip_report(df, ingest.detect_columns(df), True)
+    counts = {k: v["count"] for k, v in rep.items()}
+    assert counts == {"unreadable date": 1, "unreadable amount": 1,
+                      "refund or credit": 1, "zero amount": 1}
+    assert rep["zero amount"]["examples"][0]["row"] == 4  # header is row 1
+    assert rep["zero amount"]["examples"][0]["description"] == "TINY"
+    assert rep["refund or credit"]["examples"][0]["row"] == 3
+
+
+def test_skip_report_examples_capped_at_three():
+    rows = "".join(f"2026-01-{d:02d},R{d},5.00\n" for d in range(1, 8))
+    df = _df("Date,Description,Amount\n" + rows + "2026-02-01,X,-1.00\n")
+    rep = ingest.skip_report(df, ingest.detect_columns(df), True)
+    assert rep["refund or credit"]["count"] == 7
+    assert len(rep["refund or credit"]["examples"]) == 3
+
+
+def test_loaded_plus_skipped_equals_raw_rows_single_column():
+    df = _df(_MIXED)
+    m = ingest.detect_columns(df)
+    loaded = len(ingest.normalize(df, m, True))
+    skipped = sum(v["count"] for v in ingest.skip_report(df, m, True).values())
+    assert loaded + skipped == len(df) == 6
+
+
+def test_loaded_plus_skipped_equals_raw_rows_debit_credit():
+    df = _df("Date,Description,Debit,Credit\n01/05/2026,A,10.00,\n01/06/2026,REFUND,,4.00\n"
+             "bad,B,3.00,\n01/08/2026,C,x,y\n01/09/2026,D,0.00,\n01/10/2026,E,,\n01/11/2026,F,2.00,1.00\n")
+    m = ingest.detect_columns(df)
+    loaded = len(ingest.normalize(df, m, False))
+    rep = ingest.skip_report(df, m, False)
+    assert loaded + sum(v["count"] for v in rep.values()) == len(df)
+    assert rep["refund or credit"]["count"] >= 1
+
+
+def test_skip_report_clean_file_is_empty():
+    df = _df("Date,Description,Amount\n01/05/2026,A,-10.00\n")
+    assert all(v["count"] == 0 for v in ingest.skip_report(df, ingest.detect_columns(df), True).values())

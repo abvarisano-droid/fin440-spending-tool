@@ -1,5 +1,6 @@
 from pathlib import Path
 
+import pandas as pd
 import streamlit as st
 
 from core import ingest, ui
@@ -37,8 +38,12 @@ if use_sample:
 if uploaded is not None:
     try:
         raw = ingest.read_csv(uploaded)
-    except Exception as exc:
-        st.error(f"Couldn't read that file as CSV: {exc}")
+    except pd.errors.EmptyDataError:
+        st.error("That file is empty.")
+        st.stop()
+    except Exception:
+        st.error("That file doesn't look like a CSV. Export your transactions as CSV from your bank or "
+                 "card site and upload that file.")
         st.stop()
     source = uploaded.name
 else:
@@ -124,9 +129,19 @@ if raw is not None:
             st.stop()
         set_transactions(tx, source)
         st.success(f"Loaded {len(tx):,} purchases from {source}.")
-        n_unreadable = ingest.count_unreadable(raw, mapping, dayfirst)
-        if n_unreadable > 0:
-            st.warning(f"Skipped {n_unreadable:,} of {len(raw):,} rows with a date or amount that couldn't be read.")
+        report = ingest.skip_report(raw, mapping, purchases_negative, dayfirst)
+        parts = [f"{v['count']:,} {why}" for why, v in report.items() if v["count"]]
+        n_skipped = sum(v["count"] for v in report.values())
+        if n_skipped:
+            note = f"Skipped {n_skipped:,} row{'s' if n_skipped != 1 else ''}: {', '.join(parts)}."
+            unreadable = report["unreadable date"]["count"] + report["unreadable amount"]["count"]
+            (st.warning if unreadable else st.info)(note)
+            with st.expander("See skipped rows", key="skipped_rows"):
+                st.caption("Row numbers match a spreadsheet (the header is row 1). Up to 3 examples per reason.")
+                for why, v in report.items():
+                    for ex in v["examples"]:
+                        st.text(f"Row {ex['row']} ({why}): date {ex['date'] or '(blank)'}, "
+                                f"description {ex['description'] or '(blank)'}, amount {ex['amount'] or '(blank)'}")
 
 tx = get_transactions()
 if tx is not None:

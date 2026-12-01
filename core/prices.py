@@ -24,6 +24,10 @@ def fetch_adjusted_close(ticker: str, start: pd.Timestamp) -> pd.Series:
     portfolio is marked to the latest close. Raises RuntimeError on failure."""
     import yfinance as yf
 
+    today = pd.Timestamp.today().normalize()
+    if start > today:
+        raise RuntimeError(f"Every purchase is dated after today ({today:%b %d, %Y}), so there is no "
+                           f"price for {ticker} yet. Check the dates in your file.")
     try:
         hist = yf.Ticker(ticker).history(
             start=start.strftime("%Y-%m-%d"),
@@ -33,6 +37,9 @@ def fetch_adjusted_close(ticker: str, start: pd.Timestamp) -> pd.Series:
     except Exception as exc:  # network errors, Yahoo outages
         raise RuntimeError(f"Could not download prices for {ticker}: {exc}") from exc
     if hist is None or hist.empty or "Close" not in hist:
+        if start >= today - pd.Timedelta(days=7):
+            raise RuntimeError(f"No {ticker} close yet on or after {start:%b %d, %Y}. The newest purchases "
+                               "are more recent than the latest market close.")
         raise RuntimeError(f"No price data for {ticker}. Check the ticker symbol.")
     close = hist["Close"].dropna()
     close.index = pd.DatetimeIndex(close.index).tz_localize(None).normalize()
