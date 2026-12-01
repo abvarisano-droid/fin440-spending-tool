@@ -36,14 +36,44 @@ class ColumnMap:
         return self.date is not None and self.description is not None and has_money
 
 
+_MD_SPECIALS = set("\\`*_[]()#+-!$<>|:~&")
+_PREVIEW_LEN = 40
+
+
+def clip(value, limit: int = _PREVIEW_LEN) -> str:
+    """Cell text on one line, cut to `limit` characters with an ellipsis. Plain text."""
+    text = " ".join(str(value).split())
+    return text if len(text) <= limit else text[:limit] + "…"
+
+
+def cell_preview(value) -> str:
+    """Cell text that is safe to put in a markdown message (st.error, st.info): cut to about 40
+    characters, with every markdown special backslash-escaped so it can't render as a link, bold
+    text or math."""
+    return "".join("\\" + ch if ch in _MD_SPECIALS else ch for ch in clip(value))
+
+
+def _row(label) -> int:
+    """Spreadsheet row of a data row: the header is row 1, so index label 0 is row 2."""
+    return int(label) + 2
+
+
 def read_csv(file) -> pd.DataFrame:
-    """Read an uploaded file object or path. Tries UTF-8 first, then Latin-1."""
+    """Read an uploaded file object or path. Tries UTF-8 first, then Latin-1.
+
+    Every column is read as text, so the amount and date conventions are decided from what the
+    file says, not from what pandas guessed. Blank lines are kept while reading so index labels
+    match spreadsheet rows (row = label + 2); all-blank rows are then dropped.
+
+    Only truly empty cells are missing. Text like "null", "NaN" or "N/A" stays text, so a
+    merchant with that name is kept (pandas would otherwise turn it into NaN)."""
     raw = file.read() if hasattr(file, "read") else open(file, "rb").read()
     if isinstance(raw, str):
         raw = raw.encode("utf-8")
     for enc in ("utf-8-sig", "latin-1"):
         try:
-            df = pd.read_csv(io.BytesIO(raw), encoding=enc, skip_blank_lines=True)
+            df = pd.read_csv(io.BytesIO(raw), encoding=enc, skip_blank_lines=False,
+                             keep_default_na=False, na_values=[""], dtype=str)
             break
         except UnicodeDecodeError:
             continue
@@ -65,10 +95,16 @@ def _match(columns: list[str], hints: tuple[str, ...], taken: set[str]) -> str |
     return None
 
 
+def _all_numbers(s: pd.Series) -> bool:
+    """True if every filled cell is a plain number (or the column is empty)."""
+    vals = s.dropna().astype(str).str.strip()
+    return bool(pd.to_numeric(vals, errors="coerce").notna().all())
+
+
 def _mostly_dates(s: pd.Series) -> bool:
-    if pd.api.types.is_numeric_dtype(s):  # floats would parse as epoch timestamps
+    if _all_numbers(s):  # numbers would parse as epoch timestamps, serials as 1970 dates
         return False
-    parsed = pd.to_datetime(s, errors="coerce", format="mixed")
+    parsed = pd.to_datetime(_strip_offset(s), errors="coerce", format="mixed")
     return bool(parsed.notna().mean() > 0.8)
 
 
@@ -108,7 +144,7 @@ def detect_columns(df: pd.DataFrame) -> ColumnMap:
     if m.description:
         taken.add(m.description)
     else:
-        text_cols = [c for c in cols if c not in taken and not pd.api.types.is_numeric_dtype(df[c])]
+        text_cols = [c for c in cols if c not in taken and not _all_numbers(df[c])]
         if text_cols:
             m.description = max(text_cols, key=lambda c: df[c].astype(str).str.len().mean())
             taken.add(m.description)
@@ -117,16 +153,96 @@ def detect_columns(df: pd.DataFrame) -> ColumnMap:
     return m
 
 
-def to_number(s: pd.Series) -> pd.Series:
-    """Parse '$1,234.56', '(12.00)', '-12', '12.00 CR' style strings to floats."""
-    if pd.api.types.is_numeric_dtype(s):
-        return s.astype(float)
+class AmountFormatError(ValueError):
+    """An amount column mixes decimal styles or can't be read without guessing."""
+
+
+MIN_DATE = pd.Timestamp("1990-01-01")  # an earlier date is treated as unreadable
+MAX_AMOUNT = 10_000_000  # a larger single amount is treated as unreadable
+_DOT_END = r"\.\d{1,2}$"
+_COMMA_END = r",\d{1,2}$"
+# one separator then exactly 3 digits (1,234 or 1.234): thousands or decimals, depending on style
+_GROUP_ONE = r"[1-9]\d{0,2}[.,]\d{3}"
+
+
+def to_number(s: pd.Series, strict: bool = False) -> pd.Series:
+    """Parse money strings to floats: '$1,234.56', '(12.00)', '-12', '12.00 CR', '1234.56-',
+    '€-5,00', '-1.234,56', 'USD 12.50'.
+
+    The decimal convention is decided ONCE per column, from the whole column:
+      - dot evidence: a cell ends in '.' + 1 or 2 digits ('12.50', '1,234.5'), or has repeated
+        comma groups ('1,234,567').
+      - comma evidence: a cell ends in ',' + 1 or 2 digits ('5,00', '1.234,5'), or has repeated
+        dot groups ('1.234.567').
+      Only dot evidence, or no evidence: dot style, where the comma is a thousands separator
+      ('1,000' is 1000, '12,345' is 12345; no 2-decimal currency writes 1,000 to mean 1.000).
+      Only comma evidence: comma style ('1.234,56' is 1234.56, '-5,00' is -5.0).
+      Both kinds of evidence: mixed. No evidence but a cell like '1.234' (a dot, then exactly 3
+      digits): ambiguous, since it could be a European thousands value. A cell that would read as
+      a 3-digit decimal under the column's own style (for example '1.234' beside '12.50', or
+      '1,234' beside '5,00') also counts as mixed.
+    Currency symbols, letters and spaces are ignored. A negative is a leading or trailing '-',
+    parentheses, or a 'CR' suffix.
+
+    strict=False (detection, guessing, counting): never raises; mixed and ambiguous columns fall
+    back to dot style. strict=True (normalize): raises AmountFormatError on mixed or ambiguous.
+    """
     txt = s.astype(str).str.strip()
-    negative = txt.str.startswith("(") & txt.str.endswith(")")
-    negative |= txt.str.upper().str.endswith("CR")
-    cleaned = txt.str.replace(r"[^\d.\-]", "", regex=True)
-    nums = pd.to_numeric(cleaned, errors="coerce")
-    return nums.where(~negative, -nums.abs())
+    negative = (txt.str.startswith("(") & txt.str.endswith(")")) | txt.str.upper().str.endswith("CR")
+    body = txt.str.replace("\u2212", "-", regex=False).str.replace(r"[^\d.,\-]", "", regex=True)
+    lead, trail = body.str.startswith("-"), body.str.endswith("-")
+    negative |= lead | trail
+    core = body.str.replace(r"^-|-$", "", regex=True)
+    valid = core.str.fullmatch(r"[.,]?\d[\d.,]*") & ~(lead & trail)
+    valid &= ~txt.str.contains(r"\d\s*[eE]\s*[+\-]?\d")  # 1e30: scientific notation is not money
+
+    dot_ev = valid & (core.str.contains(_DOT_END) | core.str.fullmatch(r"\d{1,3}(,\d{3}){2,}"))
+    comma_ev = valid & (core.str.contains(_COMMA_END) | core.str.fullmatch(r"\d{1,3}(\.\d{3}){2,}"))
+    group = valid & core.str.fullmatch(_GROUP_ONE)
+    group_dot = group & core.str.contains(".", regex=False)
+    group_comma = group & core.str.contains(",", regex=False)
+
+    flagged = None  # cells to name if the column can't be read safely
+    if dot_ev.any() and comma_ev.any():
+        decimal, flagged = ".", pd.concat([comma_ev[comma_ev], dot_ev[dot_ev]])
+        problem = "mix"
+    elif dot_ev.any():
+        decimal, problem = ".", ("mix" if group_dot.any() else None)
+        if problem:
+            flagged = pd.concat([dot_ev[dot_ev], group_dot[group_dot]])
+    elif comma_ev.any():
+        decimal, problem = ",", ("mix" if group_comma.any() else None)
+        if problem:
+            flagged = pd.concat([comma_ev[comma_ev], group_comma[group_comma]])
+    elif group_dot.any():
+        decimal, problem, flagged = ".", "ambiguous", group_dot[group_dot]
+    else:
+        decimal, problem = ".", None
+
+    if problem and strict:
+        name = cell_preview(s.name if s.name is not None else "amount")
+        # first cell of each kind, then the rest in file order, at most 3 in all
+        picks: list = []
+        for kind in ([comma_ev, dot_ev] if problem == "mix" else [group]):
+            first = kind[kind].index[:1]
+            picks += [i for i in first if i not in picks]
+        picks += [i for i in flagged.index if i not in picks]
+        # spreadsheet numbering: header is row 1, so the first data row is row 2
+        shown = ", ".join(f"row {_row(i)}: '{cell_preview(txt[i])}'" for i in picks[:3])
+        if problem == "mix":
+            raise AmountFormatError(
+                f"Amounts in '{name}' mix decimal styles ({shown}). "
+                "Fix the file so every amount uses one style, then upload again.")
+        raise AmountFormatError(
+            f"Amounts in '{name}' can't be read safely ({shown}): the comma or dot could be a "
+            "thousands separator or a decimal point. Add the cents (for example 1,234.00) so every "
+            "amount uses one style, then upload again.")
+
+    thousands = "," if decimal == "." else "."
+    plain = core.str.replace(thousands, "", regex=False).str.replace(decimal, ".", regex=False)
+    nums = pd.to_numeric(plain.where(valid), errors="coerce")
+    nums = nums.where(nums.abs() <= MAX_AMOUNT)  # absurd amounts read as unreadable
+    return nums.where(~negative, -nums.abs()).astype(float)
 
 
 def guess_purchases_negative(df: pd.DataFrame, m: ColumnMap) -> bool:
@@ -138,23 +254,98 @@ def guess_purchases_negative(df: pd.DataFrame, m: ColumnMap) -> bool:
     return bool((vals < 0).sum() > (vals > 0).sum())
 
 
-def normalize(df: pd.DataFrame, m: ColumnMap, purchases_negative: bool) -> pd.DataFrame:
+class DateFormatError(ValueError):
+    """A date column mixes day-first and month-first dates, so no single reading fits."""
+
+
+# numeric dates a/b/yyyy, a-b-yyyy, a.b.yyyy (2- or 4-digit year), optionally followed by a time
+_NUMERIC_DATE = r"^\s*(\d{1,2})[/.\-](\d{1,2})[/.\-](?:\d{4}|\d{2})(?:[ T].*)?$"
+
+
+def date_convention(s: pd.Series, strict: bool = True) -> str:
+    """Decide ONCE, from the whole column, how numeric dates (3/4/2026) are read.
+
+    Looks only at dates shaped a/b/yyyy, a-b-yyyy or a.b.yyyy. A first part over 12 means
+    day-first; a second part over 12 means month-first; both is a mixed column and raises
+    DateFormatError (strict=False returns 'assumed month-first' instead); neither is ambiguous,
+    so the answer is 'assumed month-first' (the default). ISO and month-name dates don't vote."""
+    txt = s.astype(str)
+    parts = txt.str.extract(_NUMERIC_DATE).astype(float)
+    first_big, second_big = parts[0] > 12, parts[1] > 12
+    if first_big.any() and second_big.any():
+        if not strict:
+            return "assumed month-first"
+        name = cell_preview(s.name if s.name is not None else "date")
+        picks = list(first_big[first_big].index[:1]) + list(second_big[second_big].index[:1])
+        picks += [i for i in list(first_big[first_big].index) + list(second_big[second_big].index)
+                  if i not in picks]
+        shown = ", ".join(f"row {_row(i)}: '{cell_preview(txt[i].strip())}'" for i in picks[:3])
+        raise DateFormatError(
+            f"Dates in '{name}' mix day-first and month-first ({shown}). "
+            "Fix the file so every date uses one order, then upload again.")
+    if first_big.any():
+        return "day-first"
+    if second_big.any():
+        return "month-first"
+    return "assumed month-first"
+
+
+_OFFSET = r"(?<=:\d{2})(\.\d+)?\s*(?:Z|[+\-]\d{2}(?::?\d{2})?)$"
+_SERIAL = r"^\s*\d{5}(?:\.\d+)?\s*$"  # Excel date serial such as 46085
+
+
+def _strip_offset(s: pd.Series) -> pd.Series:
+    """Drop a trailing UTC offset ('Z', '-05:00') from timestamps, keeping the wall-clock time as
+    written, so naive and offset values never mix."""
+    return s.astype(str).str.strip().str.replace(_OFFSET, r"\1", regex=True).where(s.notna())
+
+
+def _parse_dates(s: pd.Series, dayfirst: bool | None) -> pd.Series:
+    """Parse a date column with one convention for every row (None: decide from the column)."""
+    s = _strip_offset(s)
+    serial = s.astype(str).str.match(_SERIAL)
+    s = s.where(~serial)  # Excel serials are never read as dates (normalize explains)
+    if dayfirst is None:
+        dayfirst = date_convention(s) == "day-first"
+    else:
+        date_convention(s)  # still refuses a column that mixes both orders
+    # year-first (ISO) dates would flip day and month under dayfirst, so read them on their own
+    iso = s.notna() & s.astype(str).str.match(r"^\s*\d{4}[-/.]\d{1,2}[-/.]\d{1,2}")
+    out = pd.to_datetime(s.where(~iso), errors="coerce", format="mixed", dayfirst=dayfirst)
+    if iso.any():
+        out = out.where(~iso, pd.to_datetime(s.where(iso), errors="coerce", format="mixed"))
+    # dates before 1990 or more than a year ahead are typos, not purchases: unreadable
+    latest = pd.Timestamp.today().normalize() + pd.DateOffset(years=1)
+    return out.where((out >= MIN_DATE) & (out <= latest))
+
+
+def normalize(df: pd.DataFrame, m: ColumnMap, purchases_negative: bool,
+              dayfirst: bool | None = None) -> pd.DataFrame:
     """Return only spending rows in the standard schema. Refunds, deposits and
-    card payments received are dropped (they are not spending)."""
+    card payments received are dropped (they are not spending).
+
+    dayfirst=None decides the date order from the whole column (date_convention); True or False
+    forces it for columns whose numeric dates are ambiguous (03/04/2026)."""
     if not m.is_complete():
         raise ValueError("Column mapping needs a date, a description and an amount (or debit) column.")
 
+    dates = df[m.date].dropna().astype(str)
+    if dates.str.match(_SERIAL).any():
+        raise DateFormatError(
+            f"The Date column holds numbers like {cell_preview(dates[dates.str.match(_SERIAL)].iloc[0].strip())} "
+            "(Excel date serials). Format that column as dates in your spreadsheet, save as CSV, "
+            "and upload again.")
     out = pd.DataFrame()
-    out["date"] = pd.to_datetime(df[m.date], errors="coerce", format="mixed").dt.normalize()
+    out["date"] = _parse_dates(df[m.date], dayfirst).dt.normalize()
     out["description"] = df[m.description].fillna("(no description)").astype(str).str.strip().replace("", "(no description)")
 
     if m.debit is not None:
-        spend = to_number(df[m.debit]).fillna(0).abs()
+        spend = to_number(df[m.debit], strict=True).fillna(0).abs()
         if m.credit is not None:
             # a row with only a credit is income or a refund; zero it out
-            spend = spend.where(to_number(df[m.credit]).fillna(0) == 0, 0.0)
+            spend = spend.where(to_number(df[m.credit], strict=True).fillna(0) == 0, 0.0)
     else:
-        raw = to_number(df[m.amount])
+        raw = to_number(df[m.amount], strict=True)
         spend = -raw if purchases_negative else raw
 
     out["amount"] = spend.round(2)
@@ -165,18 +356,69 @@ def normalize(df: pd.DataFrame, m: ColumnMap, purchases_negative: bool) -> pd.Da
     return out.sort_values("date").reset_index(drop=True)
 
 
-def count_unreadable(df: pd.DataFrame, m: ColumnMap) -> int:
-    """Rows that normalize() drops because the date or amount can't be parsed.
-    Uses the same parsing as normalize. Rows dropped on purpose (refunds, deposits,
-    amounts <= 0) are not counted."""
-    if not m.is_complete():
-        return 0
-    df = df.dropna(how="all")
-    bad = pd.to_datetime(df[m.date], errors="coerce", format="mixed").isna()
+SKIP_REASONS = ("refund or credit", "zero amount", "unreadable date", "unreadable amount")
+
+
+def _skip_reasons(df: pd.DataFrame, m: ColumnMap, purchases_negative: bool,
+                  dayfirst: bool | None) -> pd.Series:
+    """One reason per row that normalize() drops, '' for rows it keeps. Same parsing as
+    normalize, so loaded rows + skipped rows = raw rows."""
+    reason = pd.Series("", index=df.index, dtype=object)
+    date_bad = _parse_dates(df[m.date], dayfirst).isna()
     if m.debit is not None:
-        money_bad = to_number(df[m.debit]).isna()
+        debit = to_number(df[m.debit])
+        credit = to_number(df[m.credit]) if m.credit is not None else pd.Series(float("nan"), index=df.index)
+        amount_bad = debit.isna() & credit.isna()
+        spend = debit.fillna(0).abs()
         if m.credit is not None:
-            money_bad &= to_number(df[m.credit]).isna()
+            spend = spend.where(credit.fillna(0) == 0, 0.0)
+        credit_only = credit.fillna(0) != 0
     else:
-        money_bad = to_number(df[m.amount]).isna()
-    return int((bad | money_bad).sum())
+        raw = to_number(df[m.amount])
+        amount_bad = raw.isna()
+        spend = -raw if purchases_negative else raw
+        credit_only = pd.Series(False, index=df.index)
+    spend = spend.round(2)
+    reason[credit_only & (spend <= 0)] = "refund or credit"
+    reason[(reason == "") & (spend < 0)] = "refund or credit"
+    reason[(reason == "") & (spend == 0)] = "zero amount"
+    reason[amount_bad] = "unreadable amount"
+    reason[date_bad] = "unreadable date"
+    return reason
+
+
+def skip_report(df: pd.DataFrame, m: ColumnMap, purchases_negative: bool,
+                dayfirst: bool | None = None) -> dict:
+    """Why normalize() drops rows. Returns {reason: {"count": n, "examples": [...]}} for each of
+    'refund or credit', 'zero amount', 'unreadable date' and 'unreadable amount'. Each row has
+    one reason (an unreadable date wins over an unreadable amount). Examples are the first 3
+    rows per reason: {"row": spreadsheet row (header = 1), "date", "description", "amount"} with
+    the raw cells as text."""
+    report = {r: {"count": 0, "examples": []} for r in SKIP_REASONS}
+    if not m.is_complete():
+        return report
+    df = df.dropna(how="all")
+    reason = _skip_reasons(df, m, purchases_negative, dayfirst)
+    money_cols = [c for c in (m.amount, m.debit, m.credit) if c is not None]
+    for label, why in reason.items():
+        if not why:
+            continue
+        entry = report[why]
+        entry["count"] += 1
+        if len(entry["examples"]) < 3:
+            row = df.loc[label]
+            cell = lambda c: "" if pd.isna(row[c]) else clip(row[c])
+            entry["examples"].append({
+                "row": _row(label),
+                "date": cell(m.date),
+                "description": cell(m.description),
+                "amount": " / ".join(cell(c) for c in money_cols),
+            })
+    return report
+
+
+def count_unreadable(df: pd.DataFrame, m: ColumnMap, dayfirst: bool | None = None) -> int:
+    """Rows that normalize() drops because the date or amount can't be parsed. Rows dropped on
+    purpose (refunds, deposits, zero amounts) are not counted."""
+    rep = skip_report(df, m, False, dayfirst)
+    return rep["unreadable date"]["count"] + rep["unreadable amount"]["count"]

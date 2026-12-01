@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+import unicodedata
+
 import pandas as pd
 
 RULES: list[tuple[str, tuple[str, ...]]] = [
@@ -47,8 +49,16 @@ NON_SPEND = frozenset({"Transfers & Payments"})
 ALL_CATEGORIES = [name for name, _ in RULES] + ["Other"]
 
 
-def categorize_one(description: str) -> str:
-    d = f" {description.lower()} "
+def _fold(text: str) -> str:
+    """Lowercase and drop accents for matching only (an accented e matches 'cafe')."""
+    decomposed = unicodedata.normalize("NFKD", text)
+    return "".join(ch for ch in decomposed if not unicodedata.combining(ch)).lower()
+
+
+def categorize_one(description) -> str:
+    if not isinstance(description, str):  # None, NaN, numbers: no merchant text to match
+        return "Other"
+    d = f" {_fold(description)} "
     if "metro pcs" in d or "metropcs" in d:  # phone bill, not transit
         return "Housing & Utilities"
     for name, keywords in RULES:

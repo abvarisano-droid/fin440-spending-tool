@@ -100,6 +100,12 @@ def rename_category(df: pd.DataFrame, old: str, new: str,
     if old in NON_SPEND:
         raise ValueError(f"\"{old}\" can't be renamed: it keeps card payments out of your totals.")
     new = clean_name(new)
+    # a name that matches an existing category ignoring case uses that spelling, so it merges
+    # (the old name itself is excluded, so a case-only rename of it stays a plain rename)
+    known = (set(df["category"]) | set(ALL_CATEGORIES) | set(wants_map)) - {old}
+    match = {k.casefold(): k for k in known}.get(new.casefold())
+    if match:
+        new = clean_name(match)
     if new == old:
         raise ValueError("That's the same name.")
     wants_map = dict(wants_map)
