@@ -58,6 +58,8 @@ One map covers both versions. `EXCLUDE` rows are left out of the score.
 
 DoDataThings is coarser than our 14 categories: it has no Coffee or Gas label. Coffee shops sit under Restaurants (our Dining) and fuel under Transportation (our Transport). Without a fix, a correct Coffee or Gas prediction counts as an error and those two categories show precision 0.000 with zero support. So `evaluate(descriptions, labels, collapse)` maps each prediction through `dodatathings_prediction_collapse.csv` before scoring (Coffee to Dining, Gas to Transport). Coffee and Gas then drop out of that report's table. The CLI applies the collapse to every DoDataThings report and prints a line under each header saying so. It is not applied to the invented set, which uses our full 14 labels. `--collapse PATH` applies a collapse file to a `--file` run.
 
+So a Coffee prediction counts as correct against a Dining (Restaurants) label, and a Gas prediction as correct against Transport.
+
 ## Verified dataset facts
 
 - v1: 16,000 rows, columns `description,category`, 16 categories, 1,000 each, includes Housing.
