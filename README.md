@@ -75,3 +75,6 @@ Grok (designer) owns the look: `DESIGN.md`, `.streamlit/config.toml`, `styles.cs
 | 3 | `claude` (new session, first prompt: "You're the auditor") | Auditor, read-only. Say "audit phase N". |
 
 Agents pass work and requests through [HANDOFF.md](HANDOFF.md).
+
+## Data sources
+Categoriser tests use a ~500-row sample (`tests/fixtures/categorize_dodatathings_sample.csv`) of two synthetic sets by DoDataThings, MIT License: [us-bank-transaction-categories](https://huggingface.co/datasets/DoDataThings/us-bank-transaction-categories) (v1, revision 52c743e) and [us-bank-transaction-categories-v2](https://huggingface.co/datasets/DoDataThings/us-bank-transaction-categories-v2) (v2, revision 3e8d052). Only the sample is committed; the full files are fetched by hand into a gitignored folder. The data is used for tests only and is not shown in the app. See `tests/fixtures/README.md`.
