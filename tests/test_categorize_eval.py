@@ -140,6 +140,20 @@ def test_fetch_one_wrong_hash_leaves_no_file(tmp_path, monkeypatch):
     assert not (tmp_path / "dodatathings_v1.csv.part").exists()
 
 
+def test_main_network_failure_prints_one_line_and_returns_1(tmp_path, monkeypatch, capsys):
+    fetch, _ = _tools_on_path(monkeypatch)
+    import urllib.error
+
+    def failing_opener(url, timeout=60):
+        raise urllib.error.URLError("no network")
+
+    assert fetch.main(opener=failing_opener, dest=tmp_path) == 1
+    err_lines = [ln for ln in capsys.readouterr().err.splitlines() if ln.strip()]
+    assert len(err_lines) == 1
+    assert "could not download" in err_lines[0]
+    assert list(tmp_path.iterdir()) == []
+
+
 def test_build_check_rejects_wrong_hash(tmp_path, monkeypatch):
     fetch, build = _tools_on_path(monkeypatch)
     bad = tmp_path / "dodatathings_v1.csv"

@@ -8,8 +8,10 @@ Each download is checked against a pinned SHA256 before it gets its final name.
 from __future__ import annotations
 
 import hashlib
+import http.client
 import os
 import sys
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -71,14 +73,19 @@ def fetch_one(url: str, dest: Path, expected_sha: str, opener=urllib.request.url
     return expected_sha
 
 
-def main() -> int:
-    DEST.mkdir(parents=True, exist_ok=True)
+def main(opener=urllib.request.urlopen, dest: Path = DEST) -> int:
+    dest = Path(dest)
+    dest.mkdir(parents=True, exist_ok=True)
     for name, (url, expected) in FILES.items():
         try:
-            fetch_one(url, DEST / name, expected)
+            fetch_one(url, dest / name, expected, opener=opener)
         except ChecksumError as e:
             print(f"FAILED: {e}", file=sys.stderr)
             print(f"No file was written for {name}.", file=sys.stderr)
+            return 1
+        except (urllib.error.URLError, OSError, http.client.HTTPException) as e:
+            # URLError, socket timeouts and TimeoutError are OSError subclasses.
+            print(f"FAILED: could not download {name}: {str(e)[:120]}", file=sys.stderr)
             return 1
         print(f"{name}: sha256 {expected} (OK)")
     return 0
