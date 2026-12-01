@@ -293,3 +293,33 @@ def test_upload_warns_about_unreadable_rows():
     at.button(key="load_btn").click().run()
     assert not at.exception
     assert any("Skipped 2 of 4 rows" in w.value for w in at.warning)
+
+
+def _upload_and_load(csv):
+    at = AppTest.from_file("../streamlit_app.py", default_timeout=60).run()
+    at.file_uploader(key="csv_file").set_value(("d.csv", csv, "text/csv")).run()
+    return at
+
+
+def test_upload_reads_a_day_first_file_day_first():
+    csv = b"Date,Description,Amount\n03/04/2026,COFFEE,-4.50\n13/04/2026,LUNCH,-12.00\n"
+    at = _upload_and_load(csv)
+    at.button(key="load_btn").click().run()
+    assert not at.exception
+    assert str(at.session_state["transactions"]["date"].min().date()) == "2026-04-03"
+
+
+def test_upload_ambiguous_dates_offer_a_choice():
+    csv = b"Date,Description,Amount\n03/04/2026,COFFEE,-4.50\n05/06/2026,LUNCH,-12.00\n"
+    at = _upload_and_load(csv)
+    assert at.radio(key="map_dayfirst").value == "Month first (Mar 4)"
+    at.radio(key="map_dayfirst").set_value("Day first (3 Apr)").run()
+    at.button(key="load_btn").click().run()
+    assert str(at.session_state["transactions"]["date"].min().date()) == "2026-04-03"
+
+
+def test_upload_mixed_date_orders_show_an_error():
+    csv = b"Date,Description,Amount\n13/04/2026,A,-4.50\n04/13/2026,B,-12.00\n"
+    at = _upload_and_load(csv)
+    at.button(key="load_btn").click().run()
+    assert any("mix day-first and month-first" in e.value for e in at.error)

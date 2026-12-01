@@ -217,14 +217,69 @@ def guess_purchases_negative(df: pd.DataFrame, m: ColumnMap) -> bool:
     return bool((vals < 0).sum() > (vals > 0).sum())
 
 
-def normalize(df: pd.DataFrame, m: ColumnMap, purchases_negative: bool) -> pd.DataFrame:
+class DateFormatError(ValueError):
+    """A date column mixes day-first and month-first dates, so no single reading fits."""
+
+
+# numeric dates a/b/yyyy, a-b-yyyy, a.b.yyyy (2- or 4-digit year), optionally followed by a time
+_NUMERIC_DATE = r"^\s*(\d{1,2})[/.\-](\d{1,2})[/.\-](?:\d{4}|\d{2})(?:[ T].*)?$"
+
+
+def date_convention(s: pd.Series, strict: bool = True) -> str:
+    """Decide ONCE, from the whole column, how numeric dates (3/4/2026) are read.
+
+    Looks only at dates shaped a/b/yyyy, a-b-yyyy or a.b.yyyy. A first part over 12 means
+    day-first; a second part over 12 means month-first; both is a mixed column and raises
+    DateFormatError (strict=False returns 'assumed month-first' instead); neither is ambiguous,
+    so the answer is 'assumed month-first' (the default). ISO and month-name dates don't vote."""
+    txt = s.astype(str)
+    parts = txt.str.extract(_NUMERIC_DATE).astype(float)
+    first_big, second_big = parts[0] > 12, parts[1] > 12
+    if first_big.any() and second_big.any():
+        if not strict:
+            return "assumed month-first"
+        name = s.name if s.name is not None else "date"
+        pos = {label: n for n, label in enumerate(s.index, start=2)}  # header is row 1
+        picks = list(first_big[first_big].index[:1]) + list(second_big[second_big].index[:1])
+        picks += [i for i in list(first_big[first_big].index) + list(second_big[second_big].index)
+                  if i not in picks]
+        shown = ", ".join(f"row {pos[i]}: '{txt[i].strip()}'" for i in picks[:3])
+        raise DateFormatError(
+            f"Dates in '{name}' mix day-first and month-first ({shown}). "
+            "Fix the file so every date uses one order, then upload again.")
+    if first_big.any():
+        return "day-first"
+    if second_big.any():
+        return "month-first"
+    return "assumed month-first"
+
+
+def _parse_dates(s: pd.Series, dayfirst: bool | None) -> pd.Series:
+    """Parse a date column with one convention for every row (None: decide from the column)."""
+    if dayfirst is None:
+        dayfirst = date_convention(s) == "day-first"
+    else:
+        date_convention(s)  # still refuses a column that mixes both orders
+    # year-first (ISO) dates would flip day and month under dayfirst, so read them on their own
+    iso = s.astype(str).str.match(r"^\s*\d{4}[-/.]\d{1,2}[-/.]\d{1,2}")
+    out = pd.to_datetime(s.where(~iso), errors="coerce", format="mixed", dayfirst=dayfirst)
+    if iso.any():
+        out = out.where(~iso, pd.to_datetime(s.where(iso), errors="coerce", format="mixed"))
+    return out
+
+
+def normalize(df: pd.DataFrame, m: ColumnMap, purchases_negative: bool,
+              dayfirst: bool | None = None) -> pd.DataFrame:
     """Return only spending rows in the standard schema. Refunds, deposits and
-    card payments received are dropped (they are not spending)."""
+    card payments received are dropped (they are not spending).
+
+    dayfirst=None decides the date order from the whole column (date_convention); True or False
+    forces it for columns whose numeric dates are ambiguous (03/04/2026)."""
     if not m.is_complete():
         raise ValueError("Column mapping needs a date, a description and an amount (or debit) column.")
 
     out = pd.DataFrame()
-    out["date"] = pd.to_datetime(df[m.date], errors="coerce", format="mixed").dt.normalize()
+    out["date"] = _parse_dates(df[m.date], dayfirst).dt.normalize()
     out["description"] = df[m.description].fillna("(no description)").astype(str).str.strip().replace("", "(no description)")
 
     if m.debit is not None:
@@ -244,14 +299,14 @@ def normalize(df: pd.DataFrame, m: ColumnMap, purchases_negative: bool) -> pd.Da
     return out.sort_values("date").reset_index(drop=True)
 
 
-def count_unreadable(df: pd.DataFrame, m: ColumnMap) -> int:
+def count_unreadable(df: pd.DataFrame, m: ColumnMap, dayfirst: bool | None = None) -> int:
     """Rows that normalize() drops because the date or amount can't be parsed.
     Uses the same parsing as normalize. Rows dropped on purpose (refunds, deposits,
     amounts <= 0) are not counted."""
     if not m.is_complete():
         return 0
     df = df.dropna(how="all")
-    bad = pd.to_datetime(df[m.date], errors="coerce", format="mixed").isna()
+    bad = _parse_dates(df[m.date], dayfirst).isna()
     if m.debit is not None:
         money_bad = to_number(df[m.debit]).isna()
         if m.credit is not None:

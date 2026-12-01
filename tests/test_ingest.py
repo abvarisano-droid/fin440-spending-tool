@@ -180,3 +180,65 @@ def test_normalize_mixed_amount_column_raises():
     df = _df('Date,Description,Amount\n05/01/2026,A,"-5,00"\n05/02/2026,B,12.50\n')
     with pytest.raises(ingest.AmountFormatError):
         ingest.normalize(df, ingest.detect_columns(df), True)
+
+
+# ---- date conventions (one reading per column) ----
+
+def _dates(cells, **kw):
+    rows = "".join(f"{c},ROW{i},-{i + 1}.00\n" for i, c in enumerate(cells))
+    df = _df("Date,Description,Amount\n" + rows)
+    out = ingest.normalize(df, ingest.detect_columns(df), True, **kw)
+    return {r.description: r.date.strftime("%Y-%m-%d") for r in out.itertuples()}
+
+
+def test_day_first_column_reads_every_row_day_first():
+    got = _dates(["03/04/2026", "13/04/2026"])
+    assert got == {"ROW0": "2026-04-03", "ROW1": "2026-04-13"}
+
+
+def test_month_first_column_reads_every_row_month_first():
+    got = _dates(["04/03/2026", "04/13/2026"])
+    assert got == {"ROW0": "2026-04-03", "ROW1": "2026-04-13"}
+
+
+def test_day_first_with_dashes_dots_and_two_digit_years():
+    assert _dates(["03-04-26", "25-04-26"]) == {"ROW0": "2026-04-03", "ROW1": "2026-04-25"}
+    assert _dates(["03.04.2026", "25.04.2026"]) == {"ROW0": "2026-04-03", "ROW1": "2026-04-25"}
+
+
+def test_iso_and_month_names_unaffected_by_either_convention():
+    day = _dates(["2026-04-01", "Apr 5 2026", "13/04/2026"])
+    assert day == {"ROW0": "2026-04-01", "ROW1": "2026-04-05", "ROW2": "2026-04-13"}
+    mon = _dates(["2026-04-01", "Apr 5 2026", "04/13/2026"])
+    assert mon == {"ROW0": "2026-04-01", "ROW1": "2026-04-05", "ROW2": "2026-04-13"}
+
+
+def test_ambiguous_column_defaults_to_month_first():
+    assert ingest.date_convention(pd.Series(["03/04/2026", "05/06/2026"])) == "assumed month-first"
+    assert _dates(["03/04/2026", "05/06/2026"]) == {"ROW0": "2026-03-04", "ROW1": "2026-05-06"}
+
+
+def test_ambiguous_column_follows_the_dayfirst_choice():
+    assert _dates(["03/04/2026", "05/06/2026"], dayfirst=True) == {"ROW0": "2026-04-03", "ROW1": "2026-06-05"}
+    assert _dates(["03/04/2026", "05/06/2026"], dayfirst=False) == {"ROW0": "2026-03-04", "ROW1": "2026-05-06"}
+
+
+def test_date_convention_labels():
+    assert ingest.date_convention(pd.Series(["03/04/2026", "13/04/2026"])) == "day-first"
+    assert ingest.date_convention(pd.Series(["04/03/2026", "04/13/2026"])) == "month-first"
+    assert ingest.date_convention(pd.Series(["2026-04-13", "Apr 5 2026"])) == "assumed month-first"
+
+
+def test_conflicting_conventions_raise_with_row_numbers():
+    df = _df("Date,Description,Amount\n13/04/2026,A,-1.00\n03/04/2026,B,-2.00\n04/13/2026,C,-3.00\n")
+    with pytest.raises(ingest.DateFormatError) as exc:
+        ingest.normalize(df, ingest.detect_columns(df), True)
+    msg = str(exc.value)
+    assert "row 2: '13/04/2026'" in msg and "row 4: '04/13/2026'" in msg
+    assert isinstance(exc.value, ValueError)
+
+
+def test_conflicting_conventions_raise_even_when_dayfirst_is_given():
+    df = _df("Date,Description,Amount\n13/04/2026,A,-1.00\n04/13/2026,B,-3.00\n")
+    with pytest.raises(ingest.DateFormatError):
+        ingest.normalize(df, ingest.detect_columns(df), True, dayfirst=True)

@@ -64,6 +64,20 @@ if raw is not None:
         c1, c2, c3 = st.columns(3)
         with c1:
             date_col = pick("Date", detected.date, "map_date")
+            dayfirst = None  # None: normalize reads the order from the column
+            try:
+                convention = ingest.date_convention(raw[date_col])
+            except ingest.DateFormatError:
+                convention = None  # Load shows the error with example rows
+            if convention == "assumed month-first":
+                choice = st.radio(
+                    "Dates like 03/04 mean",
+                    ["Month first (Mar 4)", "Day first (3 Apr)"],
+                    key="map_dayfirst",
+                )
+                dayfirst = choice == "Day first (3 Apr)"
+            elif convention:
+                st.caption(f"Dates read {convention.replace('-', ' ')} (found in the file).")
             desc_col = pick("Description", detected.description, "map_desc")
         with c2:
             mode = st.radio(
@@ -98,8 +112,8 @@ if raw is not None:
 
     if st.button("Load transactions", type="primary", icon=":material/check:", key="load_btn"):
         try:
-            tx = categorize(ingest.normalize(raw, mapping, purchases_negative))
-        except ingest.AmountFormatError as exc:
+            tx = categorize(ingest.normalize(raw, mapping, purchases_negative, dayfirst))
+        except (ingest.AmountFormatError, ingest.DateFormatError) as exc:
             st.error(str(exc))  # already says what to fix in the file
             st.stop()
         except Exception as exc:
@@ -110,7 +124,7 @@ if raw is not None:
             st.stop()
         set_transactions(tx, source)
         st.success(f"Loaded {len(tx):,} purchases from {source}.")
-        n_unreadable = ingest.count_unreadable(raw, mapping)
+        n_unreadable = ingest.count_unreadable(raw, mapping, dayfirst)
         if n_unreadable > 0:
             st.warning(f"Skipped {n_unreadable:,} of {len(raw):,} rows with a date or amount that couldn't be read.")
 
