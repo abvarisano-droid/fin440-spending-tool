@@ -23,6 +23,24 @@ LANDING_POSTER = ROOT / "assets" / "landing-poster.png"   # still shown when the
 GUIDE_DIR = ROOT / "assets" / "guide"   # step-1.png .. step-5.png for the How to use page
 TUTORIAL_VIDEO = ROOT / "assets" / "tutorial.mp4"   # the long narrated walkthrough (How to use)
 
+# st.image renders alt="0" (the image index) and the caption as a sibling the CSS hides, so this script
+# copies each caption into its img alt. One observer per tab, however often a page is visited.
+ALT_FROM_CAPTION_JS = """<script>
+(function () {
+  function fix() {
+    document.querySelectorAll('[data-testid="stImage"]').forEach(function (box) {
+      var cap = box.querySelector('[data-testid="stImageCaption"]'), img = box.querySelector('img');
+      var text = cap && cap.textContent.trim();
+      if (img && text && img.alt !== text) img.alt = text;
+    });
+  }
+  fix();
+  if (window.__ssAlt) return;
+  window.__ssAlt = true;
+  new MutationObserver(fix).observe(document.body, {childList: true, subtree: true});
+})();
+</script>"""
+
 
 def get_transactions() -> pd.DataFrame | None:
     return st.session_state.get(TX_KEY)

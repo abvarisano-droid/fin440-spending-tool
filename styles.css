@@ -1932,13 +1932,17 @@ button[data-variant="segmented_control"]:focus-visible {
 
 /* Hero: one column by default (phones, tablets, and the case where no demo exists). */
 .st-key-home_hero {
-  gap: 1.25rem;
+  gap: 1rem;
+}
+
+/* The right column: the demo frame, then the three steps as a plain row (no card around them). */
+.st-key-home_side {
+  gap: 16px;
 }
 
 /* Glass cards for the Home and How to use blocks. Same shape as every other card. */
 .st-key-home_amount,
 .st-key-home_file,
-.st-key-home_steps,
 .st-key-guide_steps,
 .st-key-guide_files,
 .st-key-guide_faq,
@@ -1956,7 +1960,6 @@ button[data-variant="segmented_control"]:focus-visible {
 
 .st-key-home_amount::after,
 .st-key-home_file::after,
-.st-key-home_steps::after,
 .st-key-guide_video::after {
   content: "";
   position: absolute;
@@ -2010,12 +2013,13 @@ button[data-variant="segmented_control"]:focus-visible {
 
 /* Hero copy: the title is a size down from a page title so it fits the left column. */
 .st-key-home_copy {
-  gap: 0.75rem;
+  gap: 0.6rem;
 }
 
 .st-key-home_copy h1 {
   font-size: 2.75rem !important;
   line-height: 1.05 !important;
+  padding-bottom: 0.85rem !important;    /* the heading box undercounts its last line, so this gives a visible 0.6rem */
 }
 
 .st-key-home_copy [data-testid="stMarkdownContainer"] p {
@@ -2093,7 +2097,7 @@ button[data-variant="segmented_control"]:focus-visible {
   align-items: center;
 }
 
-/* How it works: three tiles under a card title. The numeral leads each tile in the serif. */
+/* How it works: three tiles in a plain row, no card shell. The numeral leads each tile in the serif. */
 .st-key-home_steps [data-testid="stHorizontalBlock"] {
   gap: 14px;
 }
@@ -2133,8 +2137,19 @@ button[data-variant="segmented_control"]:focus-visible {
   background: rgba(255, 255, 255, 0.5);
 }
 
-.st-key-home_trust [data-testid="stCaptionContainer"] {
+.st-key-home_trust [data-testid="stCaptionContainer"],
+.st-key-home_disclaimer [data-testid="stCaptionContainer"] {
   max-width: none;
+}
+
+/* The amount card's touch targets: fund pills and number steppers are 44px at every width. */
+.st-key-home_amount button[data-variant="pills"] {
+  min-height: 44px;
+}
+
+.st-key-home_amount [data-testid="stNumberInputContainer"] button {
+  min-width: 44px;
+  min-height: 44px;
 }
 
 .st-key-home_trust [data-testid="stCaptionContainer"] [aria-label="lock icon"] {
@@ -2352,11 +2367,11 @@ button[data-variant="segmented_control"]:focus-visible {
   }
 
   .st-key-home_hero:has(.st-key-home_media) {
-    row-gap: 12px;
+    row-gap: 16px;
   }
 
   .st-key-home_hero:has(.st-key-home_media) .st-key-home_copy {
-    gap: 0.5rem;
+    gap: 0.6rem;
   }
 
   .st-key-home_hero:has(.st-key-home_media) .st-key-home_copy [data-testid="stMarkdownContainer"] p {
@@ -2366,7 +2381,6 @@ button[data-variant="segmented_control"]:focus-visible {
 
   .st-key-home_hero:has(.st-key-home_media) .st-key-home_copy h1 {
     font-size: 2.25rem !important;
-    padding-bottom: 0.35rem !important;
   }
 
   .st-key-home_hero:has(.st-key-home_media) .st-key-home_amount {
@@ -2397,7 +2411,6 @@ button[data-variant="segmented_control"]:focus-visible {
 @media (hover: hover) and (pointer: fine) {
   .st-key-home_amount:hover,
   .st-key-home_file:hover,
-  .st-key-home_steps:hover,
   .st-key-guide_video:hover {
     transform: translateY(-3px);
     box-shadow: var(--ss-hi), var(--ss-depth-3);
@@ -2405,7 +2418,6 @@ button[data-variant="segmented_control"]:focus-visible {
 
   .st-key-home_amount:hover::after,
   .st-key-home_file:hover::after,
-  .st-key-home_steps:hover::after,
   .st-key-guide_video:hover::after {
     opacity: 1;
   }
@@ -2453,7 +2465,6 @@ button[data-variant="segmented_control"]:focus-visible {
 
   .st-key-home_amount,
   .st-key-home_file,
-  .st-key-home_steps,
   .st-key-guide_steps,
   .st-key-guide_files,
   .st-key-guide_faq,
@@ -2534,7 +2545,6 @@ button[data-variant="segmented_control"]:focus-visible {
 
   .st-key-home_amount:hover,
   .st-key-home_file:hover,
-  .st-key-home_steps:hover,
   .st-key-guide_video:hover {
     transform: none !important;
   }
@@ -2554,7 +2564,6 @@ button[data-variant="segmented_control"]:focus-visible {
 @media (prefers-reduced-transparency: reduce) {
   .st-key-home_amount,
   .st-key-home_file,
-  .st-key-home_steps,
   .st-key-home_media,
   .st-key-guide_steps,
   .st-key-guide_files,
@@ -2569,7 +2578,6 @@ button[data-variant="segmented_control"]:focus-visible {
 @media (prefers-contrast: more) {
   .st-key-home_amount,
   .st-key-home_file,
-  .st-key-home_steps,
   .st-key-home_media,
   .st-key-home_trust,
   .st-key-guide_steps,

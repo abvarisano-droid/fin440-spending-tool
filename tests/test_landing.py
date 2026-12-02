@@ -4,6 +4,7 @@ Prices are faked, so none of these need the network. The same fake feeds every p
 tests compare Home with the Playground (the same price path) without a live Yahoo call.
 """
 import base64
+import re
 
 import pandas as pd
 import pytest
@@ -107,6 +108,10 @@ def test_guide_shows_a_screenshot_only_when_the_file_exists(monkeypatch, tmp_pat
     at.switch_page(GUIDE).run()
     assert not at.exception
     assert len(at.get("image")) == 1
+    # a caption becomes the img alt text (CSS hides the visible caption), so no screenshot has an empty alt
+    assert at.get("image")[0].proto.imgs[0].caption == "Screenshot: Pick a start"
+    # Streamlit renders alt="0" (the index), so a small script copies the caption into the alt
+    assert any("stImageCaption" in h.proto.body and h.proto.unsafe_allow_javascript for h in at.get("html"))
 
 
 # --- the hero media ---------------------------------------------------------------------------------
@@ -135,6 +140,16 @@ def test_hero_draws_the_poster_after_the_video_for_reduced_motion(monkeypatch, t
     at = _app()
     assert not at.exception
     assert len(at.get("video")) == 1 and len(at.get("image")) == 1
+    assert at.get("image")[0].proto.imgs[0].caption == "Still from the demo loop"     # the img alt text
+    assert any("stImageCaption" in h.proto.body and h.proto.unsafe_allow_javascript for h in at.get("html"))
+
+
+def test_playsinline_script_does_not_stack_observers_on_a_revisit(monkeypatch, tmp_path):
+    clip = tmp_path / "landing-demo.mp4"
+    clip.write_bytes(b"\x00\x00\x00\x18ftypmp42")
+    monkeypatch.setattr(state, "DEMO_VIDEO", clip)
+    body = next(h.proto.body for h in _app().get("html") if "playsInline" in h.proto.body)
+    assert "window.__ssInline" in body        # one observer per tab, however often Home is visited
 
 
 def test_hero_shows_no_video_and_no_big_tutorial_when_the_files_are_missing(monkeypatch, tmp_path):
@@ -169,6 +184,20 @@ def test_typed_amount_in_funds_gives_a_projection_and_is_remembered(fake_prices)
     assert m["You put in"] == f"${2000 + 50 * n:,.0f}"
     assert m["Worth today"].startswith("$") and m["Worth today"] != "$0"
     assert not any("Suggested from your file" in c.value for c in at.caption)
+
+
+def test_funds_result_says_it_is_a_look_back_with_plain_dates(fake_prices):
+    at = _app()
+    note = next(c.value for c in at.caption if "Priced as of" in c.value)
+    assert "look-back" in note and "not a forecast" in note
+    assert note.endswith("Past returns don't promise future ones.")
+    assert re.search(r"Priced as of [A-Z][a-z]{2} [1-9]\d?, \d{4}", note)          # Dec 2, never Dec 02
+    put_in = next(m for m in at.metric if m.label == "You put in")
+    assert not re.search(r" 0\d,", put_in.help or "")
+
+
+def test_amount_card_does_not_repeat_the_hero_lede(fake_prices):
+    assert not any("No file needed" in c.value for c in _app().caption)
 
 
 def test_home_funds_result_matches_the_playground_price_path(fake_prices):

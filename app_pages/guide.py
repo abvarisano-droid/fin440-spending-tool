@@ -32,8 +32,11 @@ with ui.section("guide_steps"):
             st.write(body)
             shot = state.GUIDE_DIR / f"step-{n}.png"
             if shot.exists():
-                st.image(str(shot))
+                st.image(str(shot), caption=f"Screenshot: {head}")    # the img alt text; CSS hides the caption
             st.page_link(link[0], label=link[1], icon=link[2])
+
+if any((state.GUIDE_DIR / f"step-{n}.png").exists() for n in range(1, len(STEPS) + 1)):
+    st.html(state.ALT_FROM_CAPTION_JS, unsafe_allow_javascript=True)
 
 with ui.section("guide_files", "Which bank files work"):
     st.markdown(
