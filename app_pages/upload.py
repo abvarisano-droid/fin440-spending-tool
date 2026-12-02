@@ -57,6 +57,10 @@ if raw is not None:
         st.error("That file has no rows.")
         st.stop()
 
+    skipped = raw.attrs.get("skipped_lines", 0)
+    if skipped:
+        st.caption(f"Skipped {skipped} line{'' if skipped == 1 else 's'} above the header.")
+
     detected = ingest.detect_columns(raw)
     cols = list(raw.columns)
     none_opt = ["(none)"]

@@ -86,7 +86,9 @@ def read_csv(file) -> pd.DataFrame:
     # keep index labels matching spreadsheet rows (row = label + 2) when lines were skipped
     # above the header, or when there is no header (the first line is then row 1)
     df.index = df.index + (skip - 1 if headerless else skip)
-    return df.dropna(how="all")
+    df = df.dropna(how="all")
+    df.attrs["skipped_lines"] = skip  # lines above the header that were not read
+    return df
 
 
 _SCAN_LINES = 40  # how far down to look for a real header row under a summary block
@@ -106,9 +108,6 @@ def _is_header_row(cells: list[str]) -> bool:
 def _is_data_row(cells: list[str]) -> bool:
     """A transaction line: some cell is a numeric date (05/02/2026) and another is a number."""
     cells = [c.strip() for c in cells if c.strip()]
-    if any(any(h in c.lower() for h in ("date", "amount", "description", "debit", "credit"))
-           for c in cells):
-        return False
     has_date = any(_SLASH_DATE.match(c) or re.fullmatch(r"\d{4}\d{2}\d{2}", c) for c in cells)
     amount = [c for c in cells if not _SLASH_DATE.match(c) and re.fullmatch(r"[-+]?\$?[\d,]*\.\d{1,2}", c)]
     return has_date and bool(amount)
@@ -120,22 +119,28 @@ def _layout(text: str) -> tuple[int, bool, int]:
     Conservative: lines are skipped only when the first line is not a header and a clear header
     row (a date column plus an amount, debit or credit column) appears within the next lines. A
     file is headerless only when its first line is itself a transaction (a numeric date and a
-    decimal amount) and contains no header words. Everything else is read as before."""
-    reader = csv.reader(io.StringIO(text))
-    rows: list[tuple[int, list[str]]] = []
-    start = 0
-    for cells in reader:
-        rows.append((start, cells))
-        start = reader.line_num
-        if len(rows) > _SCAN_LINES:
-            break
-    if not rows or _is_header_row(rows[0][1]):
-        return 0, False, 0
-    if _is_data_row(rows[0][1]):
-        return 0, True, max(len(cells) for cells in csv.reader(io.StringIO(text)))
-    for line, cells in rows[1:]:
-        if _is_header_row(cells):
-            return line, False, 0
+    decimal amount), which a header row never has. Everything else is read as before, including
+    any text the csv module cannot scan and any file where a quoted cell spans lines."""
+    try:
+        reader = csv.reader(io.StringIO(text, newline=""))
+        rows: list[tuple[int, list[str]]] = []
+        start = 0
+        for cells in reader:
+            if reader.line_num - start > 1:  # a quoted cell spans lines: line counts are unsafe
+                return 0, False, 0
+            rows.append((start, cells))
+            start = reader.line_num
+            if len(rows) > _SCAN_LINES:
+                break
+        if not rows or _is_header_row(rows[0][1]):
+            return 0, False, 0
+        if _is_data_row(rows[0][1]):
+            return 0, True, max(len(cells) for cells in csv.reader(io.StringIO(text, newline="")))
+        for line, cells in rows[1:]:
+            if _is_header_row(cells):
+                return line, False, 0
+    except csv.Error:
+        pass
     return 0, False, 0
 
 

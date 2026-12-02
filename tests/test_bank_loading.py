@@ -102,6 +102,80 @@ def test_first_line_that_is_not_a_header_with_no_header_later_is_left_alone():
     assert len(raw) == 2
 
 
+def test_headerless_file_whose_first_row_says_debit_keeps_every_row():
+    text = (
+        '"05/02/2026","-45.10","*","","POS DEBIT CARD PURCHASE"\n'
+        '"05/03/2026","-12.40","*","","BAKERY ONE"\n'
+    )
+    assert ingest._layout(text) == (0, True, 5)
+    raw, _, _ = _load(text)
+    assert len(raw) == 2
+    assert list(raw.index) == [-1, 0]  # no header, so the first line is spreadsheet row 1
+
+
+def test_cr_only_line_endings_load_like_lf():
+    lf = "Date,Description,Amount\n05/02/2026,CORNER GROCER,-45.10\n05/03/2026,BAKERY ONE,-12.40\n"
+    raw, _, _ = _load(lf.replace("\n", "\r"))
+    expected, _, _ = _load(lf)
+    assert list(raw.columns) == ["Date", "Description", "Amount"]
+    assert raw.equals(expected)
+
+
+def test_text_that_makes_csv_raise_falls_back_to_no_skip():
+    assert ingest._layout("Date,Description,Amount\n05/02/2026," + "x" * 200_000 + ",-1.00\n") == (0, False, 0)
+
+
+def test_quoted_multiline_cell_in_the_summary_block_falls_back_to_no_skip():
+    text = (
+        "Description,,Summary Amt.\n"
+        '"Note: first line\nsecond line",,"1.00"\n'
+        "\n"
+        "Date,Description,Amount\n"
+        "05/02/2026,CORNER GROCER,-45.10\n"
+    )
+    assert ingest._layout(text) == (0, False, 0)
+
+
+def test_header_with_a_digit_is_read_exactly_as_before():
+    text = "Date,Description,Amount 2026\n05/02/2026,CORNER GROCER,-45.10\n"
+    assert ingest._layout(text) == (0, False, 0)
+    raw, _, _ = _load(text)
+    assert list(raw.columns) == ["Date", "Description", "Amount 2026"]
+    assert len(raw) == 1
+
+
+def test_latin1_file_with_a_summary_block_loads():
+    raw = ingest.read_csv(io.BytesIO(BOA.replace("CORNER GROCER", "CAF\xc9 ONE").encode("latin-1")))
+    assert list(raw.columns) == ["Date", "Description", "Amount", "Running Bal."]
+    assert "CAF\xc9 ONE" in list(raw["Description"])
+
+
+def test_latin1_headerless_file_loads():
+    raw = ingest.read_csv(io.BytesIO(WELLS.replace("CORNER GROCER", "CAF\xc9 ONE").encode("latin-1")))
+    assert len(raw) == 4
+    assert "CAF\xc9 ONE" in list(raw["Column 5"])
+
+
+def test_read_csv_records_how_many_lines_were_skipped():
+    assert ingest.read_csv(io.BytesIO(BOA.encode())).attrs["skipped_lines"] == 6
+    assert ingest.read_csv(io.BytesIO(WELLS.encode())).attrs["skipped_lines"] == 0
+
+
+def test_upload_says_how_many_lines_above_the_header_were_skipped():
+    at = AppTest.from_file("../streamlit_app.py", default_timeout=60).run()
+    at.file_uploader(key="csv_file").set_value(("boa.csv", BOA.encode(), "text/csv")).run()
+    assert not at.exception
+    assert any(c.value == "Skipped 6 lines above the header." for c in at.caption)
+
+
+def test_upload_shows_no_skipped_lines_caption_for_a_normal_file():
+    normal = "Date,Description,Amount\n05/02/2026,CORNER GROCER,-45.10\n"
+    at = AppTest.from_file("../streamlit_app.py", default_timeout=60).run()
+    at.file_uploader(key="csv_file").set_value(("n.csv", normal.encode(), "text/csv")).run()
+    assert not at.exception
+    assert not any("Skipped" in c.value for c in at.caption)
+
+
 def test_upload_loads_a_boa_summary_block_file():
     at = AppTest.from_file("../streamlit_app.py", default_timeout=60).run()
     at.file_uploader(key="csv_file").set_value(("boa.csv", BOA.encode(), "text/csv")).run()
