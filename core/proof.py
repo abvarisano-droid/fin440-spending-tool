@@ -150,7 +150,10 @@ def run_checks(tx_all: pd.DataFrame, spend: pd.DataFrame, voo: pd.Series, sample
     se = float(np.std(mc["final"], ddof=1) / np.sqrt(mc["n_sims"]))
     checks.append(Check("Monte Carlo: mean of 5,000 runs vs closed form", mc["mean_final"], app_fv, 3 * se,
                         f"Same average return, so the mean should land within 3 standard errors "
-                        f"(3 x ${se:,.0f}) of the formula."))
+                        f"(3 x ${se:,.0f}) of the formula. It uses a fixed seed (0) so the check is "
+                        f"deterministic and repeatable. Even with normal outcomes about 1 seed in 370 "
+                        f"lands outside 3 standard errors, and the right skew of the outcomes makes "
+                        f"that a little more common."))
     return checks
 
 

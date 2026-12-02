@@ -39,6 +39,15 @@ def test_raw_sample_total():
     assert proof.raw_sample_spend_total(SAMPLE_CSV) == pytest.approx(6963.81)
 
 
+def test_monte_carlo_note_gives_the_one_in_370_reason():
+    spend = _spend()
+    checks = proof.run_checks(spend, spend, _prices(1), bnd=_prices(3, vol=0.003), disc_monthly=150.0, disc_total=900.0)
+    mc = next(c for c in checks if c.name.startswith("Monte Carlo"))
+    assert ("Even with normal outcomes about 1 seed in 370 lands outside 3 standard errors, "
+            "and the right skew of the outcomes makes that a little more common.") in mc.how
+    assert "very right-skewed" not in mc.how
+
+
 def test_every_check_passes_on_synthetic_data():
     spend = _spend()
     checks = proof.run_checks(spend, spend, _prices(1), bnd=_prices(3, vol=0.003), disc_monthly=150.0, disc_total=900.0)

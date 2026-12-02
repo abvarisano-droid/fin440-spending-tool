@@ -311,6 +311,21 @@ def test_spending_offers_a_cancel_email_for_subscriptions():
     assert any("Better Business Bureau" in c.value and pick.value in c.value for c in at.code)
 
 
+def test_cancel_caption_escapes_markdown_in_the_merchant_name():
+    # the merchant comes from the user's own CSV, so markdown in it must show as plain text
+    at = _loaded()
+    tx = at.session_state["transactions"].copy()
+    sub = tx["category"].str.contains("subscription", case=False, na=False)
+    name = tx.loc[sub, "description"].iloc[0]
+    tx["description"] = tx["description"].replace(name, "*NETFLIX* [x](http://example.com)")
+    at.session_state["transactions"] = tx
+    at.switch_page("app_pages/spending.py").run()
+    assert not at.exception
+    caption = next(c.value for c in at.caption if c.value.startswith(":material/receipt_long: You paid"))
+    assert "\\*NETFLIX\\*" in caption and "\\[x\\]\\(http\\://example.com\\)" in caption
+    assert "[x](http" not in caption
+
+
 def test_upload_warns_about_unreadable_rows():
     at = AppTest.from_file("../streamlit_app.py", default_timeout=60).run()
     csv = b"Date,Description,Amount\n01/05/2026,COFFEE,-4.50\nnot a date,LUNCH,-12.00\n01/07/2026,GAS,abc\n01/08/2026,BOOKS,-20.00\n"
