@@ -44,8 +44,10 @@ def show_checks(checks, verdict, after, caption):
 existing = get_transactions()
 if existing is None or existing.empty:
     # No file and no sample: run only the checks that need none, and say what the rest need.
+    d = proof.ROTH_DEFAULTS
     show_checks(proof.run_free_checks(), "checks that need no file pass", ".",
-                "These use the example Roth inputs ($200 a month, ages 21 to 65, 7%), so they need no "
+                f"These use the example Roth inputs (\\${d['monthly']:,.0f} a month, ages "
+                f"{d['current_age']} to {d['retirement_age']}, {d['rate'] * 100:g}%), so they need no "
                 "file and no prices.")
     st.info("The spending, shadow and redirected-wants checks and the Excel workbook need a file or the "
             "sample data.")
@@ -85,6 +87,10 @@ workbook = proof.build_workbook(
     app=dict(
         shadow_value=by_name["Shadow: VOO value vs a brute-force loop"].app,
         roth_fv=by_name["Roth: app vs Excel FV(7%/12, 528, -200)"].app,
+        wants_total=float(spend.loc[spend["discretionary"], "amount"].sum()),
+        # None when that live check did not run (no wants spending): the workbook then says NOT RUN
+        redirect=getattr(by_name.get("Roth: redirected discretionary spending vs the annuity formula"), "app", None),
+        wants_monthly=discretionary_monthly(spend) or None,
     ),
 )
 with ui.section("proof_download", border=False):
@@ -93,8 +99,9 @@ with ui.section("proof_download", border=False):
         mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", type="primary",
         icon=":material/download:", key="proof_xlsx",
     )
-    st.caption("Built in memory from your session; nothing is saved on the server. Sheets: Roth (FV) and "
-               "Shadow (every purchase, shares and value).")
+    st.caption("Built in memory from your session; nothing is saved on the server. Sheets: Summary (all "
+               "checks and a PASS banner), Inputs, Roth (FV and a 528-month schedule), Shadow (every purchase) "
+               "and Checks, all live formulas. Dates and amounts only, never descriptions.")
 
 with st.expander("How AI built this, and how we kept it honest", key="proof_process"):
     st.markdown(
