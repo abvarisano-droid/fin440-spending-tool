@@ -233,9 +233,12 @@ What each check does, and what it does not.
    Each check has a half-cent tolerance, except the Monte Carlo row (3 standard errors). What the page
    does **not** check live: XIRR, the BND and SCHD portfolios, and the Monte Carlo percentiles. The page
    says they were recomputed by hand in the final audit. We do not claim every number is verified.
-3. **An Excel workbook with live formulas** (`FV`, shares and value per purchase) next to the app's values.
-   It was recalculated in desktop Excel on Nov 18 and Nov 19 with 0 error cells and every difference
-   cell 0 (HANDOFF). `[ASHTON: redo the recalculation on the final commit before you say this is current]`
+3. **An Excel workbook with live formulas**: Summary (a banner that reads ALL 5 CHECKS PASS only if
+   every Checks row passes), Inputs (named ranges), Roth (`FV` plus a 528-month schedule and a chart),
+   Shadow (shares, value and running totals per purchase, with a chart), Checks and About. The app's
+   values sit beside the formulas and each PASS is a formula, never typed. The earlier version was
+   recalculated in desktop Excel on Nov 18 and Nov 19 with 0 error cells and every difference
+   cell 0 (HANDOFF); the redesign is rechecked on the final commit. `[ASHTON: redo the recalculation on the final commit before you say this is current]`
 4. **Independent audits.** Separate read-only agent sessions audited each phase, ran final audits on
    Nov 18 and 19 (math, data leaks, design, deck), and an overnight audit on Dec 1 (68 of 68 hand checks pass, no
    wrong displayed numbers, only the sample CSV tracked in git). These are AI reviews. For the December

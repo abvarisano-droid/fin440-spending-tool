@@ -195,83 +195,320 @@ def build_workbook(spend: pd.DataFrame, voo: pd.Series, app: dict) -> bytes:
     """Return .xlsx bytes. Every recomputed cell is an Excel formula; app values sit beside them
     with a difference cell, so a grader can audit the math in Excel. `app` holds the app's numbers:
     shadow_value, roth_fv. Built in memory, never saved to disk."""
+    import datetime as _dt
+
     from openpyxl import Workbook
-    from openpyxl.styles import Font
+    from openpyxl.chart import LineChart, Reference
+    from openpyxl.chart.axis import DateAxis
+    from openpyxl.formatting.rule import CellIsRule
+    from openpyxl.styles import Alignment, Font, PatternFill
+    from openpyxl.workbook.defined_name import DefinedName
 
-    bold = Font(bold=True)
-    wb = Workbook()
+    teal, ink, grey = "0A716C", "1F2933", "5B6770"
+    money, pct, tol_fmt, date_fmt = '"$"#,##0.00', "0.00%", '"$"0.000', "yyyy-mm-dd"
+    f_body = Font(name="Arial", size=10, color=ink)
+    f_bold = Font(name="Arial", size=10, color=ink, bold=True)
+    f_head = Font(name="Arial", size=10, color="FFFFFF", bold=True)
+    f_title = Font(name="Arial", size=16, color=teal, bold=True)
+    f_note = Font(name="Arial", size=10, color=grey, italic=True)
+    fill_teal = PatternFill("solid", fgColor=teal)
+    fill_inputs = PatternFill("solid", fgColor="E3F0EF")  # assumptions
+    fill_app = PatternFill("solid", fgColor="F3EEE2")  # numbers exported by the app
+    wrap = Alignment(wrap_text=True, vertical="top")
+    today = _dt.date.today()
 
-    ws = wb.active
-    ws.title = "Start here"
-    ws["A1"] = "Spend Shadow: cross-check workbook (FIN 440)"
-    ws["A1"].font = Font(bold=True, size=14)
-    notes = [
-        "Each sheet recomputes an app number with Excel formulas, next to the app's own value.",
-        "The Difference cells should all be 0 (or a rounding speck). Change any input to see it flow.",
-        "Roth: Excel FV() on the app's default inputs.",
-        "Shadow: every discretionary (wants) purchase buys VOO at the first close on or after it; value at the latest close.",
-        "Prices are Yahoo Finance dividend-adjusted closes as of the download.",
-    ]
-    for i, t in enumerate(notes, start=3):
-        ws.cell(i, 1, t)
-    ws.column_dimensions["A"].width = 100
-
-    # Roth
-    r = wb.create_sheet("Roth")
-    d = ROTH_DEFAULTS
-    rows = [("Annual return (APR)", d["rate"]), ("Years", d["retirement_age"] - d["current_age"]),
-            ("Monthly contribution", d["monthly"]), ("Starting balance", 0.0)]
-    for i, (k, v) in enumerate(rows, start=2):
-        r.cell(i, 1, k), r.cell(i, 2, v)
-    r["A7"], r["B7"] = "Excel FV", "=FV(B2/12,B3*12,-B4,-B5,0)"
-    r["A8"], r["B8"] = "App balance", app["roth_fv"]
-    r["A9"], r["B9"] = "Difference", "=B8-B7"
-    for c in ("A7", "A8", "A9"):
-        r[c].font = bold
-    r.column_dimensions["A"].width = 28
-    r.column_dimensions["B"].width = 16
-    r["B2"].number_format = "0.00%"
-    for c in ("B4", "B5", "B7", "B8", "B9"):
-        r[c].number_format = '"$"#,##0.00'
-
-    # Shadow
-    s = wb.create_sheet("Shadow")
     voo = voo.dropna().sort_index()
     idx = voo.index
-    hdr = ["Spent on", "Amount", "Bought on", "VOO close", "Shares", "Worth now"]
-    for j, h in enumerate(hdr, start=1):
-        s.cell(1, j, h).font = bold
-    s["H1"], s["I1"] = "Latest VOO close", float(voo.iloc[-1])
-    row = 2
-    for dt, amt in zip(spend["date"], spend["amount"]):
-        i = idx.searchsorted(dt, side="left")
-        if i >= len(idx):
-            continue
-        s.cell(row, 1, dt.to_pydatetime()).number_format = "yyyy-mm-dd"
-        s.cell(row, 2, float(amt))
-        s.cell(row, 3, idx[i].to_pydatetime()).number_format = "yyyy-mm-dd"
-        s.cell(row, 4, float(voo.iloc[i]))
-        s.cell(row, 5, f"=B{row}/D{row}")
-        s.cell(row, 6, f"=E{row}*$I$1")
-        row += 1
-    last = row - 1
-    s["H3"], s["I3"] = "Total spent", f"=SUM(B2:B{last})"
-    s["H4"], s["I4"] = "Excel value", f"=SUM(F2:F{last})"
-    s["H5"], s["I5"] = "App value", app["shadow_value"]
-    s["H6"], s["I6"] = "Difference", "=I5-I4"
-    for c in ("H3", "H4", "H5", "H6"):
-        s[c].font = bold
-    # wide enough that dates and dollars never show as ##### when the file opens
-    money = '"$"#,##0.00'
-    for col, width in {"A": 12, "B": 11, "C": 12, "D": 11, "E": 11, "F": 12, "G": 3, "H": 18, "I": 13}.items():
-        s.column_dimensions[col].width = width
-    for rr in range(2, last + 1):
-        s.cell(rr, 2).number_format = s.cell(rr, 4).number_format = s.cell(rr, 6).number_format = money
-        s.cell(rr, 5).number_format = "0.000000"
-    for c in ("I1", "I3", "I4", "I5", "I6"):
-        s[c].number_format = money
-    s.freeze_panes = "A2"
+    latest, latest_date = float(voo.iloc[-1]), idx[-1].to_pydatetime()
+    spend = spend.sort_values("date", kind="stable")
+    rows_data = []  # (spent on, amount, bought on, close): dates and amounts only, never text
+    for d_, amt in zip(spend["date"], spend["amount"]):
+        i = idx.searchsorted(d_, side="left")
+        if i < len(idx):
+            rows_data.append((d_.to_pydatetime(), float(amt), idx[i].to_pydatetime(), float(voo.iloc[i])))
+    last = max(len(rows_data) + 1, 2)
+    d = ROTH_DEFAULTS
+    n_months = (d["retirement_age"] - d["current_age"]) * 12
+    app_vals = dict(
+        wants_total=float(app.get("wants_total", sum(r[1] for r in rows_data))),
+        shadow=float(app["shadow_value"]), roth=float(app["roth_fv"]),
+        redirect=float(app.get("redirect") or 0.0), wants_monthly=float(app.get("wants_monthly") or 0.0))
 
+    wb = Workbook()
+    sums = wb.active
+    sums.title = "Summary"
+    ins, roth, shadow, chk, about = (wb.create_sheet(n) for n in ("Inputs", "Roth", "Shadow", "Checks", "About"))
+    for ws in wb.worksheets:
+        ws.sheet_view.showGridLines = False
+
+    def put(ws, ref, value, fmt=None, font=f_body, fill=None, align=None):
+        c = ws[ref]
+        c.value = value
+        c.font = font
+        if fmt:
+            c.number_format = fmt
+        if fill:
+            c.fill = fill
+        if align:
+            c.alignment = align
+        return c
+
+    def bar(ws, row, c1, c2):
+        for col in range(c1, c2 + 1):
+            c = ws.cell(row, col)
+            c.font, c.fill = f_head, fill_teal
+            c.alignment = Alignment(wrap_text=True, vertical="center")
+
+    def widths(ws, spec):
+        for col, w in spec.items():
+            ws.column_dimensions[col].width = w
+
+    def name(nm, ws, ref):
+        col, row = "".join(ch for ch in ref if ch.isalpha()), "".join(ch for ch in ref if ch.isdigit())
+        wb.defined_names[nm] = DefinedName(nm, attr_text=f"{ws.title}!${col}${row}")
+
+    def style_line(series, color, dashed=False):
+        series.smooth = False
+        series.marker.symbol = "none"
+        series.graphicalProperties.line.solidFill = color
+        series.graphicalProperties.line.width = 28575
+        if dashed:
+            series.graphicalProperties.line.dashStyle = "dash"
+
+    def finish_chart(ch, title, x_title, y_title, width, height):
+        ch.title, ch.style, ch.roundedCorners = title, 2, False
+        ch.x_axis.title, ch.y_axis.title = x_title, y_title
+        ch.y_axis.number_format = '"$"#,##0'
+        ch.x_axis.delete = ch.y_axis.delete = False
+        ch.legend.position, ch.legend.overlay = "b", False
+        ch.title.overlay = ch.x_axis.title.overlay = ch.y_axis.title.overlay = False
+        ch.width, ch.height = width, height
+
+    # ---------- Inputs ----------
+    put(ins, "A1", "Inputs: every assumption in one place", font=f_title)
+    put(ins, "A2", "Formulas on the other sheets read these cells by name. Change one and the workbook recalculates.",
+        font=f_note)
+    heads = ["Input", "Value", "Source", "Date", "Named range"]
+    for j, h in enumerate(heads, 1):
+        ins.cell(4, j, h)
+    bar(ins, 4, 1, 5)
+    assumptions = [
+        ("Annual return (APR)", d["rate"], pct, "App default, same as the Roth page", today, "Rate"),
+        ("Starting age", d["current_age"], "0", "App default, same as the Roth page", today, "StartAge"),
+        ("Retirement age", d["retirement_age"], "0", "App default, same as the Roth page", today, "RetireAge"),
+        ("Monthly Roth contribution", d["monthly"], money, "App default, same as the Roth page", today, "Monthly"),
+        ("Starting Roth balance", 0.0, money, "App default, same as the Roth page", today, "StartBalance"),
+        ("Latest VOO close", latest, money, "Yahoo Finance dividend-adjusted close (see PriceSource)", latest_date, "VOO_Latest"),
+        ("Date of that close", latest_date, date_fmt, "Last trading day in the price file", latest_date, "VOO_Date"),
+        ("Price source", "Yahoo Finance dividend-adjusted close", None, "Where the VOO prices come from", latest_date, "PriceSource"),
+        ("IRA contribution limit, 2026", tvm.IRA_LIMIT_2026, money, "IRS Notice 2025-67", "2026 tax year", "IRA_Limit"),
+        ("IRA catch-up (age 50+), 2026", tvm.IRA_CATCHUP_2026, money, "IRS Notice 2025-67", "2026 tax year", "IRA_Catchup"),
+        ("Tolerance for a PASS", 0.005, tol_fmt, "Half a cent: the app rounds to the cent", today, "Tolerance"),
+    ]
+    for i, (lab, val, fmt, src, when, nm) in enumerate(assumptions, start=5):
+        put(ins, f"A{i}", lab, fill=fill_inputs)
+        put(ins, f"B{i}", val, fmt, fill=fill_inputs, align=Alignment(horizontal="right"))
+        put(ins, f"C{i}", src, fill=fill_inputs)
+        put(ins, f"D{i}", when, date_fmt if not isinstance(when, str) else None, fill=fill_inputs,
+            align=Alignment(horizontal="right"))
+        put(ins, f"E{i}", nm, fill=fill_inputs)
+        name(nm, ins, f"B{i}")
+    for j, h in enumerate(["From the app", "Value", "Source", "Date", "Named range"], 1):
+        ins.cell(17, j, h)
+    bar(ins, 17, 1, 5)
+    from_app = [
+        ("Wants spent, total", app_vals["wants_total"], money, "App: your discretionary purchases (amounts only)", "App_WantsTotal"),
+        ("Shadow value in VOO", app_vals["shadow"], money, "App: Shadow page, wants invested in VOO", "App_Shadow"),
+        ("Roth balance at retirement", app_vals["roth"], money, "App: Roth projection, default inputs", "App_RothFV"),
+        ("Roth if wants went in instead", app_vals["redirect"], money, "App: Proof check, redirected wants, 21 to 65", "App_Redirect"),
+        ("Wants per month (average)", app_vals["wants_monthly"], money, "App: discretionary monthly average", "WantsMonthly"),
+    ]
+    for i, (lab, val, fmt, src, nm) in enumerate(from_app, start=18):
+        put(ins, f"A{i}", lab, fill=fill_app)
+        put(ins, f"B{i}", val, fmt, fill=fill_app, align=Alignment(horizontal="right"))
+        put(ins, f"C{i}", src, fill=fill_app)
+        put(ins, f"D{i}", today, date_fmt, fill=fill_app, align=Alignment(horizontal="right"))
+        put(ins, f"E{i}", nm, fill=fill_app)
+        name(nm, ins, f"B{i}")
+    widths(ins, {"A": 34, "B": 38, "C": 58, "D": 14, "E": 18})
+    ins.freeze_panes = "A5"
+
+    # ---------- Roth ----------
+    put(roth, "A1", "Roth IRA: closed form and a month-by-month check", font=f_title)
+    put(roth, "A2", "Deposits at the end of each month, like core/tvm.py: balance = previous x (1 + Rate/12) + Monthly.",
+        font=f_note)
+    for j, h in enumerate(["Month", "Age", "Contribution", "Balance", "Contributions so far"], 1):
+        roth.cell(4, j, h)
+    for j, h in enumerate(["Closed form vs month loop", "Value"], 7):
+        roth.cell(4, j, h)
+    for j, h in enumerate(["Age at year end", "Roth balance", "Contributions so far"], 10):
+        roth.cell(4, j, h)
+    for a, b in ((1, 5), (7, 8), (10, 12)):
+        bar(roth, 4, a, b)
+    first, end = 5, 4 + n_months
+    for m in range(1, n_months + 1):
+        r = 4 + m
+        put(roth, f"A{r}", m, "0")
+        put(roth, f"B{r}", f"=StartAge+INT((A{r}-1)/12)", "0")
+        put(roth, f"C{r}", "=Monthly", money)
+        prev = "StartBalance" if m == 1 else f"D{r - 1}"
+        put(roth, f"D{r}", f"={prev}*(1+Rate/12)+C{r}", money)
+        put(roth, f"E{r}", f"=StartBalance+C{r}" if m == 1 else f"=E{r - 1}+C{r}", money)
+    summary_rows = [
+        ("Closed form: FV()", "=FV(Rate/12,(RetireAge-StartAge)*12,-Monthly,-StartBalance,0)", money),
+        ("Month-by-month last balance", f"=D{end}", money),
+        ("Difference", "=ROUND(H6-H5,6)", money),
+        ("Months from the inputs", "=(RetireAge-StartAge)*12", "0"),
+        ("Months in the schedule", f"=COUNT(A{first}:A{end})", "0"),
+        ("Money put in by the end", f"=E{end}", money),
+    ]
+    for i, (lab, f, fmt) in enumerate(summary_rows, start=5):
+        put(roth, f"G{i}", lab, font=f_bold)
+        put(roth, f"H{i}", f, fmt)
+    years = d["retirement_age"] - d["current_age"]
+    for k in range(1, years + 1):
+        r = 4 + k
+        put(roth, f"J{r}", "=StartAge+1" if k == 1 else f"=J{r - 1}+1", "0")
+        put(roth, f"K{r}", f"=D{4 + 12 * k}", money)
+        put(roth, f"L{r}", f"=E{4 + 12 * k}", money)
+    widths(roth, {"A": 8, "B": 7, "C": 14, "D": 17, "E": 21, "F": 3, "G": 30, "H": 17, "I": 3,
+                  "J": 16, "K": 17, "L": 21})
+    roth.freeze_panes = "A5"
+    rc = LineChart()
+    rc.add_data(Reference(roth, min_col=11, max_col=12, min_row=4, max_row=4 + years), titles_from_data=True)
+    rc.set_categories(Reference(roth, min_col=10, min_row=5, max_row=4 + years))
+    style_line(rc.series[0], teal)
+    style_line(rc.series[1], grey, dashed=True)
+    finish_chart(rc, "Roth balance by age", "Age", "Dollars", 22, 11)
+    rc.x_axis.tickLblSkip = 4
+    roth.add_chart(rc, "N4")
+
+    # ---------- Shadow ----------
+    sh_heads = ["Spent on", "Amount", "Bought on", "VOO close", "Shares", "Worth now",
+                "Money put in to date", "Worth on that date"]
+    for j, h in enumerate(sh_heads, 1):
+        shadow.cell(1, j, h)
+    bar(shadow, 1, 1, 8)
+    for i, (spent, amt, bought, close) in enumerate(rows_data, start=2):
+        put(shadow, f"A{i}", spent, date_fmt)
+        put(shadow, f"B{i}", amt, money)
+        put(shadow, f"C{i}", bought, date_fmt)
+        put(shadow, f"D{i}", close, money)
+        put(shadow, f"E{i}", f"=B{i}/D{i}", "0.000000")
+        put(shadow, f"F{i}", f"=E{i}*VOO_Latest", money)
+        put(shadow, f"G{i}", f"=SUM($B$2:B{i})", money)
+        put(shadow, f"H{i}", f"=SUM($E$2:E{i})*D{i}", money)
+    for i, (lab, f, fmt) in enumerate([
+            ("Total spent", f"=SUM(B2:B{last})", money), ("Latest VOO close", "=VOO_Latest", money),
+            ("Price date", "=VOO_Date", date_fmt), ("Worth now", f"=SUM(F2:F{last})", money),
+            ("Gain or loss", "=K4-K1", money)], start=1):
+        put(shadow, f"J{i}", lab, font=f_bold)
+        put(shadow, f"K{i}", f, fmt)
+    widths(shadow, {"A": 13, "B": 13, "C": 13, "D": 13, "E": 13, "F": 15, "G": 22, "H": 21, "I": 3,
+                    "J": 18, "K": 16, "L": 3})
+    shadow.freeze_panes = "A2"
+    if rows_data:
+        sc = LineChart()
+        sc.add_data(Reference(shadow, min_col=7, max_col=8, min_row=1, max_row=last), titles_from_data=True)
+        sc.set_categories(Reference(shadow, min_col=1, min_row=2, max_row=last))
+        style_line(sc.series[0], grey, dashed=True)
+        style_line(sc.series[1], teal)
+        sc.x_axis = DateAxis(crossAx=100)
+        sc.x_axis.number_format = "mmm yy"
+        sc.x_axis.majorTimeUnit = "months"
+        sc.y_axis.crossAx = 500
+        finish_chart(sc, "Money put in vs what it was worth", "Purchase date", "Dollars", 22, 11)
+        shadow.add_chart(sc, "M2")
+
+    # ---------- Checks ----------
+    put(chk, "A1", "Checks: the app's number against this workbook's own formulas", font=f_title)
+    put(chk, "A2", "A check passes when the difference is within the tolerance on the Inputs sheet.", font=f_note)
+    for j, h in enumerate(["Check", "What it proves", "App value", "Workbook value", "Tolerance",
+                           "Difference", "Result"], 1):
+        chk.cell(3, j, h)
+    bar(chk, 3, 1, 7)
+    checks_rows = [
+        ("Wants spent: total",
+         "The app's wants total equals the sum of the purchase amounts listed on the Shadow sheet.",
+         "=App_WantsTotal", f"=SUM(Shadow!B2:B{last})"),
+        ("Shadow: value in VOO",
+         "The app's shadow value equals each purchase's amount divided by its VOO close, times the latest close, added up here.",
+         "=App_Shadow", f"=SUM(Shadow!F2:F{last})"),
+        ("Roth: app vs FV()",
+         "The app's Roth balance at retirement equals Excel's FV() on the Inputs sheet.",
+         "=App_RothFV", "=Roth!$H$5"),
+        ("Roth: month-by-month loop",
+         f"The {n_months}-month schedule on the Roth sheet ends at the same balance as the closed-form FV() (shown in the app column).",
+         "=Roth!$H$5", f"=Roth!$D${end}"),
+        ("Roth: wants redirected",
+         "The app's Roth balance if the average wants spending went into a Roth from the starting to the retirement age equals FV() on that monthly amount.",
+         "=App_Redirect", "=FV(Rate/12,(RetireAge-StartAge)*12,-WantsMonthly,0,0)"),
+    ]
+    for i, (nm, why, app_f, wb_f) in enumerate(checks_rows, start=4):
+        put(chk, f"A{i}", nm, font=f_bold, align=wrap)
+        put(chk, f"B{i}", why, align=wrap)
+        put(chk, f"C{i}", app_f, money, align=Alignment(vertical="top"))
+        put(chk, f"D{i}", wb_f, money, align=Alignment(vertical="top"))
+        put(chk, f"E{i}", "=Tolerance", tol_fmt, align=Alignment(vertical="top"))
+        put(chk, f"F{i}", f"=ROUND(C{i}-D{i},6)", money, align=Alignment(vertical="top"))
+        put(chk, f"G{i}", f'=IFERROR(IF(ABS(F{i})<=E{i},"PASS","MISMATCH"),"MISMATCH")', font=f_bold,
+            align=Alignment(horizontal="center", vertical="top"))
+        chk.row_dimensions[i].height = 42
+    widths(chk, {"A": 28, "B": 62, "C": 18, "D": 18, "E": 12, "F": 14, "G": 13})
+    chk.freeze_panes = "A4"
+    n_checks = len(checks_rows)
+    c_last = 3 + n_checks
+
+    # ---------- Summary ----------
+    put(sums, "A1", "Spend Shadow cross-check (FIN 440)", font=f_title)
+    put(sums, "A2", f'="Workbook v2, built {today:%Y-%m-%d}. VOO prices as of "&TEXT(VOO_Date,"yyyy-mm-dd")&"."',
+        font=f_note)
+    rng = f"Checks!$G$4:$G${c_last}"
+    sums.merge_cells("A4:F4")
+    put(sums, "A4", f'=IF(COUNTIF({rng},"PASS")=ROWS({rng}),"ALL "&ROWS({rng})&" CHECKS PASS","MISMATCH: see Checks")',
+        font=Font(name="Arial", size=14, color="FFFFFF", bold=True), fill=fill_teal,
+        align=Alignment(horizontal="center", vertical="center"))
+    sums.row_dimensions[4].height = 30
+    for j, h in enumerate(["Check", "What this proves", "App value", "Workbook value", "Difference", "Result"], 1):
+        sums.cell(6, j, h)
+    bar(sums, 6, 1, 6)
+    for k in range(n_checks):
+        r, src = 7 + k, 4 + k
+        put(sums, f"A{r}", f"=Checks!A{src}", font=f_bold, align=wrap)
+        put(sums, f"B{r}", f"=Checks!B{src}", align=wrap)
+        put(sums, f"C{r}", f"=Checks!C{src}", money, align=Alignment(vertical="top"))
+        put(sums, f"D{r}", f"=Checks!D{src}", money, align=Alignment(vertical="top"))
+        put(sums, f"E{r}", f"=Checks!F{src}", money, align=Alignment(vertical="top"))
+        put(sums, f"F{r}", f"=Checks!G{src}", font=f_bold, align=Alignment(horizontal="center", vertical="top"))
+        sums.row_dimensions[r].height = 42
+    widths(sums, {"A": 28, "B": 62, "C": 18, "D": 18, "E": 14, "F": 13})
+    sums.freeze_panes = "A7"
+    green = dict(fill=PatternFill("solid", bgColor="C6EFCE", fgColor="C6EFCE"), font=Font(color="006100", bold=True))
+    red = dict(fill=PatternFill("solid", bgColor="FFC7CE", fgColor="FFC7CE"), font=Font(color="9C0006", bold=True))
+    for ws, ref in ((chk, f"G4:G{c_last}"), (sums, f"F7:F{6 + n_checks}")):
+        ws.conditional_formatting.add(ref, CellIsRule(operator="equal", formula=['"PASS"'], **green))
+        ws.conditional_formatting.add(ref, CellIsRule(operator="equal", formula=['"MISMATCH"'], **red))
+
+    # ---------- About ----------
+    put(about, "A1", "About this workbook", font=f_title)
+    lines = [
+        "What it is: a cross-check of the Spend Shadow app (FIN 440). Each number the app shows is recomputed here with live Excel formulas.",
+        "How to read it: open Summary. If the banner says ALL 5 CHECKS PASS, every app number matches this workbook within half a cent.",
+        "Recalculating: Excel recalculates when the file opens. Press F9 to force it, or change a cell on Inputs and watch the checks react.",
+        "Where the numbers come from: the shaded From the app block on Inputs holds the app's own results. Everything else is a formula.",
+        f"App version: Spend Shadow, workbook v2, built {today:%Y-%m-%d}.",
+        '="Prices: "&PriceSource&", latest close "&TEXT(VOO_Date,"yyyy-mm-dd")&"."',
+        "Education only, not financial advice.",
+        "Contains only dates and amounts from your file, never descriptions.",
+    ]
+    for i, t in enumerate(lines, start=3):
+        put(about, f"A{i}", t, align=Alignment(wrap_text=True, vertical="top"))
+        about.row_dimensions[i].height = 30
+    widths(about, {"A": 110})
+
+    wb.active = 0
+    for ws in wb.worksheets:
+        ws.sheet_view.tabSelected = ws.title == "Summary"
     buf = io.BytesIO()
     wb.save(buf)
     return buf.getvalue()

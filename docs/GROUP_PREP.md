@@ -88,7 +88,7 @@ engines and tests are still in the repo.)
   Over a few months which fund wins is mostly luck.
 - **Example, priced as of Dec 1, 2026 closes:** 100% VOO $3,612.36 (-1.96%); 60/40 $3,627.26.
   `[ASHTON: reprice on submission day, and say the new date]`
-- *Verify:* the Proof page's plain loops, and the Shadow sheet of the workbook.
+- *Verify:* the Proof page's plain loops, and the Shadow and Checks sheets of the workbook.
 - *Q: Why no CAPM page?* Be ready to say it was built, checked and then cut for focus (this is a personal
   tool); the 60/40 vs 100% VOO compare still shows diversification (Ch 7).
 
@@ -158,7 +158,8 @@ engines and tests are still in the repo.)
   lands outside 3 standard errors, and the right skew of the outcomes makes that a little more common.
 - *Q: Is every number live-checked?* No, and the page says so. XIRR, the BND and SCHD portfolios and the
   Monte Carlo percentiles are not in the live checks. They were recomputed by hand in the final audit.
-- The Excel workbook uses live formulas. We recalculated it in Excel on Nov 18 and 19 and every
+- The Excel workbook uses live formulas, with a Summary sheet whose PASS banner is itself a formula
+  over the Checks sheet. The earlier version was recalculated in Excel on Nov 18 and 19 and every
   difference was 0 (`[ASHTON: redo on the final commit]`).
 - *Q: How do you know AI didn't hallucinate?* Say what we did, not that it can't:
   - Tests with expected values from outside the code (Excel FV, hand formulas, brute-force loops).

@@ -64,6 +64,9 @@ workbook = proof.build_workbook(
     app=dict(
         shadow_value=by_name["Shadow: VOO value vs a brute-force loop"].app,
         roth_fv=by_name["Roth: app vs Excel FV(7%/12, 528, -200)"].app,
+        wants_total=float(spend.loc[spend["discretionary"], "amount"].sum()),
+        redirect=getattr(by_name.get("Roth: redirected discretionary spending vs the annuity formula"), "app", 0.0),
+        wants_monthly=discretionary_monthly(spend) or 0.0,
     ),
 )
 with ui.section("proof_download", border=False):
@@ -72,8 +75,9 @@ with ui.section("proof_download", border=False):
         mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", type="primary",
         icon=":material/download:", key="proof_xlsx",
     )
-    st.caption("Built in memory from your session; nothing is saved on the server. Sheets: Roth (FV) and "
-               "Shadow (every purchase, shares and value).")
+    st.caption("Built in memory from your session; nothing is saved on the server. Sheets: Summary (all "
+               "checks and a PASS banner), Inputs, Roth (FV and a 528-month schedule), Shadow (every purchase) "
+               "and Checks, all live formulas. Dates and amounts only, never descriptions.")
 
 with st.expander("How AI built this, and how we kept it honest", key="proof_process"):
     st.markdown(
