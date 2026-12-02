@@ -112,7 +112,7 @@ for i, (name, desc, ch) in enumerate(pages):
 s = slide("How it works", "Under the hood", notes=(
     "Walk the pipeline left to right. The key design choice: risk is measured on a time-weighted unit value, "
     "the way a mutual fund computes NAV, so a new purchase never looks like a return. Only tickers and a "
-    "start date ever leave the browser session."))
+    "start date ever leave the server. The file itself is kept in this session's memory on the server and never saved."))
 steps = [("1  Read", "CSV upload, auto-detected columns, purchases only"), ("2  Categorize", "13 categories; wants vs. needs"),
          ("3  Shadow buy", "first close on/after each purchase, dividend-adjusted (Yahoo)"),
          ("4  Measure risk", "vs. SPY and the 13-week T-bill"), ("5  Project", "TVM + 5,000 Monte Carlo paths"),
@@ -126,7 +126,7 @@ for i, (h, d) in enumerate(steps):
 bullets(s, 0.6, 4.75, 12.2, 2, [
     "Time-weighted unit value (like a fund's NAV): new purchases never count as returns.",
     "T-bill bank discount yield converted to an effective annual rate: 4.145% discount = 4.32% EAR.",
-    "Privacy: your file stays in your browser session; only tickers and a start date go to Yahoo Finance.",
+    "Privacy: your file is kept in this session's memory on the server and never saved; only tickers and a start date go to Yahoo Finance.",
 ], size=16)
 chapters(s, "Ch 2 (T-bills, indexes), Ch 5 (HPR, APR vs. EAR)")
 

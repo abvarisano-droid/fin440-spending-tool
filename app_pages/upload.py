@@ -9,8 +9,8 @@ from core.state import (SAMPLE_CSV, clear_transactions, get_transactions, load_s
 ui.page_header(
     "Upload your transactions",
     lede=(
-        "Step 1: upload a CSV from your bank or card, or press Use sample data below (fictional, no file "
-        "needed). A CSV is a plain spreadsheet export from your bank's site, one row per transaction. "
+        "Load a bank file if you have one, or enter an amount on Home. You can upload a bank or card CSV, "
+        "or press Use sample data below (fictional, no file needed). A CSV is a plain spreadsheet export from your bank's site, one row per transaction. "
         "Your file is kept in this session's memory on the server and is never saved. "
         "The app only downloads fund prices from Yahoo Finance; nothing from your file is sent. Only purchases count as spending; refunds, "
         "deposits and other money coming in are left out, not subtracted."

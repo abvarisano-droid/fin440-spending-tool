@@ -349,6 +349,7 @@ def test_upload_lede_matches_where_the_file_really_lives():
     at.switch_page(UPLOAD).run()
     text = _text(at)
     assert "browser session" not in text
+    assert "Load a bank file if you have one, or enter an amount on Home." in text
     assert "kept in this session's memory on the server" in text
     assert "never saved" in text
     assert "downloads fund prices from Yahoo Finance" in text

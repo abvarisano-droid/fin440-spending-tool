@@ -210,13 +210,12 @@ what ships. The AI wrote code, tests and drafts; it did not decide what the proj
   fund turns it into depends on today's prices, so this write-up gives no fund figures for it.
   `[ASHTON: optional, add one Playground race result on submission day, with its date]`
 - **Proof:** 8 of 8 checks pass on the sample.
-- **Tests:** 672 passed, 1 skipped, 0 failed (full run on 2026-12-02 on the merged code of PRs #1 to
-  #13). The one skipped test is the differential tool's command-line test, which runs only where the
+- **Tests:** 763 passed, 1 skipped, 0 failed (full run on 2026-12-02). The one skipped test is the differential tool's command-line test, which runs only where the
   old-parser scratch worktree (`.wt/old-ingest`) exists. `[ASHTON: recheck the test count on the final commit]`
 
 ## 6. How we know it's valid
 What each check does, and what it does not.
-1. **Tests (672 passed, 1 skipped on 2026-12-02, after PRs #1 to #13).** Expected values come from outside the code where possible:
+1. **Tests (763 passed, 1 skipped on 2026-12-02).** Expected values come from outside the code where possible:
    Excel `FV`, hand formulas, brute-force loops. Roth $705,070.79 equals Excel's FV to the cent.
    `tests/test_sample_totals.py` pins the sample to the cent (260 purchases, $6,963.81 spent, $3,684.72
    wants, every category total, first and last date), and any change that moves those numbers also
