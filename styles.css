@@ -331,7 +331,6 @@ h3 {
 .st-key-roth_mc_controls,
 .st-key-roth_redirect,
 .st-key-proof_checks,
-.st-key-landing_preview,
 [class*="st-key-chart_"] {
   position: relative;
   isolation: isolate;
@@ -356,7 +355,6 @@ h3 {
 .st-key-roth_mc_controls::after,
 .st-key-roth_redirect::after,
 .st-key-proof_checks::after,
-.st-key-landing_preview::after,
 [class*="st-key-chart_"]::after {
   content: "";
   position: absolute;
@@ -684,7 +682,6 @@ button[data-variant="pills"]:is([aria-checked="true"], [aria-pressed="true"], [d
   .st-key-roth_mc_controls:hover,
   .st-key-roth_redirect:hover,
   .st-key-proof_checks:hover,
-  .st-key-landing_preview:hover,
   [class*="st-key-chart_"]:hover {
     transform: translateY(-3px);
     box-shadow: var(--ss-hi), var(--ss-depth-3);
@@ -700,7 +697,6 @@ button[data-variant="pills"]:is([aria-checked="true"], [aria-pressed="true"], [d
   .st-key-roth_mc_controls:hover::after,
   .st-key-roth_redirect:hover::after,
   .st-key-proof_checks:hover::after,
-  .st-key-landing_preview:hover::after,
   [class*="st-key-chart_"]:hover::after {
     opacity: 1;
   }
@@ -933,23 +929,7 @@ button[data-variant="pills"]:active,
   }
 }
 
-/* ---------------------------------------------------------------- 11. Upload landing video */
-.st-key-landing_preview [data-testid="stVideo"],
-.st-key-landing_preview video {
-  display: block;
-  width: 100% !important;
-  max-width: 100%;
-  height: auto;
-  border-radius: var(--ss-r-field);
-  overflow: hidden;
-}
-
-.st-key-landing_preview video {
-  background: #ffffff;
-  border: 1px solid var(--ss-edge);
-  box-shadow: 0 1px 2px rgba(26, 29, 27, 0.06), 0 18px 40px -26px rgba(40, 46, 42, 0.4);
-}
-
+/* ---------------------------------------------------------------- 11. Swipe hints and Proof list */
 /* Swipe hints under wide tables are for phones only: desktop tables fit. */
 @media (min-width: 640.02px) {
   [class*="st-key-swipe_hint"] {
@@ -1086,7 +1066,6 @@ button[data-variant="pills"]:focus-visible,
   .st-key-roth_mc_controls,
   .st-key-roth_redirect,
   .st-key-proof_checks,
-  .st-key-landing_preview,
   [class*="st-key-chart_"] {
     padding: 18px 16px !important;
     border-radius: 20px !important;
@@ -1257,7 +1236,6 @@ button[data-variant="pills"]:focus-visible,
   .st-key-roth_mc_controls,
   .st-key-roth_redirect,
   .st-key-proof_checks,
-  .st-key-landing_preview,
   [class*="st-key-chart_"],
   [class*="_kpis"] [data-testid="stMetric"],
   [data-testid="stExpander"] details {
@@ -1284,7 +1262,6 @@ button[data-variant="pills"]:focus-visible,
   .st-key-roth_mc_controls,
   .st-key-roth_redirect,
   .st-key-proof_checks,
-  .st-key-landing_preview,
   [class*="st-key-chart_"],
   [class*="_kpis"] [data-testid="stMetric"],
   [data-testid="stExpander"] details,
@@ -1921,5 +1898,685 @@ button[data-variant="segmented_control"]:focus-visible {
   .st-key-loaded_kpis [data-testid="stColumn"] {
     flex: 1 1 100% !important;
     min-width: 100% !important;
+  }
+}
+
+/* ---------------------------------------------------------------- 18. Landing: Home and How to use (v6, 2026-12-02) */
+/* Direction A, "Glass storefront": the same Liquid Glass v8 tokens, a two-column hero at 1000px and
+   up (copy over the amount card on the left, the demo on the right), one column below that in DOM
+   order (copy, amount, media). The one signature moment stays the dark Shadow tile.
+   Rule: every :has() selector sits in its own rule, so a browser that drops one keeps the rest. */
+
+@keyframes ss-fade-scale {
+  from {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* The count-up feel: a KPI value rises out of its own box. Paint only (clip-path), plus transform. */
+@keyframes ss-value-in {
+  from {
+    clip-path: inset(0 0 100% 0);
+    transform: translateY(0.45em);
+  }
+  to {
+    clip-path: inset(-20% -20% -20% -20%);
+    transform: none;
+  }
+}
+
+/* Hero: one column by default (phones, tablets, and the case where no demo exists). */
+.st-key-home_hero {
+  gap: 1.25rem;
+}
+
+/* Glass cards for the Home and How to use blocks. Same shape as every other card. */
+.st-key-home_amount,
+.st-key-home_file,
+.st-key-home_steps,
+.st-key-guide_steps,
+.st-key-guide_files,
+.st-key-guide_faq,
+.st-key-guide_video {
+  position: relative;
+  isolation: isolate;
+  gap: 0.75rem;
+  padding: 24px 26px !important;
+  background: var(--ss-glass) !important;
+  border: 1px solid var(--ss-edge) !important;
+  border-radius: var(--ss-r-card) !important;
+  box-shadow: var(--ss-hi), var(--ss-depth-2);
+  transition: transform 300ms var(--ss-ease), box-shadow 300ms var(--ss-ease);
+}
+
+.st-key-home_amount::after,
+.st-key-home_file::after,
+.st-key-home_steps::after,
+.st-key-guide_video::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(125deg, rgba(255, 255, 255, 0.55), transparent 45%);
+  opacity: 0;
+  transition: opacity 160ms var(--ss-ease);
+}
+
+/* The amount card is the working part of the page: the chart cards' top rule marks it. */
+.st-key-home_amount::before {
+  content: "";
+  position: absolute;
+  top: -1px;
+  left: 28px;
+  right: 28px;
+  height: 3px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, transparent, var(--ss-page) 18%, var(--ss-cyan) 50%, var(--ss-page-2) 82%, transparent);
+  pointer-events: none;
+}
+
+.st-key-home_amount {
+  gap: 0.6rem;
+}
+
+.st-key-home_amount [data-testid="stNumberInput"] input {
+  font-variant-numeric: tabular-nums;
+}
+
+/* "Into" sits on one line with its two options, which saves a row of height. */
+.st-key-home_into [data-testid="stButtonGroup"] {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+}
+
+.st-key-home_into [data-testid="stWidgetLabel"] {
+  margin: 0;
+}
+
+/* Card title and its helper line sit close, like a heading and its sentence. */
+.st-key-home_amount h3 {
+  margin-bottom: 0;
+}
+
+/* Hero copy: the title is a size down from a page title so it fits the left column. */
+.st-key-home_copy {
+  gap: 0.75rem;
+}
+
+.st-key-home_copy h1 {
+  font-size: 2.75rem !important;
+  line-height: 1.05 !important;
+}
+
+.st-key-home_copy [data-testid="stMarkdownContainer"] p {
+  font-size: 15.5px;
+  line-height: 1.6;
+  color: var(--ss-muted);
+  max-width: 62ch;
+}
+
+.st-key-home_cta {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+/* The demo frame: a fixed 16 by 10 box, so the first paint never jumps. The glass frame is a
+   padded white ring around the video or still. */
+.st-key-home_media {
+  box-sizing: border-box;
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  padding: 8px;
+  gap: 0;
+  overflow: hidden;
+  border-radius: 28px;
+  background: var(--ss-glass);
+  border: 1px solid var(--ss-edge);
+  box-shadow: var(--ss-hi), var(--ss-depth-3);
+}
+
+.st-key-home_media > [data-testid="stElementContainer"] {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
+.st-key-home_media [data-testid="stVideo"],
+.st-key-home_media video {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover;
+  border-radius: 20px;
+  background: #0a1420;
+}
+
+.st-key-home_media [data-testid="stImage"],
+.st-key-home_media [data-testid="stImageContainer"] {
+  width: 100% !important;
+  height: 100%;
+}
+
+.st-key-home_media [data-testid="stImage"] img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 20px;
+}
+
+.st-key-home_media [data-testid="stImageCaption"] {
+  display: none;
+}
+
+/* When the demo is a video and a still is also drawn, motion shows the video and reduced motion
+   shows the still. Two rules, each with its own :has(). */
+.st-key-home_media:has(video) [data-testid="stElementContainer"]:has([data-testid="stImage"]) {
+  display: none;
+}
+
+/* Cards that carry a button row: the row wraps and sits at the bottom. */
+.st-key-home_file_actions {
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+/* How it works: three tiles under a card title. The numeral leads each tile in the serif. */
+.st-key-home_steps [data-testid="stHorizontalBlock"] {
+  gap: 14px;
+}
+
+.st-key-home_steps [data-testid="stColumn"] {
+  box-sizing: border-box;
+  padding: 16px 18px 18px;
+  border: 1px solid var(--ss-edge);
+  border-radius: var(--ss-r-tile);
+  background: var(--ss-glass-tile);
+  box-shadow: var(--ss-hi), var(--ss-depth-1);
+}
+
+.st-key-home_steps [data-testid="stColumn"] [data-testid="stVerticalBlock"] {
+  gap: 0.35rem;
+}
+
+.st-key-home_steps [data-testid="stMarkdownContainer"] strong {
+  font-family: var(--ss-serif);
+  font-size: 1.2rem;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+}
+
+.st-key-home_steps [data-testid="stMarkdownContainer"] p::first-letter {
+  color: var(--ss-teal);
+  font-family: var(--ss-serif);
+  font-size: 1.55rem;
+}
+
+/* The trust line: calm, one line with the lock, no card. */
+.st-key-home_trust {
+  box-sizing: border-box;
+  padding: 12px 18px;
+  border: 1px solid rgba(26, 29, 27, 0.06);
+  border-radius: var(--ss-r-tile);
+  background: rgba(255, 255, 255, 0.5);
+}
+
+.st-key-home_trust [data-testid="stCaptionContainer"] {
+  max-width: none;
+}
+
+.st-key-home_trust [data-testid="stCaptionContainer"] [aria-label="lock icon"] {
+  color: var(--ss-teal);
+  margin-right: 0.3em;
+}
+
+/* How to use: five numbered steps in one card. Each step is a row: badge, text, then a screenshot
+   slot (16 by 10) if assets/guide/step-N.png exists. The "Step N:" prefix in the heading is
+   replaced by the badge, so the builder drops it from the text. */
+.st-key-guide_steps {
+  counter-reset: gstep;
+  gap: 0;
+}
+
+[class*="st-key-guide_step_"] {
+  counter-increment: gstep;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) minmax(0, 360px);
+  grid-template-rows: auto auto auto 1fr;
+  column-gap: 18px;
+  row-gap: 10px;
+  align-content: start;
+  padding: 20px 0;
+  border-top: 1px solid rgba(26, 29, 27, 0.07);
+}
+
+.st-key-guide_step_1 {
+  border-top: 0;
+}
+
+[class*="st-key-guide_step_"] > * {
+  grid-column: 2;
+  min-width: 0;
+}
+
+[class*="st-key-guide_step_"]::before {
+  content: counter(gstep);
+  grid-column: 1;
+  grid-row: 1 / span 4;
+  align-self: start;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  font-family: var(--ss-serif);
+  font-size: 1.3rem;
+  line-height: 1;
+  color: var(--ss-cyan-ink);
+  background: var(--ss-cyan);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 8px 18px -10px rgba(10, 113, 108, 0.7);
+}
+
+[class*="st-key-guide_step_"] h3 [data-heading-text]::before {
+  display: none;
+}
+
+[class*="st-key-guide_step_"] > [data-testid="stElementContainer"]:has([data-testid="stImage"]) {
+  grid-column: 3;
+  grid-row: 1 / span 4;
+  align-self: start;
+}
+
+[class*="st-key-guide_step_"] [data-testid="stImage"] img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  object-position: top left;
+  border: 1px solid var(--ss-edge);
+  border-radius: var(--ss-r-field);
+  box-shadow: var(--ss-depth-1);
+}
+
+[class*="st-key-guide_step_"] [data-testid="stImageCaption"] {
+  display: none;
+}
+
+.st-key-guide_files [data-testid="stMarkdownContainer"] li {
+  margin-bottom: 0.45rem;
+  line-height: 1.55;
+}
+
+.st-key-guide_video [data-testid="stVideo"],
+.st-key-guide_video video {
+  display: block;
+  width: 100% !important;
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--ss-r-field);
+  overflow: hidden;
+}
+
+.st-key-guide_video video {
+  background: #ffffff;
+  border: 1px solid var(--ss-edge);
+  box-shadow: 0 1px 2px rgba(26, 29, 27, 0.06), 0 18px 40px -26px rgba(40, 46, 42, 0.4);
+}
+
+.st-key-guide_links {
+  gap: 0.5rem;
+}
+
+/* Top nav menus (Start, Your money, Explore): the dropdown is a small glass sheet, the same
+   family as the header pill. The open section and the current page wear the page tint, and each
+   page's icon keeps its page color. */
+[data-testid="stTopNavPopoverBody"] {
+  padding: 6px;
+  border: 1px solid var(--ss-edge);
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.97);
+  box-shadow: var(--ss-hi), var(--ss-depth-2);
+}
+
+[data-testid="stTopNavSection"] {
+  border-radius: var(--ss-r-pill);
+}
+
+[data-testid="stTopNavSection"][aria-expanded="true"] {
+  background: color-mix(in srgb, var(--ss-page-soft) 80%, #ffffff);
+}
+
+[data-testid="stTopNavDropdownLink"] {
+  min-height: 40px;
+  border-radius: var(--ss-r-field);
+}
+
+[data-testid="stTopNavDropdownLink"][aria-current="page"] {
+  background: linear-gradient(180deg, #ffffff, var(--ss-page-soft));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ss-page) 26%, transparent);
+}
+
+[data-testid="stTopNavDropdownLink"] [data-testid="stIconMaterial"] {
+  color: #0a716c !important;
+}
+
+[data-testid="stTopNavDropdownLink"][href$="/spending"] [data-testid="stIconMaterial"] { color: #b03a0c !important; }
+[data-testid="stTopNavDropdownLink"][href$="/shadow"] [data-testid="stIconMaterial"] { color: #6d3fc0 !important; }
+[data-testid="stTopNavDropdownLink"][href$="/roth"] [data-testid="stIconMaterial"] { color: #1f5fc9 !important; }
+[data-testid="stTopNavDropdownLink"][href$="/playground"] [data-testid="stIconMaterial"] { color: #be185d !important; }
+[data-testid="stTopNavDropdownLink"][href$="/proof"] [data-testid="stIconMaterial"] { color: #16774a !important; }
+
+@media (hover: hover) and (pointer: fine) {
+  [data-testid="stTopNavDropdownLink"]:not([aria-current="page"]):hover {
+    background: rgba(26, 29, 27, 0.05);
+  }
+}
+
+/* Entrance: Home's pieces rise in on navigation only. The hero block itself does not rise (its
+   three children do), and nothing here replays on a rerun because Streamlit keeps these nodes
+   mounted. The amount card is a fragment: its KPI values reveal once when they mount. */
+[data-testid="stMainBlockContainer"] > [data-testid="stVerticalBlock"] > *:has(.st-key-home_hero) {
+  animation: none;
+}
+
+.st-key-home_hero > *:nth-child(1) {
+  animation: ss-rise 420ms var(--ss-ease) both;
+}
+
+.st-key-home_hero > *:nth-child(2) {
+  animation: ss-rise 420ms var(--ss-ease) 60ms both;
+}
+
+.st-key-home_hero > *:nth-child(3) {
+  animation: ss-fade-scale 520ms var(--ss-ease) 120ms both;
+}
+
+.st-key-home_steps [data-testid="stColumn"] {
+  animation: ss-rise 360ms var(--ss-ease) both;
+}
+
+.st-key-home_steps [data-testid="stColumn"]:nth-child(2) {
+  animation-delay: 60ms;
+}
+
+.st-key-home_steps [data-testid="stColumn"]:nth-child(3) {
+  animation-delay: 120ms;
+}
+
+.st-key-home_amount_kpis [data-testid="stMetricValue"] {
+  animation: ss-value-in 360ms var(--ss-ease) both;
+}
+
+/* Two columns, 1000px and up: copy over the amount card on the left, the demo spanning both rows
+   on the right (about 5:7). Only when a demo exists; otherwise the hero stays one column. */
+@media (min-width: 1000px) {
+  .st-key-home_hero:has(.st-key-home_media) {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    grid-template-rows: auto 1fr;
+    column-gap: 28px;
+    row-gap: 16px;
+    align-items: start;
+  }
+
+  .st-key-home_hero:has(.st-key-home_media) > *:nth-child(1) {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .st-key-home_hero:has(.st-key-home_media) > *:nth-child(2) {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .st-key-home_hero:has(.st-key-home_media) > *:nth-child(3) {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    align-self: start;
+  }
+
+  [data-testid="stMainBlockContainer"]:has(.st-key-home_media) {
+    padding-top: 5.5rem;
+  }
+
+  .st-key-home_hero:has(.st-key-home_media) {
+    row-gap: 12px;
+  }
+
+  .st-key-home_hero:has(.st-key-home_media) .st-key-home_copy {
+    gap: 0.5rem;
+  }
+
+  .st-key-home_hero:has(.st-key-home_media) .st-key-home_copy [data-testid="stMarkdownContainer"] p {
+    font-size: 15px;
+    line-height: 1.5;
+  }
+
+  .st-key-home_hero:has(.st-key-home_media) .st-key-home_copy h1 {
+    font-size: 2.25rem !important;
+    padding-bottom: 0.35rem !important;
+  }
+
+  .st-key-home_hero:has(.st-key-home_media) .st-key-home_amount {
+    gap: 0.4rem;
+    padding: 14px 20px 12px !important;
+  }
+
+  .st-key-home_hero:has(.st-key-home_media) .st-key-home_amount h3 {
+    padding-bottom: 4px !important;
+  }
+
+  .st-key-home_hero:has(.st-key-home_media) [class*="_kpis"] [data-testid="stMetric"] {
+    min-height: 0;
+    padding: 10px 14px 8px !important;
+  }
+
+  .st-key-home_hero:has(.st-key-home_media) [class*="_kpis"] [data-testid="stMetricValue"] {
+    margin-top: 2px;
+    font-size: 1.75rem !important;
+  }
+
+  .st-key-home_hero:has(.st-key-home_media) [class*="_kpis"] [data-testid="stMetricDelta"] {
+    margin-top: 4px;
+  }
+}
+
+/* Hover lift on fine pointers, like the other cards. */
+@media (hover: hover) and (pointer: fine) {
+  .st-key-home_amount:hover,
+  .st-key-home_file:hover,
+  .st-key-home_steps:hover,
+  .st-key-guide_video:hover {
+    transform: translateY(-3px);
+    box-shadow: var(--ss-hi), var(--ss-depth-3);
+  }
+
+  .st-key-home_amount:hover::after,
+  .st-key-home_file:hover::after,
+  .st-key-home_steps:hover::after,
+  .st-key-guide_video:hover::after {
+    opacity: 1;
+  }
+}
+
+/* Tablet: the guide's screenshot drops under the text. */
+@media (max-width: 760px) {
+  [class*="st-key-guide_step_"] {
+    grid-template-columns: 36px minmax(0, 1fr);
+    column-gap: 14px;
+  }
+
+  [class*="st-key-guide_step_"]::before {
+    width: 34px;
+    height: 34px;
+    font-size: 1.15rem;
+  }
+
+  [class*="st-key-guide_step_"] > [data-testid="stElementContainer"]:has([data-testid="stImage"]) {
+    grid-column: 1 / -1;
+    grid-row: 4;
+    margin-top: 6px;
+  }
+}
+
+/* Phone: single column in DOM order (copy, amount, media). The amount card sits right under the
+   hero copy and is built to fit most of the first screen. */
+@media (max-width: 640px) {
+  .st-key-home_hero {
+    gap: 1rem;
+  }
+
+  .st-key-home_copy {
+    gap: 0.6rem;
+  }
+
+  .st-key-home_copy h1 {
+    font-size: 2rem !important;
+  }
+
+  .st-key-home_copy [data-testid="stMarkdownContainer"] p {
+    font-size: 14.5px;
+    line-height: 1.5;
+  }
+
+  .st-key-home_amount,
+  .st-key-home_file,
+  .st-key-home_steps,
+  .st-key-guide_steps,
+  .st-key-guide_files,
+  .st-key-guide_faq,
+  .st-key-guide_video {
+    padding: 18px 16px !important;
+    border-radius: 20px !important;
+  }
+
+  .st-key-home_amount {
+    gap: 0.5rem;
+  }
+
+  .st-key-home_amount::before {
+    left: 20px;
+    right: 20px;
+  }
+
+  .st-key-home_media {
+    padding: 6px;
+    border-radius: 22px;
+  }
+
+  .st-key-home_media [data-testid="stVideo"],
+  .st-key-home_media video,
+  .st-key-home_media [data-testid="stImage"] img {
+    border-radius: 16px;
+  }
+
+  /* The two amount boxes stay side by side on a phone (they stack by default). */
+  .st-key-home_amount [data-testid="stHorizontalBlock"]:has([data-testid="stNumberInput"]) {
+    flex-wrap: nowrap !important;
+    gap: 10px;
+  }
+
+  .st-key-home_amount [data-testid="stHorizontalBlock"]:has([data-testid="stNumberInput"]) > [data-testid="stColumn"] {
+    flex: 1 1 0 !important;
+    min-width: 0 !important;
+    width: auto !important;
+  }
+
+  .st-key-home_file_actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .st-key-home_file_actions > *,
+  .st-key-home_file_actions [data-testid="stPageLink"],
+  .st-key-home_file_actions [data-testid="stPageLink-NavLink"] {
+    width: 100% !important;
+    max-width: none !important;
+  }
+
+  .st-key-home_cta [data-testid="stPageLink"] {
+    flex: 1 1 0;
+  }
+
+  .st-key-home_steps [data-testid="stHorizontalBlock"] {
+    gap: 10px;
+  }
+
+  .st-key-home_steps [data-testid="stColumn"] {
+    flex: 1 1 100% !important;
+    min-width: 100% !important;
+    padding: 14px 16px 16px;
+  }
+
+  [class*="st-key-guide_step_"] {
+    padding: 16px 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .st-key-home_hero > *,
+  .st-key-home_steps [data-testid="stColumn"],
+  .st-key-home_amount_kpis [data-testid="stMetricValue"] {
+    animation: none !important;
+  }
+
+  .st-key-home_amount:hover,
+  .st-key-home_file:hover,
+  .st-key-home_steps:hover,
+  .st-key-guide_video:hover {
+    transform: none !important;
+  }
+}
+
+/* Reduced motion: no moving picture. If a still is drawn beside the video, the still replaces it. */
+@media (prefers-reduced-motion: reduce) {
+  .st-key-home_media:has(video):has([data-testid="stImage"]) [data-testid="stElementContainer"]:has(video) {
+    display: none;
+  }
+
+  .st-key-home_media:has(video) [data-testid="stElementContainer"]:has([data-testid="stImage"]) {
+    display: block;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .st-key-home_amount,
+  .st-key-home_file,
+  .st-key-home_steps,
+  .st-key-home_media,
+  .st-key-guide_steps,
+  .st-key-guide_files,
+  .st-key-guide_faq,
+  .st-key-guide_video,
+  .st-key-home_steps [data-testid="stColumn"],
+  .st-key-home_trust {
+    background: #ffffff !important;
+  }
+}
+
+@media (prefers-contrast: more) {
+  .st-key-home_amount,
+  .st-key-home_file,
+  .st-key-home_steps,
+  .st-key-home_media,
+  .st-key-home_trust,
+  .st-key-guide_steps,
+  .st-key-guide_files,
+  .st-key-guide_faq,
+  .st-key-guide_video,
+  .st-key-home_steps [data-testid="stColumn"] {
+    border-color: #4f5752 !important;
   }
 }
