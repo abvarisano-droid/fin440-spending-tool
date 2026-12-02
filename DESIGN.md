@@ -182,7 +182,7 @@ Empty: title, caption, `upload_source`, then `landing_preview`. No mapper, no su
 
 ### 2. Spending breakdown (`app_pages/spending.py`)
 
-With no data loaded the page stops at the "No transactions loaded yet" `st.info`, the "Go to Upload" link and **`manual_entry`** (same block as Upload). Shadow stops the same way.
+With no data loaded the page stops at the `st.info` "No transactions loaded yet. Upload a CSV or press Use sample data on Upload.", then the "Go to Upload" link, then **`manual_entry`** (caption "No bank file? Type an amount instead.", then the two links "Try an amount in funds" and "Try an amount in a Roth IRA"; same block as Upload). Shadow stops the same way.
 
 Order:
 
@@ -210,7 +210,7 @@ This page holds the signature moment.
 
 ### 4. Roth IRA calculator (`app_pages/roth.py`)
 
-1. Title. Then: real return = today's dollars; income limits unchecked. With no spending loaded, an `st.info` says to type your own amounts below, directly followed by **`manual_entry`** (the two links; the Roth link points back at this page's own inputs, so it is only a shortcut for people arriving from elsewhere).
+1. Title. Then: real return = today's dollars; income limits unchecked. With no spending loaded, an `st.info` says to type your own amounts below, directly followed by **`manual_entry`** with only "Try an amount in funds" (the Roth link is skipped on its own page via `manual_amount_links(skip="roth")`).
 2. **`roth_inputs`**: glass card. Full width on top: the `roth_mode` segmented control (My spending / Enter my own); with My spending, the spending multiselect and "How much goes in" (radio `roth_invest_mode`, shared with Shadow). Then three columns, money first: share slider or Per month, then starting balance (and the suggestion caption) | current and retirement age | return slider (6% to 10%, default 7%) with a muted caption under it stating the 2026 IRA limit, the catch-up amount and its source (plain caption, no card). Convention, due and cap sit in the expander **`roth_more`** ("More settings (optional)", collapsed, with the no-income-limit-check caption). On a phone the columns stack in that order, so the amount sits right under "How much goes in".
 3. **`roth_kpis`**: three metrics: Balance at {age}, You put in, Growth. Growth value is teal.
 4. Cap `st.info` only when the monthly amount exceeds the 2026 limit.
@@ -235,12 +235,14 @@ Roth tab: **`play_roth_controls`** (per month, starting age, retire at, single p
 
 ### 6. Proof (`app_pages/proof.py`)
 
-Class topic: validation. Works with sample data; still `require_transactions` so every check has a CSV.
+Class topic: validation. Works with sample data. With data loaded every check runs; with no data at all, see "No data loaded" below.
 
 1. Title: "Proof". Caption: key numbers are checked live against a second computation that does not use the app's own code; the workbook lets a grader redo the math in Excel with real formulas. The page lists what the live checks cover vs what the final audit recomputed by hand.
 2. **`proof_checks`**: glass card, title "Live checks". Lead line: "{n} of {m} checks pass" on this data (7 of 7 on the sample: the Roth redirected-wants check replaced the timing, beta, volatility and Sharpe checks). Dataframe widget key `proof_table` (a container and a widget cannot share a key). Columns in order: Result (`✓ Pass` / `✗ Fail`, small), App, Check (large), Difference (`$0.00` / `-$1,779.76`, never scientific notation), Independent. The table shows above 640px only. At 640px and below CSS hides it (its element container, found structurally because a dataframe key adds no `st-key-` class) and a phone gets `proof_list` instead: one block per check, the check name in bold on its own line, then "Result. App $x, independent $y, difference $z.", so no name is cut off. `proof_list` is hidden above 640px. (`swipe_hint_proof` is left in `proof.py` but can never show.) Method text lives in expander `proof_how` ("How each check is computed"), not in the table, so a phone can see the verdict first.
 3. **`proof_download`**: unbordered block. Cyan primary download button, key `proof_xlsx`, label "Download the cross-check workbook". Caption: built in memory; sheets Roth (FV) and Shadow (every purchase, shares and value). No Risk sheet.
 4. **`proof_process`**: expander, collapsed, key `proof_process`. Title "How AI built this, and how we kept it honest". Drawn from HANDOFF (no transaction rows, no account numbers).
+
+**No data loaded (no file, no sample).** The page runs only the 3 checks that need no file, in the same **`proof_checks`** card: the lead line reads "3 of 3 checks that need no file pass", with the same table, phone list and "How each check is computed" expander. Its caption says these use the example Roth inputs ($200 a month, ages 21 to 65, 7%). Then an `st.info` says the spending, shadow and redirected-wants checks and the Excel workbook need a file or the sample data; a page link "Go to Upload to use sample data"; and **`manual_entry`** with both links. There is no `proof_download` block (no workbook button).
 
 ---
 
