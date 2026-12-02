@@ -425,3 +425,23 @@ def test_roth_has_no_example_note_with_spending_loaded():
     at = _loaded()
     at.switch_page("app_pages/roth.py").run()
     assert not any(NO_SPENDING_NOTE in i.value for i in at.info)
+
+
+def test_playground_xirr_cell_never_shows_zero_for_none(monkeypatch):
+    # XIRR is None when it can't be computed; the table must say so, not show a 0.0% stand-in.
+    import pandas as pd
+    import core.prices as prices
+    import core.shadow as shadow
+
+    def fake_prices(ticker, start):
+        return pd.Series(100.0 + pd.RangeIndex(0, 2000).to_numpy() * 0.01,
+                         index=pd.bdate_range(start, periods=2000), dtype=float)
+
+    monkeypatch.setattr(prices, "fetch_adjusted_close", fake_prices)
+    monkeypatch.setattr(prices, "fetch_history", lambda ticker, years: fake_prices(ticker, pd.Timestamp.today() - pd.DateOffset(years=years)))
+    monkeypatch.setattr(shadow, "xirr", lambda flows: None)
+    at = AppTest.from_file("../streamlit_app.py", default_timeout=90).run()
+    at.switch_page("app_pages/playground.py").run()
+    assert not at.exception and not at.error, [e.value for e in at.error]
+    table = at.dataframe[0].value
+    assert list(table["Per year (XIRR)"]) == ["can't compute"] * len(table)

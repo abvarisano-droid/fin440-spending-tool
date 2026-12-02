@@ -70,3 +70,10 @@ def cagr(prices: pd.Series) -> float | None:
     if days < 365:
         return None
     return float((p.iloc[-1] / p.iloc[0]) ** (365.0 / days) - 1)
+
+
+def xirr_cell(xirr: float | None) -> str:
+    """Table text for a per-year XIRR: "can't compute" when it is None, else one decimal percent."""
+    if xirr is None:
+        return "can't compute"
+    return f"{xirr * 100:.1f}%"

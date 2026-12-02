@@ -46,3 +46,19 @@ def test_cagr_by_hand():
     assert pg.cagr(s) == pytest.approx(1.21 ** (365 / 730) - 1)                    # 10.0%
     assert pg.cagr(s.iloc[:1]) is None
     assert pg.cagr(pd.Series([1.0, 2.0], index=pd.to_datetime(["2026-01-01", "2026-06-01"]))) is None
+
+
+def test_xirr_cell_none_is_cant_compute_not_zero():
+    assert pg.xirr_cell(None) == "can't compute"
+
+
+def test_xirr_cell_real_zero_is_zero_percent():
+    assert pg.xirr_cell(0.0) == "0.0%"
+
+
+def test_xirr_cell_one_decimal_percent():
+    assert pg.xirr_cell(0.0734) == "7.3%"
+
+
+def test_xirr_cell_keeps_sign_on_a_loss():
+    assert pg.xirr_cell(-0.0412) == "-4.1%"
