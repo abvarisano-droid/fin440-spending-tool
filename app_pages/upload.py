@@ -1,11 +1,9 @@
-from pathlib import Path
-
 import pandas as pd
 import streamlit as st
 
 from core import ingest, ui
 from core.categorize import categorize
-from core.state import (SAMPLE_CSV, clear_transactions, get_transactions, manual_amount_links,
+from core.state import (SAMPLE_CSV, clear_transactions, get_transactions, load_sample, manual_amount_links,
                         set_transactions, spending_only)
 
 ui.page_header(
@@ -13,7 +11,7 @@ ui.page_header(
     lede=(
         "Step 1: upload a CSV from your bank or card, or press Use sample data below (fictional, no file "
         "needed). A CSV is a plain spreadsheet export from your bank's site, one row per transaction. "
-        "Your transactions stay in this browser session: they're never saved to disk or sent anywhere. "
+        "Your file is kept in this session's memory on the server and is never saved. "
         "The app only downloads fund prices from Yahoo Finance; nothing from your file is sent. Only purchases count as spending; refunds, "
         "deposits and other money coming in are left out, not subtracted."
     ),
@@ -32,14 +30,7 @@ with ui.section("upload_source", border=False):
         manual_amount_links()
 
 if use_sample:
-    # known format, so skip the mapper and load in one click
-    sample = ingest.read_csv(SAMPLE_CSV)
-    m = ingest.detect_columns(sample)
-    set_transactions(
-        categorize(ingest.normalize(sample, m, ingest.guess_purchases_negative(sample, m))),
-        "Sample data (fictional)",
-        is_sample=True,
-    )
+    load_sample()  # known format, so skip the mapper and load in one click
 
 if uploaded is not None:
     try:
@@ -190,10 +181,6 @@ if tx is not None:
                 clear_transactions()
                 st.rerun()
 
-TUTORIAL = Path(__file__).resolve().parent.parent / "assets" / "tutorial.mp4"
-if tx is None and uploaded is None and TUTORIAL.exists():
-    with ui.section("landing_preview", "How to use it, in under two minutes"):
-        st.video(str(TUTORIAL), autoplay=True, muted=True)
-        st.caption(":material/volume_up: It starts muted, so turn on the sound in the player to hear the "
-                   "walkthrough. Six steps on a fictional statement: upload, check the columns, Spending, "
-                   "the Shadow portfolio, the Roth (funded from your spending) and Proof.")
+# the long tutorial video now lives on the How to use page
+if tx is None and uploaded is None:
+    st.page_link("app_pages/guide.py", label="New here? See how to use it", icon=":material/menu_book:")

@@ -16,15 +16,24 @@ from core.state import load_styles  # noqa: E402
 st.set_page_config(page_title="Spend Shadow", page_icon=":material/savings:", layout="wide")
 load_styles()
 
+# Eight pages would wrap the top bar, so they sit in three sections: one row, three menus.
 page = st.navigation(
-    [
-        st.Page("app_pages/upload.py", title="Upload", icon=":material/upload:", default=True),
-        st.Page("app_pages/spending.py", title="Spending breakdown", icon=":material/pie_chart:"),
-        st.Page("app_pages/shadow.py", title="Shadow portfolio", icon=":material/trending_up:"),
-        st.Page("app_pages/roth.py", title="Roth calculator", icon=":material/savings:"),
-        st.Page("app_pages/playground.py", title="Playground", icon=":material/sports_esports:"),
-        st.Page("app_pages/proof.py", title="Proof", icon=":material/verified:"),
-    ],
+    {
+        "Start": [
+            st.Page("app_pages/home.py", title="Home", icon=":material/home:", default=True),
+            st.Page("app_pages/guide.py", title="How to use", icon=":material/menu_book:"),
+            st.Page("app_pages/upload.py", title="Upload", icon=":material/upload:"),
+        ],
+        "Your money": [
+            st.Page("app_pages/spending.py", title="Spending breakdown", icon=":material/pie_chart:"),
+            st.Page("app_pages/shadow.py", title="Shadow portfolio", icon=":material/trending_up:"),
+            st.Page("app_pages/roth.py", title="Roth calculator", icon=":material/savings:"),
+        ],
+        "Explore": [
+            st.Page("app_pages/playground.py", title="Playground", icon=":material/sports_esports:"),
+            st.Page("app_pages/proof.py", title="Proof", icon=":material/verified:"),
+        ],
+    },
     position="top",
 )
 page.run()

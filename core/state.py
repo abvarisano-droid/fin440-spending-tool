@@ -16,6 +16,13 @@ SOURCE_KEY = "source_name"
 SAMPLE_FLAG = "is_builtin_sample"
 WANTS_MAP_KEY = "custom_wants"  # {custom category: is a want}, see core/edits.py
 
+# Landing media. Pages read these through the module (state.DEMO_VIDEO) so a test can point them
+# at a temp file. Each is optional: a missing file just means nothing is drawn.
+DEMO_VIDEO = ROOT / "assets" / "landing-demo.mp4"   # short muted loop beside the amount card
+LANDING_POSTER = ROOT / "assets" / "landing-poster.png"   # still shown when there is no video
+GUIDE_DIR = ROOT / "assets" / "guide"   # step-1.png .. step-5.png for the How to use page
+TUTORIAL_VIDEO = ROOT / "assets" / "tutorial.mp4"   # the long narrated walkthrough (How to use)
+
 
 def get_transactions() -> pd.DataFrame | None:
     return st.session_state.get(TX_KEY)
@@ -36,6 +43,20 @@ def clear_transactions() -> None:
     # invest_mode / invest_dollars: the shared choice from core/invest.py, refilled for the new data
     for k in (TX_KEY, SOURCE_KEY, SAMPLE_FLAG, "invest_mode", "invest_dollars", WANTS_MAP_KEY):
         st.session_state.pop(k, None)
+
+
+def load_sample() -> None:
+    """Load the fictional sample CSV, the same way the Upload page's "Use sample data" does."""
+    from core import ingest
+    from core.categorize import categorize
+
+    sample = ingest.read_csv(SAMPLE_CSV)
+    m = ingest.detect_columns(sample)
+    set_transactions(
+        categorize(ingest.normalize(sample, m, ingest.guess_purchases_negative(sample, m))),
+        "Sample data (fictional)",
+        is_sample=True,
+    )
 
 
 def spending_only(df: pd.DataFrame, include_transfers: bool = False) -> pd.DataFrame:
@@ -60,6 +81,18 @@ def discretionary_monthly(spend: pd.DataFrame) -> float:
         return 0.0
     months = max(spend["date"].dt.to_period("M").nunique(), 1)
     return float(spend.loc[spend["discretionary"], "amount"].sum() / months)
+
+
+def suggested_monthly() -> float | None:
+    """The monthly amount core.suggest proposes from the loaded file's wants, or None with no
+    usable spending (no file, or nothing in it to count)."""
+    from core.suggest import suggest_monthly
+
+    tx = get_transactions()
+    spend = spending_only(tx) if tx is not None and not tx.empty else None
+    if spend is None or spend.empty:
+        return None
+    return suggest_monthly(discretionary_monthly(spend)).monthly
 
 
 def manual_amount_links(skip: str | None = None) -> None:

@@ -10,6 +10,12 @@ from core import ingest
 HEADER = "Date,Description,Amount\n"
 
 
+def _open_upload():
+    """The app opens on Home now; this test starts on Upload."""
+    at = AppTest.from_file("../streamlit_app.py", default_timeout=60).run()
+    return at.switch_page("app_pages/upload.py").run()
+
+
 def _load(text):
     return ingest.read_csv(io.BytesIO(text.encode()))
 
@@ -49,7 +55,7 @@ def test_cell_preview_cuts_long_exception_text():
 
 
 def test_upload_name_is_escaped_in_success_line():
-    at = AppTest.from_file("../streamlit_app.py", default_timeout=60).run()
+    at = _open_upload()
     csv = b"Date,Description,Amount\n01/05/2026,COFFEE,-4.50\n"
     at.file_uploader(key="csv_file").set_value(("[x](e.test).csv", csv, "text/csv")).run()
     at.button(key="load_btn").click().run()

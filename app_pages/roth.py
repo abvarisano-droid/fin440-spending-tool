@@ -95,10 +95,16 @@ with ui.section("roth_inputs"):
                            f"\\${starting + 12 * monthly:,.2f}, over this year's \\${tvm.IRA_LIMIT_2026:,.0f} "
                            f"IRA limit. Lower one of them to stay within it.")
         else:
-            starting = st.number_input("Current Roth balance ($)", 0.0, 10_000_000.0, 0.0, step=100.0,
-                                       format="%.0f", key="roth_start")
-            monthly = st.number_input("Per month ($)", 0.0, 10_000.0, 200.0, step=25.0, format="%.0f",
-                                      key="roth_monthly")
+            # a typed amount (Home, Playground) fills these; until then the Roth page's own defaults
+            own_start, own_monthly, _ = invest.amounts(fallback_once=0.0, fallback_monthly=200.0)
+            st.session_state["roth_start"] = min(own_start, 10_000_000.0)
+            st.session_state["roth_monthly"] = min(own_monthly, invest.MAX_MONTHLY)
+            edited = dict(on_change=invest.write_back_amounts,
+                          args=("roth_start", "roth_monthly", st.session_state["roth_monthly"]))
+            starting = st.number_input("Current Roth balance ($)", 0.0, 10_000_000.0, step=100.0,
+                                       format="%.0f", key="roth_start", **edited)
+            monthly = st.number_input("Per month ($)", 0.0, 10_000.0, step=25.0, format="%.0f",
+                                      key="roth_monthly", **edited)
     with c3:
         rate_pct = st.slider("Annual return", 6.0, 10.0, 7.0, 0.25, format="%.2f%%", key="roth_rate",
                              help="A Roth earns whatever it holds. 7% is the common long-run real (after-inflation) "
