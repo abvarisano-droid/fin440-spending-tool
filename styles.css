@@ -2050,6 +2050,25 @@ button[data-variant="segmented_control"]:focus-visible {
   box-shadow: var(--ss-hi), var(--ss-depth-3);
 }
 
+/* A small pill inside the frame's top-left corner, so the demo never reads as the live card. */
+.st-key-home_media::before {
+  content: "Preview: an example, not your numbers";
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  z-index: 2;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.88);
+  border: 1px solid var(--ss-edge);
+  color: #2b3430;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: 0.01em;
+  pointer-events: none;
+}
+
 .st-key-home_media > [data-testid="stElementContainer"] {
   width: 100%;
   height: 100%;
@@ -2485,6 +2504,26 @@ button[data-variant="segmented_control"]:focus-visible {
   .st-key-home_media {
     padding: 6px;
     border-radius: 22px;
+  }
+
+  .st-key-home_media::before {
+    top: 12px;
+    left: 12px;
+    padding: 2px 8px;
+    font-size: 10.5px;
+  }
+
+  .st-key-home_hero:has(.st-key-home_media) [class*="_kpis"] [data-testid="stMetricDelta"] {
+    gap: 2px;
+    padding: 3px 8px !important;
+    white-space: nowrap;
+    font-size: 0.72rem;
+  }
+
+  .st-key-home_hero:has(.st-key-home_media) [class*="_kpis"] [data-testid="stMetricDelta"] div,
+  .st-key-home_hero:has(.st-key-home_media) [class*="_kpis"] [data-testid="stMetricDelta"] p {
+    white-space: nowrap !important;
+    font-size: 0.72rem !important;
   }
 
   .st-key-home_media [data-testid="stVideo"],

@@ -5,6 +5,7 @@ tests compare Home with the Playground (the same price path) without a live Yaho
 """
 import base64
 import re
+from pathlib import Path
 
 import pandas as pd
 import pytest
@@ -150,6 +151,21 @@ def test_playsinline_script_does_not_stack_observers_on_a_revisit(monkeypatch, t
     monkeypatch.setattr(state, "DEMO_VIDEO", clip)
     body = next(h.proto.body for h in _app().get("html") if "playsInline" in h.proto.body)
     assert "window.__ssInline" in body        # one observer per tab, however often Home is visited
+
+
+def test_playsinline_script_gives_the_demo_video_an_accessible_name(monkeypatch, tmp_path):
+    clip = tmp_path / "landing-demo.mp4"
+    clip.write_bytes(b"\x00\x00\x00\x18ftypmp42")
+    monkeypatch.setattr(state, "DEMO_VIDEO", clip)
+    body = next(h.proto.body for h in _app().get("html") if "playsInline" in h.proto.body)
+    assert "Demo: entering an amount and watching it grow" in body and "aria-label" in body
+
+
+def test_stylesheet_labels_the_demo_as_a_preview_and_keeps_the_delta_on_one_line():
+    css = (Path(__file__).resolve().parent.parent / "styles.css").read_text(encoding="utf-8")
+    assert "Preview: an example, not your numbers" in css
+    phone = css[css.index("@media (max-width: 640px)"):]
+    assert 'stMetricDelta"]' in phone and "white-space: nowrap" in phone
 
 
 def test_hero_shows_no_video_and_no_big_tutorial_when_the_files_are_missing(monkeypatch, tmp_path):

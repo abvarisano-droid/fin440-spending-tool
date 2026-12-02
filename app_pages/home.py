@@ -24,6 +24,7 @@ PLAYSINLINE_JS = """<script>
     if (!v || v.dataset.inline) return;
     v.dataset.inline = '1';
     v.setAttribute('playsinline', '');
+    v.setAttribute('aria-label', 'Demo: entering an amount and watching it grow');
     v.playsInline = true; v.muted = true; v.loop = true;
     if (still) { v.autoplay = false; v.pause(); return; }   // reduced motion shows the still instead
     v.autoplay = true;
