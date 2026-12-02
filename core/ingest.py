@@ -172,6 +172,10 @@ _SHAPE = re.compile(
     r"([+-]?)\s*([^\d\s.,+\-]*)\s*([+-]?)\s*([.,]?\d(?:[\d.,]*\d)?)\s*([+-]?)\s*([^\d\s.,+\-]*)\s*([+-]?)")
 _SCI = re.compile(r"\d\s*[eE]\s*[+\-]?\d")
 _CR = re.compile(r"\s*[cC][rR]$")
+_DR = re.compile(r"(?<![A-Za-z])\s*[dD][rR]$")  # DR is ignored: it does not change the sign
+# spaces as thousands separators: 1 to 3 digits, then groups of one space (regular, no-break or
+# narrow no-break) and exactly 3 digits, not touching other digits or a decimal mark before it
+_SPACE_GROUPS = re.compile(r"(?<![\d.,])(\d{1,3}(?:[ \u00A0\u202F]\d{3})+)(?!\d)")
 _THOUSANDS = {",": re.compile(r"\d{1,3}(,\d{3})+"), ".": re.compile(r"\d{1,3}(\.\d{3})+")}
 
 
@@ -187,11 +191,18 @@ def _amount_shape(cell: str) -> tuple[str | None, bool]:
     t = cell.strip().replace("\u2212", "-")
     if not t or t[0] in "=@" or _SCI.search(t):
         return None, False
-    neg = False
-    if _CR.search(t):
-        t, neg = _CR.sub("", t).strip(), True
+    cr = dr = False
+    for _ in range(2):  # a trailing CR or DR, in either order; both together are unreadable
+        if _CR.search(t):
+            t, cr = _CR.sub("", t).strip(), True
+        elif _DR.search(t):
+            t, dr = _DR.sub("", t).strip(), True
+    if cr and dr:
+        return None, False
+    neg = cr
     if t.startswith("(") and t.endswith(")"):
         t, neg = t[1:-1].strip(), True
+    t = _SPACE_GROUPS.sub(lambda g: re.sub(r"[ \u00A0\u202F]", "", g.group(1)), t)
     m = _SHAPE.fullmatch(t)
     if not m:
         return None, False
@@ -224,7 +235,10 @@ def to_number(s: pd.Series, strict: bool = False) -> pd.Series:
     [sign] [marker] [sign] digits [sign] [marker] [sign], with at most one sign (+ or -) and at most
     one marker, on one side only. A marker is a currency symbol ($, €, £) or exactly 3 ASCII
     letters (USD, EUR). Digits may hold ',' and '.' but never two in a row. A trailing 'CR' or
-    wrapping parentheses mean negative (an unmatched parenthesis is unreadable). Scientific notation
+    wrapping parentheses mean negative (an unmatched parenthesis is unreadable). A trailing 'DR'
+    is allowed and ignored (it does not change the sign); CR and DR together are unreadable. A single
+    space, no-break space or narrow no-break space may separate thousands ('1 234,56'), only in
+    groups of exactly 3 digits after 1 to 3 leading digits. Scientific notation
     ('1e5'), formulas (a leading '=' or '@'), and letters mixed into the digits ('0x10', '12abc34')
     are unreadable. Thousands groups must be exactly 3 digits ('1,23,4.56' is unreadable).
 
