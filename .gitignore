@@ -20,3 +20,6 @@ docs/deck/numbers.json
 # dev-tool audio output (tools/narration.py)
 *.mp3
 narration/
+
+# local git worktrees for parallel jobs
+.wt/

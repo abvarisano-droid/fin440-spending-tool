@@ -13,7 +13,7 @@ ui.page_header(
         "Step 1: upload a CSV from your bank or card, or press Use sample data below (fictional, no file "
         "needed). A CSV is a plain spreadsheet export from your bank's site, one row per transaction. "
         "Your transactions stay in this browser session: they're never saved to disk or sent anywhere. "
-        "The app only downloads fund prices and the Treasury bill rate from Yahoo Finance; nothing from your file is sent. Only purchases count as spending; refunds, "
+        "The app only downloads fund prices from Yahoo Finance; nothing from your file is sent. Only purchases count as spending; refunds, "
         "deposits and other money coming in are left out, not subtracted."
     ),
 )
@@ -56,6 +56,10 @@ if raw is not None:
     if raw.empty:
         st.error("That file has no rows.")
         st.stop()
+
+    skipped = raw.attrs.get("skipped_lines", 0)
+    if skipped:
+        st.caption(f"Skipped {skipped} line{'' if skipped == 1 else 's'} above the header.")
 
     detected = ingest.detect_columns(raw)
     cols = list(raw.columns)
@@ -133,6 +137,11 @@ if raw is not None:
                      "Check the Date, Description and Amount columns above, then press Load again.")
             st.stop()
         if tx.empty:
+            all_bad = ingest.all_unreadable_message(
+                ingest.skip_report(raw, mapping, purchases_negative, dayfirst), len(raw))
+            if all_bad:
+                st.error(all_bad)
+                st.stop()
             st.error("No purchases found with these settings. Try flipping 'Purchases show up as' above, "
                      "then press Load again.")
             st.stop()

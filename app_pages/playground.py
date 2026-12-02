@@ -80,14 +80,14 @@ with etf_tab:
                 )
                 table = pd.DataFrame([
                     {"Fund": f"{t} · {pg.FUNDS.get(t, 'your pick')}", "Worth now": r.value, "Gain": r.gain,
-                     "Return": r.simple_return * 100, "Per year (XIRR)": (r.xirr or 0) * 100}
+                     "Return": r.simple_return * 100, "Per year (XIRR)": pg.xirr_cell(r.xirr)}
                     for t, r in sorted(results.items(), key=lambda kv: -kv[1].value)
                 ])
                 st.dataframe(table, hide_index=True, key="play_table", column_config={
                     "Worth now": st.column_config.NumberColumn(format="dollar"),
                     "Gain": st.column_config.NumberColumn(format="dollar"),
                     "Return": st.column_config.NumberColumn(format="%.1f%%"),
-                    "Per year (XIRR)": st.column_config.NumberColumn(format="%.1f%%"),
+                    "Per year (XIRR)": st.column_config.TextColumn(),
                 })
                 with st.container(key="swipe_hint_play"):
                     st.caption(":material/swipe: Swipe the table sideways for more columns.")

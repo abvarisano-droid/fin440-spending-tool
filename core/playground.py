@@ -10,6 +10,8 @@ graph shows how much the rate matters. One of them is a fund's own 10-year pace 
 
 from __future__ import annotations
 
+import math
+
 import pandas as pd
 
 from core.shadow import ShadowResult, build_shadow
@@ -70,3 +72,13 @@ def cagr(prices: pd.Series) -> float | None:
     if days < 365:
         return None
     return float((p.iloc[-1] / p.iloc[0]) ** (365.0 / days) - 1)
+
+
+def xirr_cell(xirr: float | None) -> str:
+    """Table text for a per-year XIRR: "can't compute" when it is None, NaN or infinite, else one
+    decimal percent. Rounding happens first, and adding 0.0 turns a negative zero into 0.0, so a
+    tiny negative that rounds to zero (-0.0004) shows "0.0%", never "-0.0%"."""
+    if xirr is None or not math.isfinite(xirr):
+        return "can't compute"
+    pct = round(xirr * 100, 1) + 0.0
+    return f"{pct:.1f}%"

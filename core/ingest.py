@@ -9,6 +9,7 @@ Nothing here touches disk except reading the file object it is given.
 
 from __future__ import annotations
 
+import csv
 import io
 import re
 import unicodedata
@@ -72,15 +73,78 @@ def read_csv(file) -> pd.DataFrame:
     raw = file.read() if hasattr(file, "read") else open(file, "rb").read()
     if isinstance(raw, str):
         raw = raw.encode("utf-8")
+    # bare CR (old Mac line ends) becomes LF so the layout scan and pandas count the same lines;
+    # CRLF is left alone. A bare CR inside a quoted cell becomes LF too (a line break either way).
+    raw = re.sub(rb"\r(?!\n)", b"\n", raw)
     for enc in ("utf-8-sig", "latin-1"):
         try:
-            df = pd.read_csv(io.BytesIO(raw), encoding=enc, skip_blank_lines=False,
-                             keep_default_na=False, na_values=[""], dtype=str)
+            skip, headerless, width = _layout(raw.decode(enc))
+            opts = {"header": None, "names": [f"Column {i + 1}" for i in range(width)]} if headerless else {}
+            df = pd.read_csv(io.BytesIO(raw), encoding=enc, skip_blank_lines=False, skiprows=skip,
+                             keep_default_na=False, na_values=[""], dtype=str, **opts)
             break
         except UnicodeDecodeError:
             continue
     df.columns = [str(c).strip() for c in df.columns]
-    return df.dropna(how="all")
+    # keep index labels matching spreadsheet rows (row = label + 2) when lines were skipped
+    # above the header, or when there is no header (the first line is then row 1)
+    df.index = df.index + (skip - 1 if headerless else skip)
+    df = df.dropna(how="all")
+    df.attrs["skipped_lines"] = skip  # lines above the header that were not read
+    return df
+
+
+_SCAN_LINES = 40  # how far down to look for a real header row under a summary block
+_SLASH_DATE = re.compile(r"\d{1,4}[/.\-]\d{1,2}[/.\-]\d{1,4}$")
+_HEADER_DATE = ("date", "posted")
+
+
+def _is_header_row(cells: list[str]) -> bool:
+    """A header names a date column and a money column (amount, debit, credit)."""
+    low = [c.strip().lower() for c in cells if c.strip()]
+    if len(low) < 3 or any(len(c) > 40 or any(ch.isdigit() for ch in c) for c in low):
+        return False
+    has = lambda hints: any(h in c for c in low for h in hints)
+    return has(_HEADER_DATE) and has(AMOUNT_HINTS + DEBIT_HINTS + CREDIT_HINTS)
+
+
+def _is_data_row(cells: list[str]) -> bool:
+    """A transaction line: some cell is a numeric date (05/02/2026) and another is a number."""
+    cells = [c.strip() for c in cells if c.strip()]
+    has_date = any(_SLASH_DATE.match(c) or re.fullmatch(r"\d{4}\d{2}\d{2}", c) for c in cells)
+    amount = [c for c in cells if not _SLASH_DATE.match(c) and re.fullmatch(r"[-+]?\$?[\d,]*\.\d{1,2}", c)]
+    return has_date and bool(amount)
+
+
+def _layout(text: str) -> tuple[int, bool, int]:
+    """(lines to skip above the header, True if the file has no header row, column count).
+
+    Conservative: lines are skipped only when the first line is not a header and a clear header
+    row (a date column plus an amount, debit or credit column) appears within the next lines. A
+    file is headerless only when its first line is itself a transaction (a numeric date and a
+    decimal amount), which a header row never has. Everything else is read as before, including
+    any text the csv module cannot scan and any file where a quoted cell spans lines."""
+    try:
+        reader = csv.reader(io.StringIO(text, newline=""))
+        rows: list[tuple[int, list[str]]] = []
+        start = 0
+        for cells in reader:
+            if reader.line_num - start > 1:  # a quoted cell spans lines: line counts are unsafe
+                return 0, False, 0
+            rows.append((start, cells))
+            start = reader.line_num
+            if len(rows) > _SCAN_LINES:
+                break
+        if not rows or _is_header_row(rows[0][1]):
+            return 0, False, 0
+        if _is_data_row(rows[0][1]):
+            return 0, True, max(len(cells) for cells in csv.reader(io.StringIO(text, newline="")))
+        for line, cells in rows[1:]:
+            if _is_header_row(cells):
+                return line, False, 0
+    except csv.Error:
+        pass
+    return 0, False, 0
 
 
 def _match(columns: list[str], hints: tuple[str, ...], taken: set[str]) -> str | None:
@@ -171,32 +235,58 @@ _GROUP_ONE = r"[1-9]\d{0,2}[.,]\d{3}"
 _SHAPE = re.compile(
     r"([+-]?)\s*([^\d\s.,+\-]*)\s*([+-]?)\s*([.,]?\d(?:[\d.,]*\d)?\.?)\s*([+-]?)\s*([^\d\s.,+\-]*)\s*([+-]?)")
 _SCI = re.compile(r"\d\s*[eE]\s*[+\-]?\d")
-_CR = re.compile(r"\s*[cC][rR]$")
+# CR, optionally with a final dot ('Cr.'). Not after a letter: in '100 USDCR' or '100 SCR' the CR
+# belongs to a longer word, so it is not a credit mark (and the word is then not a currency)
+_CR = re.compile(r"(?<![A-Za-z])\s*[cC][rR]\.?$")
 # DR, DB and D are ignored: they do not change the sign (a longer letter run like XDR is not eaten)
-_DR = re.compile(r"(?<![A-Za-z])\s*[dD](?:[rRbB])?$")
+_DR = re.compile(r"(?<![A-Za-z])\s*[dD](?:[rR]\.?|[bB])?$")
 _MAX_CELL = 64  # a longer money cell is unreadable (checked before any regex runs)
-# "Rs." as a marker: the marker group excludes '.', so turn the dot into a space first
-_RS_LEAD = re.compile(r"(?<![A-Za-z])[rR][sS]\.(?=\s*[\d+\-])")
-_RS_TRAIL = re.compile(r"(?<=[\d\s])[rR][sS]\.$")
+# "Rs." and "kr." as a marker: the marker group excludes '.', so turn the dot into a space first
+_RS_LEAD = re.compile(r"(?<![A-Za-z])([rR][sS]|[kK][rR])\.(?=\s*[\d+\-])")
+_RS_TRAIL = re.compile(r"(?<=[\d\s])([rR][sS]|[kK][rR])\.$")
+# parentheses mean negative; a marker may sit outside them: '$(12.50)' or '(12.50) USD'
+_PAREN = re.compile(r"([^\d\s.,+\-()]*)\s*\(([^()]*)\)\s*([^\d\s.,+\-()]*)")
+# 1 to 3 letters, spaces, then a currency symbol: 'US $12.50' is the marker 'US$'
+_LETTERS_SYMBOL = re.compile(r"(?<![A-Za-z])([A-Za-z]{1,3})\s+(?=[^\w\s])(\S)")
 # apostrophe (' or U+2019) as thousands mark, in correct groups only
 _APOS_GROUPS = re.compile(r"(?<![\d.,'’])(\d{1,3}(?:['’]\d{3})+)(?!\d)")
 # spaces as thousands separators: 1 to 3 digits, then groups of one space (regular, no-break or
 # narrow no-break) and exactly 3 digits, not touching other digits or a decimal mark before it
 _SPACE_GROUPS = re.compile(r"(?<![\d.,])(\d{1,3}(?:[ \u00A0\u202F]\d{3})+)(?!\d)")
 _THOUSANDS = {",": re.compile(r"\d{1,3}(,\d{3})+"), ".": re.compile(r"\d{1,3}(\.\d{3})+")}
+# Indian lakh grouping (1,23,456 and 12,34,567): last group 3 digits, the others 2; dot style only
+_LAKH = re.compile(r"\d{1,2}(,\d{2})+,\d{3}")
+
+# Three-letter currency codes that count as a marker: the ISO 4217 codes in use. A made-up word
+# such as FEE or ABC is not a currency, so a cell like '12.50 FEE' stays unreadable.
+# SCR (Seychelles rupee) is left out so a stray 'SCR' suffix is not read as money; no supported bank
+# exports it.
+_ISO_CURRENCIES = frozenset("""
+AED AFN ALL AMD ANG AOA ARS AUD AWG AZN BAM BBD BDT BGN BHD BIF BMD BND BOB BRL BSD BTN BWP BYN
+BZD CAD CDF CHF CLP CNY COP CRC CUP CVE CZK DJF DKK DOP DZD EGP ERN ETB EUR FJD FKP GBP GEL GHS
+GIP GMD GNF GTQ GYD HKD HNL HTG HUF IDR ILS INR IQD IRR ISK JMD JOD JPY KES KGS KHR KMF KPW KRW
+KWD KYD KZT LAK LBP LKR LRD LSL LYD MAD MDL MGA MKD MMK MNT MOP MRU MUR MVR MWK MXN MYR MZN NAD
+NGN NIO NOK NPR NZD OMR PAB PEN PGK PHP PKR PLN PYG QAR RON RSD RUB RWF SAR SBD SDG SEK SGD SHP
+SLE SOS SRD SSP STN SVC SYP SZL THB TJS TMT TND TOP TRY TTD TWD TZS UAH UGX USD UYU UZS VES VND
+VUV WST XAF XCD XOF XPF YER ZAR ZMW ZWL
+""".split())
+# a closed list of local currency words (any case), before or after the number
+_LOCAL_WORDS = frozenset({"rm", "zł", "kč", "kr", "ft", "rs"})
 
 
 def _is_marker(m: str) -> bool:
-    """A currency symbol (Unicode category Sc), exactly 3 ASCII letters (USD, EUR), 1 to 2 ASCII
-    letters followed by a symbol (US$, C$, R$), or the words kr and Rs."""
+    """A currency symbol (Unicode category Sc), an ISO 4217 code (USD, EUR), 1 to 2 ASCII letters
+    followed by a symbol (US$, C$, R$), an ISO code followed by a symbol (CAD$, USD$), or one of the
+    local words RM, zł, Kč, kr, Ft and Rs."""
     if len(m) == 1:
         return unicodedata.category(m) == "Sc"
-    if len(m) == 3 and m.isascii() and m.isalpha():
-        return True
-    if m.isascii() and m.isalpha():
-        return m.lower() in ("kr", "rs")
-    return (len(m) in (2, 3) and unicodedata.category(m[-1]) == "Sc"
-            and m[:-1].isascii() and m[:-1].isalpha())
+    if m.isalpha():
+        if len(m) == 3 and m.isascii() and m.upper() in _ISO_CURRENCIES:
+            return True
+        return m.casefold() in _LOCAL_WORDS
+    if not (m[:-1].isascii() and m[:-1].isalpha() and unicodedata.category(m[-1]) == "Sc"):
+        return False
+    return len(m) in (2, 3) or (len(m) == 4 and m[:3].upper() in _ISO_CURRENCIES)
 
 
 def _amount_shape(cell: str) -> tuple[str | None, bool]:
@@ -209,7 +299,7 @@ def _amount_shape(cell: str) -> tuple[str | None, bool]:
     if len(t) >= 2 and t[0] == t[-1] and t[0] in "\"'":  # one matching pair of outer quotes
         t = t[1:-1].strip()
     t = t.replace("\u2212", "-")
-    t = _RS_TRAIL.sub("Rs", _RS_LEAD.sub("Rs ", t))
+    t = _RS_TRAIL.sub(r"\1", _RS_LEAD.sub(r"\1 ", t))  # keep the matched word: kr. stays kr
     if not t or t[0] in "=@" or _SCI.search(t):
         return None, False
     cr = False
@@ -225,8 +315,12 @@ def _amount_shape(cell: str) -> tuple[str | None, bool]:
         if found > 1:
             return None, False
     neg = cr
-    if t.startswith("(") and t.endswith(")"):
-        t, neg = t[1:-1].strip(), True
+    paren = _PAREN.fullmatch(t)
+    if paren:  # '(12.50)', '($12.50)', '$(12.50)', '(12.50) USD'; two markers fail the marker check
+        lead, inner, trail = paren.groups()
+        t, neg = " ".join(x for x in (lead, inner.strip(), trail) if x), True
+    t = _LETTERS_SYMBOL.sub(lambda g: g.group(1) + g.group(2)
+                            if unicodedata.category(g.group(2)) == "Sc" else g.group(0), t)
     t = _SPACE_GROUPS.sub(lambda g: re.sub(r"[ \u00A0\u202F]", "", g.group(1)), t)
     t = _APOS_GROUPS.sub(lambda g: re.sub(r"['’]", "", g.group(1)), t)
     m = _SHAPE.fullmatch(t)
@@ -253,7 +347,9 @@ def _grouping_ok(core: str, decimal: str) -> bool:
     whole, _, frac = core.partition(decimal)
     if thousands in frac:
         return False
-    return thousands not in whole or bool(_THOUSANDS[thousands].fullmatch(whole))
+    if thousands not in whole or _THOUSANDS[thousands].fullmatch(whole):
+        return True
+    return decimal == "." and bool(_LAKH.fullmatch(whole))  # lakh grouping, dot style only
 
 
 def to_number(s: pd.Series, strict: bool = False) -> pd.Series:
@@ -262,9 +358,11 @@ def to_number(s: pd.Series, strict: bool = False) -> pd.Series:
 
     A cell must be a well-formed amount, otherwise it is NaN (and shows as an unreadable amount):
     [sign] [marker] [sign] digits [sign] [marker] [sign], with at most one sign (+ or -) and at most
-    one marker, on one side only. A marker is a currency symbol ($, €, £) or exactly 3 ASCII
-    letters (USD, EUR). Digits may hold ',' and '.' but never two in a row. A trailing 'CR' or
-    wrapping parentheses mean negative (an unmatched parenthesis is unreadable). A trailing 'DR'
+    one marker, on one side only. A marker is a currency symbol ($, €, £), an ISO 4217 code (USD,
+    EUR; a made-up word like FEE is unreadable), a code plus symbol (CAD$) or a local word (RM, zł,
+    Kč, kr, Ft, Rs). Indian lakh grouping ('1,23,456.78') reads in a dot-style column. Digits may hold ',' and '.' but never two in a row. A trailing 'CR' ('Cr.'
+    too, but not glued to letters as in 'USDCR') or wrapping parentheses mean negative (an unmatched
+    parenthesis is unreadable; a marker may sit outside them: '$(12.50)', '(12.50) USD'). A trailing 'DR'
     is allowed and ignored (it does not change the sign), as are 'DB' and 'D' (one suffix only: 'DR DR'
     and CR with any D suffix are unreadable). A single
     space, no-break space or narrow no-break space may separate thousands ('1 234,56'), only in
@@ -302,7 +400,8 @@ def to_number(s: pd.Series, strict: bool = False) -> pd.Series:
     negative = pd.Series([n for _, n in parsed], index=txt.index, dtype=bool)
     valid = pd.Series([c is not None for c, _ in parsed], index=txt.index, dtype=bool)
 
-    dot_ev = valid & (core.str.contains(_DOT_END) | core.str.fullmatch(r"\d{1,3}(,\d{3}){2,}"))
+    dot_ev = valid & (core.str.contains(_DOT_END) | core.str.fullmatch(r"\d{1,3}(,\d{3}){2,}")
+                      | core.str.fullmatch(_LAKH.pattern))
     comma_ev = valid & (core.str.contains(_COMMA_END) | core.str.fullmatch(r"\d{1,3}(\.\d{3}){2,}"))
     group = valid & core.str.fullmatch(_GROUP_ONE)
     group_dot = group & core.str.contains(".", regex=False)
@@ -523,6 +622,23 @@ def skip_report(df: pd.DataFrame, m: ColumnMap, purchases_negative: bool,
                 "amount": " / ".join(cell(c) for c in money_cols),
             })
     return report
+
+
+def all_unreadable_message(report: dict, n_rows: int) -> str | None:
+    """A markdown-safe error for a file where EVERY row was skipped as an unreadable date or amount,
+    naming the first few bad rows (spreadsheet row numbers and the raw cell). None otherwise, so
+    the caller keeps its own message for the other empty cases (for example only refunds)."""
+    unreadable = report["unreadable date"]["count"] + report["unreadable amount"]["count"]
+    if n_rows == 0 or unreadable != n_rows:
+        return None
+    examples = sorted(
+        [(ex["row"], "date", ex["date"]) for ex in report["unreadable date"]["examples"]]
+        + [(ex["row"], "amount", ex["amount"]) for ex in report["unreadable amount"]["examples"]])
+    shown = "; ".join(f"row {row}: {what} '{cell_preview(cell)}'" for row, what, cell in examples[:3])
+    plural = "s" if n_rows != 1 else ""
+    return (f"None of the {n_rows:,} row{plural} could be read: every date or amount cell is unreadable "
+            f"({shown}). Check the Date and Amount columns above, or fix those cells in your file, "
+            "then upload again.")
 
 
 def count_unreadable(df: pd.DataFrame, m: ColumnMap, dayfirst: bool | None = None) -> int:
