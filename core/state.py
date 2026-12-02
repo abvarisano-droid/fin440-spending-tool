@@ -75,7 +75,8 @@ def require_transactions() -> pd.DataFrame:
     """Stop the page with a pointer to Upload if nothing is loaded yet."""
     df = get_transactions()
     if df is None or df.empty:
-        st.info("No transactions loaded yet. Upload a CSV or load the sample data first.")
+        st.info("No transactions loaded yet. Upload a CSV or press Use sample data on Upload, "
+                "or type an amount on the Playground or Roth pages.")
         st.page_link("app_pages/upload.py", label="Go to Upload", icon=":material/upload:")
         manual_amount_links()
         st.stop()

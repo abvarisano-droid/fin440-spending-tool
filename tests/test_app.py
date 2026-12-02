@@ -630,3 +630,88 @@ def test_playground_can_pick_the_60_40_mix_and_the_table_lists_it(monkeypatch):
     table = at.dataframe[0].value
     assert "60/40 · VOO/BND" in list(table["Fund"])
     assert "In 60/40" in {m.label for m in at.metric}
+
+
+# --- every page with no file and no sample: it works or says what to do ----------------------
+NO_DATA_LINE = ("No transactions loaded yet. Upload a CSV or press Use sample data on Upload, "
+                "or type an amount on the Playground or Roth pages.")
+
+
+def _no_data_app():
+    return AppTest.from_file("../streamlit_app.py", default_timeout=60).run()
+
+
+def test_no_data_upload_page_offers_sample_and_typed_amounts():
+    at = _no_data_app()
+    assert not at.exception and not at.error
+    assert at.button(key="use_sample")
+    assert _shows_manual_entry(at)
+
+
+def test_no_data_spending_and_shadow_say_exactly_what_to_do():
+    at = _no_data_app()
+    for page in ("app_pages/spending.py", "app_pages/shadow.py"):
+        at.switch_page(page).run()
+        assert not at.exception, page
+        assert [i.value for i in at.info] == [NO_DATA_LINE], page
+        assert _shows_manual_entry(at), page
+
+
+def test_no_data_roth_works_on_example_inputs():
+    at = _no_data_app()
+    at.switch_page("app_pages/roth.py").run()
+    assert not at.exception and not at.error
+    assert {m.label: m.value for m in at.metric}["You put in"] == "$105,600"
+    assert _shows_manual_entry(at)
+
+
+def test_no_data_playground_has_its_inputs_and_no_manual_links(monkeypatch):
+    import pandas as pd
+    import core.prices as prices
+
+    def fake_prices(ticker, start):
+        return pd.Series(100.0 + pd.RangeIndex(0, 2000).to_numpy() * 0.02,
+                         index=pd.bdate_range(start, periods=2000), dtype=float)
+
+    monkeypatch.setattr(prices, "fetch_adjusted_close", fake_prices)
+    monkeypatch.setattr(prices, "fetch_history",
+                        lambda t, years: fake_prices(t, pd.Timestamp.today() - pd.DateOffset(years=years)))
+    at = _no_data_app()
+    at.switch_page("app_pages/playground.py").run()
+    assert not at.exception and not at.error, [e.value for e in at.error]
+    assert at.text_input(key="play_extra")
+    assert "In VOO" in {m.label for m in at.metric}
+    assert _manual_links(at) == []
+
+
+PROOF_NEEDS_FILE = "need a file"
+
+
+def test_no_data_proof_runs_the_checks_that_need_no_file():
+    at = _no_data_app()
+    at.switch_page("app_pages/proof.py").run()
+    assert not at.exception and not at.error
+    assert any("3 of 3 checks that need no file pass" in m.value for m in at.markdown)
+    table = at.dataframe[0].value
+    assert list(table["Result"]) == ["✓ Pass"] * 3
+    assert list(table["Check"]) == [
+        "Roth: app vs Excel FV(7%/12, 528, -200)",
+        "Roth: app's month-by-month balance vs the annuity formula",
+        "Monte Carlo: mean of 5,000 runs vs closed form",
+    ]
+    info = " ".join(i.value for i in at.info)
+    for name in ("spending", "shadow", "redirected", "Excel workbook"):
+        assert name in info
+    assert PROOF_NEEDS_FILE in info
+    assert _shows_manual_entry(at)
+    assert "Use sample data" in [e.proto.label for e in at.get("page_link")]
+    assert not at.get("download_button")
+
+
+def test_proof_with_the_sample_still_shows_eight_of_eight():
+    at = _loaded()
+    at.switch_page("app_pages/proof.py").run()
+    assert not at.exception and not at.error
+    assert any("8 of 8 checks pass" in m.value for m in at.markdown)
+    assert not any("need no file" in m.value for m in at.markdown)
+    assert at.get("download_button")

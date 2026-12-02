@@ -221,7 +221,8 @@ What each check does, and what it does not.
    old misreads). Its command-line test runs only where the old-parser worktree exists. Some page tests need the
    network for Yahoo prices. The clock-dependent test in `tests/test_prices.py` was fixed in PR #10.
 2. **A live Proof page.** On the sample it runs 8 checks (7 on an upload, 5 if there is no wants
-   spending). Each pairs an app number with a second computation:
+   spending; with no file at all it runs the 3 checks that need none and says the rest need a file or
+   the sample). Each pairs an app number with a second computation:
    - the spending total vs. a raw re-read of the CSV (sample only);
    - the VOO shadow value vs. a plain loop;
    - the 60/40 VOO/BND value vs. a plain loop;

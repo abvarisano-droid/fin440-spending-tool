@@ -157,6 +157,8 @@ engines and tests are still in the repo.)
   plain loop; the 60/40 value vs a plain loop; the default Roth vs Excel's FV and vs the annuity formula;
   the redirected-wants Roth vs the annuity formula; the suggested plan vs PV plus annuity; and the Monte
   Carlo mean vs the closed form within 3 standard errors.
+- With no file loaded, Proof still runs the 3 checks that need none (the default Roth vs Excel's FV and the
+  annuity formula, and the Monte Carlo mean) and says the other checks and the workbook need a file or the sample.
 - Each check reports pass or fail with both numbers. The money checks use a half-cent tolerance. The Monte
   Carlo tolerance is 3 standard errors, about $26,415 on the sample, and the gap is $1,780 (-$1,779.76).
 - **The Monte Carlo row compares two of the app's own engines,** and the page says so. It uses a fixed
