@@ -24,6 +24,19 @@ def _spend():
                          "amount": [10.0, 25.5, 40.0, 7.25, 100.0], "category": "Dining"})
 
 
+def test_free_checks_are_the_no_file_checks_and_run_checks_reuses_them():
+    free = proof.run_free_checks()
+    assert [c.name for c in free] == [
+        "Roth: app vs Excel FV(7%/12, 528, -200)",
+        "Roth: app's month-by-month balance vs the annuity formula",
+        "Monte Carlo: mean of 5,000 runs vs closed form",
+    ]
+    assert all(c.passed for c in free)
+    full = {c.name: c for c in proof.run_checks(_spend(), _spend(), _prices(1))}
+    for c in free:
+        assert (full[c.name].app, full[c.name].independent, full[c.name].tolerance) == (c.app, c.independent, c.tolerance)
+
+
 def test_brute_force_shadow_hand():
     # buy 100 at 50 (2 shares) on day 1, 30 at 60 (0.5 share) on day 3 (Saturday rolls forward); last 80
     dates = pd.to_datetime(["2026-01-01", "2026-01-03"])

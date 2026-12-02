@@ -2,7 +2,8 @@ import streamlit as st
 
 from core import proof, ui
 from core.prices import fetch_many
-from core.state import SAMPLE_CSV, SAMPLE_FLAG, discretionary_monthly, require_transactions, spending_only
+from core.state import (SAMPLE_CSV, SAMPLE_FLAG, discretionary_monthly, get_transactions,
+                        manual_amount_links, require_transactions, spending_only)
 
 ui.page_header(
     "Proof",
@@ -13,6 +14,45 @@ ui.page_header(
         "lets you redo the math in Excel with real formulas."
     ),
 )
+
+
+def show_checks(checks, verdict, after, caption):
+    """The verdict line, the table (and its phone list) and the method list for a set of checks."""
+    passed = sum(c.passed for c in checks)
+    with ui.section("proof_checks", "Live checks"):
+        ok = passed == len(checks)
+        st.markdown(f":{'green' if ok else 'red'}-badge[:material/{'check_circle' if ok else 'error'}: {'All clear' if ok else 'Check failed'}] **{passed} of {len(checks)} {verdict}**{after}")
+        st.dataframe(proof.checks_frame(checks), hide_index=True, key="proof_table",
+                     column_order=["Result", "App", "Check", "Difference", "Independent"],
+                     column_config={"Result": st.column_config.TextColumn("Result", width="small"),
+                                    "Check": st.column_config.TextColumn("Check", width="large")})
+        # Phones only (CSS hides the table there and this list on desktop): the same rows, the check
+        # name first, so it is never cut off.
+        with st.container(key="proof_list"):
+            for row in proof.checks_frame(checks).to_dict("records"):
+                st.markdown(
+                    f"**{row['Check']}**  \n{row['Result']}. App {row['App']}, independent "
+                    f"{row['Independent']}, difference {row['Difference']}.".replace("$", "\\$")
+                )
+        with st.container(key="swipe_hint_proof"):
+            st.caption(":material/swipe: Swipe the table sideways for more columns.")
+        with st.expander("How each check is computed", key="proof_how"):
+            st.markdown(proof.how_list(checks))
+        st.caption(caption)
+
+
+existing = get_transactions()
+if existing is None or existing.empty:
+    # No file and no sample: run only the checks that need none, and say what the rest need.
+    show_checks(proof.run_free_checks(), "checks that need no file pass", ".",
+                "These use the example Roth inputs ($200 a month, ages 21 to 65, 7%), so they need no "
+                "file and no prices.")
+    st.info("The spending, shadow and redirected-wants checks and the Excel workbook need a file or the "
+            "sample data.")
+    st.page_link("app_pages/upload.py", label="Go to Upload to use sample data", icon=":material/science:")
+    manual_amount_links()
+    st.stop()
+
 tx = require_transactions()
 spend = spending_only(tx)
 is_sample = bool(st.session_state.get(SAMPLE_FLAG))
@@ -31,32 +71,13 @@ except (RuntimeError, ValueError) as exc:
     st.error(str(exc))
     st.stop()
 
-passed = sum(c.passed for c in checks)
-with ui.section("proof_checks", "Live checks"):
-    ok = passed == len(checks)
-    st.markdown(f":{'green' if ok else 'red'}-badge[:material/{'check_circle' if ok else 'error'}: {'All clear' if ok else 'Check failed'}] **{passed} of {len(checks)} checks pass** on your data and today's prices.")
-    st.dataframe(proof.checks_frame(checks), hide_index=True, key="proof_table",
-                 column_order=["Result", "App", "Check", "Difference", "Independent"],
-                 column_config={"Result": st.column_config.TextColumn("Result", width="small"),
-                                "Check": st.column_config.TextColumn("Check", width="large")})
-    # Phones only (CSS hides the table there and this list on desktop): the same rows, the check
-    # name first, so it is never cut off.
-    with st.container(key="proof_list"):
-        for row in proof.checks_frame(checks).to_dict("records"):
-            st.markdown(
-                f"**{row['Check']}**  \n{row['Result']}. App {row['App']}, independent "
-                f"{row['Independent']}, difference {row['Difference']}.".replace("$", "\\$")
-            )
-    with st.container(key="swipe_hint_proof"):
-        st.caption(":material/swipe: Swipe the table sideways for more columns.")
-    with st.expander("How each check is computed", key="proof_how"):
-        st.markdown(proof.how_list(checks))
-    st.caption(
-        ("" if is_sample else "The spending-total check runs on the sample only, because your raw file "
-         "isn't kept. ")
-        + "Not live-checked here, but recomputed by hand in the final audit: XIRR, the BND and SCHD "
-        "portfolios and the Monte Carlo percentiles."
-    )
+show_checks(
+    checks, "checks pass", " on your data and today's prices.",
+    ("" if is_sample else "The spending-total check runs on the sample only, because your raw file "
+     "isn't kept. ")
+    + "Not live-checked here, but recomputed by hand in the final audit: XIRR, the BND and SCHD "
+    "portfolios and the Monte Carlo percentiles.",
+)
 
 by_name = {c.name: c for c in checks}
 workbook = proof.build_workbook(

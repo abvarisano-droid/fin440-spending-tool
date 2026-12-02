@@ -41,6 +41,26 @@ def test_race_same_buys_in_each_fund():
     assert lines.loc[lines["name"] == pg.PUT_IN, "value"].tolist() == [100.0, 100.0, 100.0]
 
 
+def test_race_60_40_equals_the_portfolio_engine_on_the_same_buys():
+    from core.portfolios import PRESETS, build_portfolio
+
+    voo = _prices([100, 104, 103, 110, 115, 112, 120, 118, 125, 130], start="2025-01-01")
+    bnd = _prices([70, 70.5, 70.2, 71, 70.8, 71.5, 71.2, 72, 71.9, 72.4], start="2025-01-01")
+    buys = pg.practice_buys(pd.Timestamp("2025-01-01"), pd.Timestamp("2025-01-14"), 1000, 100)
+    results, lines = pg.race(buys, {"VOO": voo}, mix_prices={"VOO": voo, "BND": bnd})
+    want = build_portfolio(buys, {"VOO": voo, "BND": bnd}, PRESETS["60/40 VOO/BND"])
+    got = results[pg.MIX]
+    assert got.value == pytest.approx(want.value, abs=1e-9)
+    assert got.xirr == pytest.approx(want.xirr, abs=1e-9)
+    assert got.invested == pytest.approx(want.invested, abs=1e-9)
+    assert set(lines["name"]) == {"100% VOO", "60/40 VOO/BND", pg.PUT_IN}
+
+
+def test_mix_is_last_in_funds_so_pill_colours_keep_their_positions():
+    assert list(pg.FUNDS)[-1] == pg.MIX == "60/40"
+    assert list(pg.FUNDS)[:6] == ["VOO", "SCHD", "QQQ", "BND", "XLV", "GLD"]
+
+
 def test_cagr_by_hand():
     s = pd.Series([100.0, 121.0], index=pd.to_datetime(["2020-01-01", "2021-12-31"]))  # 730 days
     assert pg.cagr(s) == pytest.approx(1.21 ** (365 / 730) - 1)                    # 10.0%

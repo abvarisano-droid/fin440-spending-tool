@@ -4,7 +4,7 @@ import streamlit as st
 from core import invest, montecarlo, tvm, ui
 from core.edits import ordered_categories, unticked, want_categories
 from core.prices import clean_ticker, fetch_history
-from core.state import discretionary_monthly, get_transactions, spending_only
+from core.state import discretionary_monthly, get_transactions, manual_amount_links, spending_only
 from core.suggest import first_year_over, monthly_from_share, starting_room, suggest_monthly
 
 ui.page_header(
@@ -26,9 +26,10 @@ wants_monthly = None
 if not has_data:
     # "My spending" is only offered below when there is spending to fund from; say so up front
     # so the default-input results are not mistaken for the user's own numbers.
-    st.info("No spending loaded, so these results use the example inputs below. Load a file on Upload to "
-            "fund the plan from your own wants. (The \"My spending\" funding option appears once there is "
-            "spending to fund from.)")
+    st.info("No spending loaded (no file, or nothing in it to count), so type your own amounts below: a "
+            "one-time starting balance and a monthly amount. Until you do, the results use the example "
+            "inputs. Load a file on Upload to fund the plan from your own wants instead.")
+    manual_amount_links(skip="roth")
 
 with ui.section("roth_inputs"):
     mode = "Enter my own"
@@ -103,6 +104,9 @@ with ui.section("roth_inputs"):
                              help="A Roth earns whatever it holds. 7% is the common long-run real (after-inflation) "
                                   "return for an S&P 500 fund, about 10% before inflation. Use 6% "
                                   "for a conservative mix with bonds or a bad decade.")
+    st.caption(f"2026 IRA limit: \\${tvm.IRA_LIMIT_2026:,.0f} a year, "
+               f"\\${tvm.IRA_LIMIT_2026 + tvm.IRA_CATCHUP_2026:,.0f} from age {tvm.CATCHUP_AGE} "
+               f"({tvm.IRA_LIMIT_SOURCE}).")
     with st.expander("More settings (optional)", key="roth_more"):
         st.caption("The defaults match a standard calculator. Roth eligibility has income limits, which "
                    "this calculator doesn't check.")

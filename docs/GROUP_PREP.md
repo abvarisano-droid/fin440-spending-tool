@@ -127,14 +127,20 @@ engines and tests are still in the repo.)
   - 34% of paths reach $705,000, the default target (the fixed-return balance rounded to $1,000).
 - *Q: Real vs nominal?* A real (after-inflation) return keeps the answers in today's dollars. The
   "Replay real fund months" view uses nominal fund months, so it is in future dollars.
-- **With nothing loaded,** the page shows results from example inputs and says so. "My spending" appears
-  only once there is spending to fund from.
+- **With nothing loaded,** the page shows results from example inputs and says so, and tells you to type
+  your own amounts (a one-time starting balance and a monthly amount, "Enter my own"). "My spending"
+  appears only once there is spending to fund from. A caption states the 2026 IRA limit ($7,500, or
+  $8,600 from age 50) and its source, IRS Notice 2025-67.
 
 ## Playground
 - No file needed. **Race some ETFs:** practice money (a lump sum on the start date, 1 to 10 years back,
   plus an optional amount on the 1st of each month after it) goes through up to 4 funds with the same
   pricing rules as the Shadow page. **You put in $7,000** = $1,000 once plus $100 a month over 5 years
   (61 buys: 1 lump sum plus 60 months).
+- **60/40:** a pick next to the funds, "60/40 · VOO/BND", priced by the Shadow page's portfolio engine
+  on the same practice buys (60% VOO, 40% BND, same day, never rebalanced). It counts toward the 4.
+- **No bank file?** Upload (empty, or after an upload that finds nothing), Spending, Shadow and Roth show
+  "No bank file? Type an amount instead." with links to this page and to the Roth calculator.
 - Each fund's **worth, gain, return and XIRR** are priced from Yahoo like the Shadow page, so they move
   daily. Say which day you looked, and don't quote one without its date. When XIRR cannot be computed
   the table says "can't compute" (for none, not a number or infinite), not 0.0%, and a tiny loss that
@@ -151,6 +157,8 @@ engines and tests are still in the repo.)
   plain loop; the 60/40 value vs a plain loop; the default Roth vs Excel's FV and vs the annuity formula;
   the redirected-wants Roth vs the annuity formula; the suggested plan vs PV plus annuity; and the Monte
   Carlo mean vs the closed form within 3 standard errors.
+- With no file loaded, Proof still runs the 3 checks that need none (the default Roth vs Excel's FV and the
+  annuity formula, and the Monte Carlo mean) and says the other checks and the workbook need a file or the sample.
 - Each check reports pass or fail with both numbers. The money checks use a half-cent tolerance. The Monte
   Carlo tolerance is 3 standard errors, about $26,415 on the sample, and the gap is $1,780 (-$1,779.76).
 - **The Monte Carlo row compares two of the app's own engines,** and the page says so. It uses a fixed
