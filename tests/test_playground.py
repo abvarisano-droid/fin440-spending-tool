@@ -62,3 +62,7 @@ def test_xirr_cell_one_decimal_percent():
 
 def test_xirr_cell_keeps_sign_on_a_loss():
     assert pg.xirr_cell(-0.0412) == "-4.1%"
+
+
+def test_xirr_cell_tiny_loss_that_rounds_to_zero_shows_no_sign():
+    assert pg.xirr_cell(-0.0004) == "0.0%"

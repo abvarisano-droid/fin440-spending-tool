@@ -205,6 +205,31 @@ def test_proof_says_so_when_every_purchase_is_ignored():
     assert any("No purchases left to check" in w.value for w in at.warning)
 
 
+def _all_text(at):
+    return " ".join(m.value for m in list(at.markdown) + list(at.caption))
+
+
+def test_upload_says_only_fund_prices_come_from_yahoo():
+    at = AppTest.from_file("../streamlit_app.py", default_timeout=60).run()
+    text = _all_text(at)
+    assert "downloads fund prices from Yahoo Finance" in text
+    assert "Treasury" not in text
+
+
+def test_proof_process_describes_the_real_team_and_no_blanket_claim():
+    at = _loaded()
+    at.switch_page("app_pages/proof.py").run()
+    text = _all_text(at)
+    assert "Grok designed the first versions" in text
+    assert "Claude Code covered the designer role" in text
+    assert "agent team" in text
+    assert "strategist" in text
+    assert "What the audits caught" in text
+    assert "What AI did not decide" in text
+    assert "every number was verified" not in text
+    assert "worked by hand" in text
+
+
 def test_no_course_line_under_titles_and_links_on_proof():
     at = _loaded()
     for page in ("app_pages/spending.py", "app_pages/shadow.py", "app_pages/roth.py"):

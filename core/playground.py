@@ -73,7 +73,11 @@ def cagr(prices: pd.Series) -> float | None:
 
 
 def xirr_cell(xirr: float | None) -> str:
-    """Table text for a per-year XIRR: "can't compute" when it is None, else one decimal percent."""
+    """Table text for a per-year XIRR: "can't compute" when it is None, else one decimal percent.
+    A tiny negative that rounds to zero (-0.0004) shows "0.0%", never "-0.0%"."""
     if xirr is None:
         return "can't compute"
-    return f"{xirr * 100:.1f}%"
+    text = f"{xirr * 100:.1f}"
+    if text == "-0.0":
+        text = "0.0"
+    return f"{text}%"
