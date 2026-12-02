@@ -948,8 +948,11 @@ button[data-variant="pills"]:active,
 
 @media (max-width: 640px) {
   .st-key-proof_table,
-  .st-key-proof_checks [data-testid="stElementContainer"]:has([data-testid="stDataFrame"]),
   .st-key-swipe_hint_proof {
+    display: none !important;
+  }
+
+  .st-key-proof_checks [data-testid="stElementContainer"]:has([data-testid="stDataFrame"]) {
     display: none !important;
   }
 }

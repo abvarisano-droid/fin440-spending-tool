@@ -39,6 +39,21 @@ def _media_blocks(css, query):
             raise AssertionError("unclosed media block in styles.css")
 
 
+def test_proof_hide_rule_has_selector_in_its_own_rule():
+    # A browser without :has() drops a whole selector list, so the :has() selector gets its own rule.
+    css = STYLES.read_text(encoding="utf-8")
+    rules = {}
+    for block in _media_blocks(css, PHONE_MEDIA):
+        for piece in block.split("}"):
+            if "{" in piece:
+                selector, body = piece.split("{", 1)
+                rules[" ".join(selector.split())] = " ".join(body.split())
+    hide_rule = ".st-key-proof_table, .st-key-swipe_hint_proof"
+    has_rule = '.st-key-proof_checks [data-testid="stElementContainer"]:has([data-testid="stDataFrame"])'
+    assert rules.get(hide_rule) == "display: none !important;"
+    assert rules.get(has_rule) == "display: none !important;"
+
+
 def test_styles_css_phone_full_width_and_well_formed():
     css = STYLES.read_text(encoding="utf-8")
     assert css.count("{") == css.count("}")
