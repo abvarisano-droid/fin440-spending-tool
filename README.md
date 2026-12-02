@@ -8,24 +8,26 @@ had bought an index fund instead, and what redirecting some of it into a Roth IR
 ```
 pip install -r requirements.txt
 streamlit run streamlit_app.py
-python -m pytest            # math + ingest + headless page tests (tests/test_app.py needs network for Yahoo prices)
+python -m pytest            # 506 tests as of 2026-12-02: math, ingest, categoriser, edits, Proof and headless page tests (some need network for Yahoo prices)
 ```
 
 ## Pages
+Six pages, in the order of the top navigation (`streamlit_app.py`).
+
 | Page | What it does |
 |---|---|
-| Upload | Shows a narrated tutorial video until data is loaded (`assets/tutorial.mp4`: six steps on the fictional sample, from uploading a CSV to Proof, with an AI voice-over (edge-tts, script in `tools/narration.py`) and subtitles; re-record with `python tools/record_tutorial.py <url>`). Reads any bank CSV, auto-detects date/description/amount (or debit/credit) columns, lets you fix the mapping and the purchase sign. "Use sample data" loads a fictional CSV. |
-| Spending breakdown | Totals, monthly average, discretionary share, by-category and by-month charts, top merchants. **Your categories** (`core/edits.py`): split a category by moving some merchants into a new one, flagged as a want or a need (e.g. Target out of Shopping into Home), or rename one (renaming onto an existing name merges them). **All transactions**: change any row's category, or tick **Ignore** to leave a purchase (a gift for family) out of every total on every page. Untick **Want** on a purchase that was really a need: it still counts as spending, but the Shadow portfolio, the Roth and Proof leave it out of wants (kept through renames; a category change or split resets it). Card payments and transfers are excluded by default. Wants are picked by each row's flag, so custom categories work on the Shadow and Roth pages. |
+| Upload | Shows a narrated tutorial video until data is loaded (`assets/tutorial.mp4`: six steps on the fictional sample, from uploading a CSV to Proof, with an AI voice-over (edge-tts, script in `tools/narration.py`) and subtitles; re-record with `python tools/record_tutorial.py <url>`; it predates the Playground page). Reads any bank CSV, auto-detects date/description/amount (or debit/credit) columns and an optional bank category column, lets you fix the mapping and the purchase sign. The decimal style (`1,234.56` or `1.234,56`) is decided once per column and the date order (day first or month first) once per file; mixed styles stop with a message naming the rows. Amounts are parsed strictly (`core/ingest.py`): only well-formed money reads (`$1,234.56`, `(12.50)`, `12.50 CR`, `USD 12.50`); anything else (`1e5`, `12abc34`) is skipped, not guessed. After Load, a note counts the skipped rows by reason (refund or credit, zero amount, unreadable date, unreadable amount) and a "See skipped rows" panel shows up to 3 examples per reason with their spreadsheet row. "Use sample data" loads a fictional CSV, and "Download the sample CSV" saves it. Uploads are capped at 10 MB. |
+| Spending breakdown | Totals, monthly average, discretionary share, by-category and by-month charts, top merchants. **Your categories** (`core/edits.py`): split a category by moving some merchants into a new one, flagged as a want or a need (e.g. Target out of Shopping into Home), or rename one (renaming onto an existing name merges them). **All transactions**: change any row's category, or tick **Ignore** to leave a purchase (a gift for family) out of every total on every page. Untick **Want** on a purchase that was really a need: it still counts as spending, but the Shadow portfolio, the Roth and Proof leave it out of wants (kept through renames; a category change or split resets it). Card payments and transfers are excluded by default. Wants are picked by each row's flag, so custom categories work on the Shadow and Roth pages. A caption under Totals gives the share of spending in Other. **Cancel a subscription** (`core/cancel.py`): pick a subscription merchant and copy a cancellation email filled in with your last charge; nothing is sent anywhere. Categories come from keyword rules (`core/categorize.py`); when none matches, the bank's own category column (if you map one) is used through `BANK_CATEGORY_MAP`, and otherwise the row is Other. |
 | Shadow portfolio | Only discretionary (wants) spending is shadowed: dining, coffee, entertainment, shopping, subscriptions, travel (needs like groceries, gas and bills stay out). Each want buys fractional shares of a ticker (VOO default) at the first trading day's adjusted close on or after the purchase. "How much goes in" (`core/invest.py`, shared with the Roth page): **Percent of wants** (the default; a slider, 100% = every want on its own date) or **Exact $ per month** (that amount buys on the 1st of each calendar month the spending spans; it starts at the Roth suggestion). Shows value now, gain, XIRR and a per-purchase ledger. |
-| Shadow: compare | The same purchases in up to 4 portfolios (100% VOO, 60/40 VOO/BND, 100% BND, 100% SCHD): value lines plus a table of value, gain, return and XIRR. One-click fund chips (VOO, SCHD, XLV, QQQ, GLD) set the ticker. |
-| Roth calculator | "Fund it from: My spending" (the default with data loaded): pick categories (wants by default); what you spent on them becomes the starting balance (trimmed so it plus 12 monthly payments stays within the $7,500 IRA limit; a warning shows if your edits go over) and the monthly amount follows the shared "How much goes in" choice: Percent of wants (a slider that starts at the suggested share; the result is rounded to the nearest $25) or Exact $ per month (the same dollars as the Shadow page). The suggestion is by spending level (`core/suggest.py`: under $200/month of wants suggests 50%, $200 to $500 suggests 35%, over $500 suggests 25%, rounded to $25, capped at $625). "Enter my own" types any numbers. Editable return, APR vs effective rate, end vs start of month, 2026 IRA cap ($7,500 + $1,100 catch-up at 50+). "What your spending could become" shows your plan plus 25%, 50% and all of the monthly average redirected into the Roth. "Show the math" prints the closed-form FV. "With uncertain returns" runs a Monte Carlo (normal or bootstrap from real fund months): percentile fan, median, 5th percentile, odds of a target (the target resets to the fixed-return balance whenever that balance changes). |
+| Shadow portfolio: compare section | The same purchases in up to 4 portfolios (100% VOO, 60/40 VOO/BND, 100% BND, 100% SCHD): value lines plus a table of value, gain, return and XIRR. One-click fund chips (VOO, SCHD, XLV, QQQ, GLD) set the ticker. |
+| Roth calculator | "Fund it from: My spending" (the default with data loaded): pick categories (wants by default); what you spent on them becomes the starting balance (trimmed so it plus 12 monthly payments stays within the $7,500 IRA limit; a warning shows if your edits go over) and the monthly amount follows the shared "How much goes in" choice: Percent of wants (a slider that starts at the suggested share; the result is rounded to the nearest $25) or Exact $ per month (the same dollars as the Shadow page). The suggestion is by spending level (`core/suggest.py`: under $200/month of wants suggests 50%, $200 to $500 suggests 35%, over $500 suggests 25%, rounded to $25, capped at $625). "Enter my own" types any numbers. With nothing loaded, only "Enter my own" exists and a note says the results use example inputs. Editable return, APR vs effective rate, end vs start of month, 2026 IRA cap ($7,500 + $1,100 catch-up at 50+). "What your spending could become" shows your plan plus 25%, 50% and all of the monthly average redirected into the Roth. "Show the math" prints the closed-form FV. "With uncertain returns" runs a Monte Carlo (normal or bootstrap from real fund months): percentile fan, median, 5th percentile, odds of a target (the target resets to the fixed-return balance whenever that balance changes). |
 | Playground | No file needed (`core/playground.py`). **Race some ETFs**: practice money (a lump sum on the start date, 1 to 10 years back, plus an optional amount on the 1st of every month after it) runs through up to 4 funds (VOO, SCHD, QQQ, BND, XLV, GLD chips, or any ticker) with the shadow-portfolio pricing rules; a line chart shows each fund's value against the money put in, with worth, gain, return and XIRR per fund. **Grow a Roth**: one monthly amount from a starting age to retirement at 5%, 7% and a fund's own 10-year CAGR, on the Roth page's TVM engine. |
-| Proof | 8 live checks on the sample (up to 7 on an upload; 5 if it has no wants spending), each pairing an app number with an independent recompute (raw-CSV re-read, brute-force loops, Excel's FV figure, the annuity formula for the default and the redirected-wants Roth, PV plus annuity for the suggested plan, a second engine for Monte Carlo), pass/fail with both numbers. Downloads an Excel workbook built in memory whose cells are real formulas (FV, shares and value per purchase) next to the app's values. Plus how AI built and audited the app. |
+| Proof | 8 live checks on the sample (up to 7 on an upload; 5 if it has no wants spending), each pairing an app number with an independent recompute (raw-CSV re-read, brute-force loops, Excel's FV figure, the annuity formula for the default and the redirected-wants Roth, PV plus annuity for the suggested plan, a second engine for Monte Carlo, which compares two of the app's own engines), pass/fail with both numbers. On a phone the table is replaced by a list with the check name first. It does not claim every number is live-checked: XIRR, the BND and SCHD portfolios and the Monte Carlo percentiles are not in the live checks. Downloads an Excel workbook built in memory whose cells are real formulas (FV, shares and value per purchase) next to the app's values. Plus how AI built and audited the app. |
 
 ## Math conventions
 - **Spending is gross purchases.** Refunds, deposits and other money coming in are dropped, not
   netted against a category, because a bank CSV can't reliably tell a refund from income. In the
-  sample that leaves out one $23.40 Amazon return. Card payments and transfers are categorized
+  sample that leaves out 7 money-in rows, among them one $23.40 Amazon return. Card payments and transfers are categorized
   but excluded from totals on every page.
 - **Discretionary** = Dining, Coffee, Entertainment, Shopping, Subscriptions, Travel. Transport and
   Gas count as needs.
@@ -41,15 +43,20 @@ Deploying: see [DEPLOY.md](DEPLOY.md) (Streamlit Community Cloud, Python 3.12, p
 ## Privacy
 Uploads live only in `st.session_state` for the browser session. The app never writes them to
 disk or logs them (yfinance keeps only a ticker-metadata cache on disk; see DEPLOY.md for the
-crash-log caveat). The only outbound request carrying anything derived from your data is the ticker and
-start date (your earliest purchase date) sent to Yahoo Finance. Streamlit's own usage telemetry
-is turned off in `.streamlit/config.toml` (`gatherUsageStats = false`). The browser also loads the app's fonts from Google Fonts; that request carries no data from your file. `data/` is
-gitignored for any real CSVs you keep locally. Never commit real statements.
+crash-log caveat). The only outbound requests are to Yahoo Finance, for fund prices: they carry a ticker
+and a start date (on the Shadow page, your earliest purchase date; on the Playground, a date counted back
+from today). Nothing from your file is sent. Streamlit's own usage telemetry is turned off in
+`.streamlit/config.toml` (`gatherUsageStats = false`), and uploads are capped at 10 MB (`maxUploadSize`).
+The browser also loads the app's fonts from Google Fonts; that request carries no data from your file.
+The Proof workbook is built in memory and never saved on the server. The cancel-a-subscription email is a
+text box to copy; nothing is sent. `data/` is gitignored for any real CSVs you keep locally. Never commit
+real statements.
 
 ## Code layout
 - `streamlit_app.py`: navigation entrypoint. `app_pages/`: one file per page (UI only).
-- `core/`: pure logic (`ingest`, `categorize`, `shadow`, `tvm`, `portfolios`, `risk`, `timing`, `montecarlo`, `lab` for page glue, `proof` for the live checks and the workbook) plus `prices` (yfinance + cache) and `state`.
-- `tests/`: hand-checked TVM and portfolio values, ingest cases, headless page smoke tests.
+- `core/`: pure logic (`ingest`, `categorize`, `edits` for split, rename, ignore and Want, `cancel`, `shadow`, `tvm`, `suggest`, `invest` for the shared "How much goes in" choice, `portfolios`, `playground`, `risk`, `timing`, `montecarlo`, `lab` for page glue, `proof` for the live checks and the workbook) plus `prices` (yfinance + cache), `state`, `freshness` (reloads stale core modules after a deploy) and `ui` (presentation helpers).
+- `tests/`: hand-checked TVM and portfolio values, ingest and strict-amount cases, the sample's totals pinned to the cent, categoriser rules and eval, headless page smoke tests.
+- `tools/`: dev-only scripts (tutorial recording, narration, categoriser eval and its dataset fetch). The app never imports them.
 
 ## Design
 Grok (designer) owns the look: `DESIGN.md`, `.streamlit/config.toml`, `styles.css` and
@@ -58,14 +65,25 @@ Grok (designer) owns the look: `DESIGN.md`, `.streamlit/config.toml`, `styles.cs
   `kpi_row(key, items)` (metrics row), `chart(altair_chart)` (shared chart styling). Pages only
   call these.
 - `core/state.load_styles()` injects `styles.css` automatically once it exists.
-- Every block is keyed, so CSS can target `.st-key-<key>`: `upload_source`, `column_mapper`,
-  `loaded_summary`, `loaded_kpis`, `loaded_actions`, `spend_kpis`, `chart_by_category`, `table_by_category`,
-  `chart_by_month`, `top_merchants`, `cancel_helper`, `shadow_controls`, `shadow_kpis`, `chart_shadow`,
-  `shadow_compare`, `roth_inputs`, `roth_more`, `roth_kpis`, `chart_roth`, `roth_mc_controls`, `roth_sim_more`, `chart_roth_fan`,
-  `roth_mc_kpis`, `roth_redirect` (table `redirect_table`), `landing_preview`, `proof_checks`, `proof_download`,
-  `proof_process`, `proof_course` (the FIN 440 chapter links, moved off the page headers on Nov 20), `category_editor`, `sample_actions`, `play_controls`, `play_kpis`, `play_chart`, `play_roth_controls`, `play_roth_kpis`, `play_roth_chart` (Use sample data plus Download the sample CSV). Chart helpers: `chart_fan`, `chart_histogram`. The Risk & CAPM and Timing test pages were
-  removed on Nov 19, 2026 at Ashton's request; their engines (`core/risk.py`, `core/timing.py`, `core/lab.py`) and
-  tests stay in the repo.
+- Every block is keyed, so CSS can target `.st-key-<key>`. Keys (from `grep key= app_pages` and `core/ui.py`):
+  - Upload: `upload_source`, `sample_actions`, `sample_csv_download`, `column_mapper`, `raw_preview`,
+    `skipped_rows`, `loaded_summary`, `loaded_kpis`, `loaded_actions`, `landing_preview`.
+  - Spending: `spend_kpis`, `chart_by_category`, `table_by_category`, `chart_by_month`, `top_merchants`,
+    `cancel_helper`, `category_editor`, `all_tx`, `swipe_hint_merchants`, `swipe_hint_all_tx`.
+  - Shadow: `shadow_controls`, `shadow_kpis`, `chart_shadow`, `shadow_compare`, `compare_table`,
+    `swipe_hint_compare`, `shadow_ledger`.
+  - Roth: `roth_inputs`, `roth_more`, `roth_kpis`, `chart_roth`, `roth_redirect` (table `redirect_table`),
+    `roth_mc_controls`, `roth_sim_more`, `chart_roth_fan`, `roth_mc_kpis`.
+  - Playground: `play_controls`, `play_kpis`, `play_chart`, `play_roth_controls`, `play_roth_kpis`,
+    `play_roth_chart`, `swipe_hint_play`.
+  - Proof: `proof_checks` (table `proof_table`, phone list `proof_list`), `swipe_hint_proof`, `proof_how`,
+    `proof_download` (button `proof_xlsx`), `proof_process`, `proof_course` (the FIN 440 chapter links, moved off
+    the page headers on Nov 20).
+  - Every page: `page_head` (from `ui.page_header`). The shadow signature tile gets `shadow_signature` or
+    `shadow_signature_down` from `ui.kpi_row`.
+  - Chart helpers: `chart_fan`, `chart_histogram`. The Risk & CAPM and Timing test pages were
+    removed on Nov 19, 2026 at Ashton's request; their engines (`core/risk.py`, `core/timing.py`, `core/lab.py`) and
+    tests stay in the repo.
 
 ## Agent setup (one terminal tab each, all in this folder)
 | Tab | Command | Role |
