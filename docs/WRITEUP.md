@@ -23,8 +23,10 @@ spending really costing you as an investor?**
 Six pages, in the order of the top navigation:
 1. **Upload:** reads any bank or card CSV and auto-detects the date, merchant and amount columns
    (single amount column, or separate debit and credit). It finds the real header row when an export
-   puts a summary block above the table (Bank of America checking), and keeps the first row of an
-   export with no header (Wells Fargo style). Before anything is loaded it plays a narrated
+   puts a summary block above the table (Bank of America checking; it says "Skipped N lines above
+   the header."), and keeps the first row of an export with no header (Wells Fargo style). Old Mac
+   line endings (a bare carriage return) read as normal line ends. A file where a quoted cell spans
+   lines is read as before, without the header search. Before anything is loaded it plays a narrated
    tutorial video (AI voice-over with subtitles). Rows it cannot read are skipped and listed, not guessed.
    If every row is unreadable, the page says so and names the first bad rows instead of a generic message.
 2. **Spending breakdown:** totals, the discretionary (wants) share, by-category and by-month charts, top
@@ -40,8 +42,9 @@ Six pages, in the order of the top navigation:
    becomes the starting balance, and it suggests a monthly amount based on how much you spend. Time value
    of money, fixed and with uncertain returns (Monte Carlo).
 5. **Playground:** no file needed. Race up to four ETFs with practice money on real prices, or grow a
-   Roth at a few returns. A fund's yearly return (XIRR) shows "can't compute" when it cannot be
-   computed, instead of a made-up 0.0%.
+   Roth at a few returns. A fund's yearly return (XIRR) shows "can't compute" when there is no
+   answer (none, not a number, or infinite), instead of a made-up 0.0%, and a tiny loss that
+   rounds to zero shows 0.0%, never -0.0%.
 6. **Proof:** live checks of the key numbers plus an Excel workbook with real formulas, and how AI was
    used.
 
@@ -78,7 +81,9 @@ How the numbers are built, in plain steps:
 - Strict amount parsing: a cell has to look like money (`$1,234.56`, `(12.50)`, `$(12.50)`,
   `(12.50) USD`, `12.50 CR`, `12.50 Cr.`, `USD 12.50`, `US $12.50`, `CAD$ 5`, `1.234,56`, and Indian
   lakh grouping such as `1,23,456.78` in a dot-decimal column). A three-letter marker must be a real ISO
-  4217 currency code, or one of the local words RM, zł, Kč, kr, Ft and Rs. Anything else, such as `1e5`,
+  4217 currency code (SCR is left out on purpose), or one of the local words RM, zł, Kč, kr, Ft and Rs.
+  Codes that are also English words (ALL, TOP, PEN, MAD, COP) read as markers, because they are valid
+  codes. Anything else, such as `1e5`,
   `12abc34`, `12.50 FEE`, or a CR glued to letters (`100 USDCR`, which is not read as a credit), is
   skipped and shown in the "skipped rows" panel with its row number, not turned into a number.
 
@@ -101,8 +106,9 @@ How the numbers are built, in plain steps:
   Playground and the Want untick (Nov 30); the cancel-a-subscription helper (Nov 30; `[ASHTON: confirm
   whether it was in the Nov 30 demo]`); then, after the Nov 30 presentation and before final submission,
   the bank-category fallback in categorisation, the skipped-rows report and strict amount parsing
-  (December), and, in this finish, a stricter amount parser with a differential check against the old one, loading of Bank
-  of America and headerless Wells Fargo exports, and a Playground XIRR that says "can't compute".
+  (December), and, on Dec 2 (PRs #11 to #13, merged before final submission), a Playground XIRR that
+  says "can't compute", a stricter amount parser with a differential check against the old one, and
+  loading of Bank of America and headerless Wells Fargo exports.
 
 ## 4. How AI was used
 Three stages, all logged in `HANDOFF.md` with dates.
@@ -128,15 +134,17 @@ app we presented (`[ASHTON: confirm what was in the Nov 30 demo]`). By HANDOFF, 
 and the Want untick were on main on Nov 30 (commit abc8ae9, "Playground live, deck updated") and the deck's
 demo path includes the Playground, but the sources do not show the time of day, so confirm it against the
 demo. A lead agent, a project-manager agent and worker agents, plus a read-only strategist agent used for
-plans and audits, then did, on Dec 1 and Dec 2 (git log of main, PRs #1 to #10):
+plans and audits, then did, on Dec 1 and Dec 2 (git log of main, PRs #1 to #13):
 - QA fixes and an overnight audit (Dec 1, PR #1; logged in `HANDOFF.md`).
 - Ingest robustness: decimal commas, day-first dates, skipped-rows report (Dec 1, PR #3) and strict amount
   parsing (Dec 1, PR #9).
 - Categorisation fixes and an evaluation on synthetic sets (Dec 1, PRs #2 and #4).
 - Wording and phone fixes from QA (Dec 1, PRs #6, #7 and #8).
-- Not yet on main when this was written, so it is part of this finish: a stricter amount parser with a
-  differential check, loading of Bank of America and headerless Wells Fargo exports, the Playground XIRR
-  "can't compute" fix, and this docs pass.
+- Merged on Dec 2, after the Nov 30 presentation and before final submission (so not in the app we
+  presented): the clock-dependent test fix (PR #10), the Playground XIRR "can't compute" fix and the
+  corrected Proof "How AI built this" and Upload wording (PR #11), a stricter amount parser with a
+  differential check and a clear error when every row is unreadable (PR #12), and loading of Bank of
+  America and headerless Wells Fargo exports (PR #13). This docs pass is the last PR.
 
 **What the humans decided.** Ashton and the group made the scope and ship calls: the class topics, what
 to add (the exact-dollar option, category edits, the Playground, the Want untick), what to remove (the
@@ -191,20 +199,22 @@ what ships. The AI wrote code, tests and drafts; it did not decide what the proj
   fund turns it into depends on today's prices, so this write-up gives no fund figures for it.
   `[ASHTON: optional, add one Playground race result on submission day, with its date]`
 - **Proof:** 8 of 8 checks pass on the sample.
-- **Tests:** 506 tests collected on 2026-12-02 on main after PR #10, which fixed the clock-dependent
-  test in `tests/test_prices.py`; the full run then passed with 0 failed. The fixes in this finish
-  (strict parser follow-up, bank loading, Playground XIRR) add tests, so the count on the final commit is higher.
-  `[ASHTON: recheck the test count on the final commit]`
+- **Tests:** 672 passed, 1 skipped, 0 failed (full run on 2026-12-02 on the merged code of PRs #1 to
+  #13). The one skipped test is the differential tool's command-line test, which runs only where the
+  old-parser scratch worktree (`.wt/old-ingest`) exists. `[ASHTON: recheck the test count on the final commit]`
 
 ## 6. How we know it's valid
 What each check does, and what it does not.
-1. **Tests (506 collected on main on 2026-12-02, more once this finish merges).** Expected values come from outside the code where possible:
+1. **Tests (672 passed, 1 skipped on 2026-12-02, after PRs #1 to #13).** Expected values come from outside the code where possible:
    Excel `FV`, hand formulas, brute-force loops. Roth $705,070.79 equals Excel's FV to the cent.
    `tests/test_sample_totals.py` pins the sample to the cent (260 purchases, $6,963.81 spent, $3,684.72
    wants, every category total, first and last date), and any change that moves those numbers also
    changes how real files load. Other tests cover ingest cases (strict amounts, dates, skipped rows),
    the categoriser rules, edits, and headless page runs. A differential test, `tools/diff_ingest.py`,
-   compares the old and new amount parsers over invented bank-shaped files. Some page tests need the
+   compares the old and new amount parsers over invented bank-shaped files (13 cells the old parser
+   read as numbers and the new one skips, such as `12.50 FEE`, `100 USDCR`, `0x10`, `12abc34` and
+   `100 SCR`; 4 cells both read to different values, all
+   old misreads). Its command-line test runs only where the old-parser worktree exists. Some page tests need the
    network for Yahoo prices. The clock-dependent test in `tests/test_prices.py` was fixed in PR #10.
 2. **A live Proof page.** On the sample it runs 8 checks (7 on an upload, 5 if there is no wants
    spending). Each pairs an app number with a second computation:
@@ -262,7 +272,7 @@ Points you can use:
 - **Amounts in odd formats are skipped,** and listed in the skipped-rows report, rather than guessed.
   That is deliberate, but a real file with an unusual format loses those rows from every total until
   you fix them in the file. If every row is unreadable, Upload stops with an error that names the first
-  bad rows. The accepted formats are tested on invented bank-shaped files, not on real statements.
+  bad rows (for example "None of the 3 rows could be read: ..."). The accepted formats are tested on invented bank-shaped files, not on real statements.
 - **Spending is gross purchases.** Refunds and other money in are dropped, not netted.
 - **The categoriser is weak on unfamiliar merchants** (held-out accuracy 0.33 to 0.55 on synthetic data,
   see section 4). Check the Other share and fix categories by hand.
