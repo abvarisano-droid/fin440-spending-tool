@@ -26,15 +26,25 @@ engines and tests are still in the repo.)
 - **Skipped rows (an upload with problems):** "Skipped N rows: ..." counts rows the app did not load, by
   reason: a refund or credit (money in, so not spending), a zero amount, an unreadable date, or an
   unreadable amount. A panel lists up to 3 examples per reason, with the spreadsheet row number. Amounts
-  that do not look like money (`1e5`, `12abc34`) are skipped and listed, not guessed.
+  that do not look like money (`1e5`, `12abc34`, `12.50 FEE`) are skipped and listed, not guessed. If
+  every row is unreadable, Upload stops with an error naming the first bad rows.
+- **What an amount can look like:** `$1,234.56`, `(12.50)`, `$(12.50)`, `(12.50) USD`, `12.50 CR` or
+  `12.50 Cr.` (a credit), `USD 12.50`, `US $12.50`, `CAD$ 5`, `1.234,56`, and Indian lakh grouping
+  (`1,23,456.78`) in a dot-decimal column. A three-letter marker must be a real ISO 4217 code, or one of
+  RM, zł, Kč, kr, Ft, Rs. A CR glued to letters (`100 USDCR`) is not a credit and is skipped.
+- **Which bank files load:** most exports directly. Bank of America checking files with a summary block
+  above the table load (the real header row is found), and a file with no header row (Wells Fargo style)
+  keeps its first row. These are tested on invented files shaped like each bank's export, not on real
+  statements.
 - *Q: Why skip instead of guess?* A guessed amount could silently change a total. A skipped row is
   visible, so you can fix it in the file.
 - *Q: How are categories chosen?* Keyword rules first. If none matches, the bank's own category column
   is used when the file has one. Otherwise the row is Other. *Be honest:* on synthetic test data the
   keyword rules scored only 0.33 to 0.55 on data they were not built from, so real statements will have
   some Other rows. That is not real-world accuracy, it is a synthetic set.
-- *Q: What goes out of the browser?* Only a ticker and a start date, to Yahoo Finance. The file stays in
-  the browser session and is never written to disk.
+- *Q: What goes out of the browser?* Only a ticker and a start date, to Yahoo Finance, for fund prices.
+  The app does not download a Treasury bill rate. The file stays in the browser session and is never
+  written to disk.
 
 ## Spending breakdown
 - **Total $6,963.81** = every purchase in the file. Refunds and deposits are left out, not
@@ -121,7 +131,8 @@ engines and tests are still in the repo.)
   pricing rules as the Shadow page. **You put in $7,000** = $1,000 once plus $100 a month over 5 years
   (61 buys: 1 lump sum plus 60 months).
 - Each fund's **worth, gain, return and XIRR** are priced from Yahoo like the Shadow page, so they move
-  daily. Say which day you looked, and don't quote one without its date.
+  daily. Say which day you looked, and don't quote one without its date. When XIRR cannot be computed
+  the table says "can't compute", not 0.0%.
   `[ASHTON: if you want to quote a race result, run it on submission day and write the date]`
 - **Grow a Roth:** one monthly amount from a starting age to retirement at 5%, 7% and a fund's own
   10-year pace, on the Roth page's engine. At $200 a month from 21 to 65 you put in $105,600; 5% grows to
@@ -144,8 +155,9 @@ engines and tests are still in the repo.)
 - *Q: How do you know AI didn't hallucinate?* Say what we did, not that it can't:
   - Tests with expected values from outside the code (Excel FV, hand formulas, brute-force loops).
   - Proof checks run on every page load against a second computation.
-  - Separate read-only agent sessions audited the work. They are AI too, so it is not an outside human
-    review.
+  - Separate read-only agent sessions audited the work (the Dec 1 overnight audit is in HANDOFF; PR #9's
+    merge note says "Audit PASS", and from PR #10 the lead's process is a strategist audit before
+    merge). They are AI too, so it is not an outside human review.
   - Real Excel caught a bug the tests had missed (`#NAME?` on `STDEV.S`), and an audit caught circular
     checks (an engine compared with itself), which were replaced.
 
@@ -155,8 +167,8 @@ engines and tests are still in the repo.)
 - **Claude covered the designer role while Grok was out** (HANDOFF from Nov 18, "covering the designer
   role"), so most of the final look is Claude's design, in the style of Ashton's site.
 - **December:** an agent team (a lead, a project manager agent and worker agents, plus a read-only
-  strategist auditor) did the QA fixes, the ingest robustness work, the categorisation work and this
-  finish.
+  strategist used for plans and audits) did the QA fixes, the ingest robustness work, the
+  categorisation work and this finish (strict parser follow-up, bank loading, the Playground XIRR fix).
 - **People made every scope and ship decision:** what to build, what to cut (Risk & CAPM, Timing), which
   findings to fix and which to document.
 - Rules, handoffs and audit results are all in the repo (`AGENTS.md`, `HANDOFF.md`, `PLAN.md`).
@@ -169,7 +181,8 @@ engines and tests are still in the repo.)
   tests and CSS, not on a real 320px screen.
 - **The phone Menu drawer stays open** after you pick a page (Streamlit behaviour).
 - **The tutorial video predates the Playground.** It covers the other five pages.
-- **Odd amount formats are skipped and listed,** not guessed.
+- **Odd amount formats are skipped and listed,** not guessed. The accepted formats are tested on invented
+  bank-shaped files, not real statements.
 - **The categoriser** scored 0.33 to 0.55 held-out on synthetic data (not real-world accuracy).
 - **Prices come from Yahoo Finance** and move daily; XIRR over a short window is noisy.
 - **Roth with nothing loaded** shows example inputs, with a note.
@@ -178,7 +191,7 @@ engines and tests are still in the repo.)
 ## Class check-ins (history, do not quote as current)
 *These are what we said at the two check-ins and the check-in with Dr. Van Alfen, kept as history. The
 numbers in them (7 pages, 92 tests, 150 tests) are out of date. Today's app: 6 pages (Playground added),
-506 tests collected on 2026-12-02, 8 Proof checks. The Risk & CAPM page and the timing test were removed
+506 tests collected on main on 2026-12-02 (more once this finish merges), 8 Proof checks. The Risk & CAPM page and the timing test were removed
 on Nov 19. Quote today's numbers, not these.*
 
 **Game plan check-in**

@@ -35,7 +35,7 @@ was used, what the output looks like, **how we know it's valid**, and why anyone
 | 6 | New pages wired to the engines | Builder | Done, cross-checked (83 tests at the time); Grok audit done (HANDOFF "grok audit phase 6", 2026-11-18) |
 | 7 | Design for the new pages | Grok | Done (`3e8f567`); visual check of the phase 6 pages done (HANDOFF "grok phase 6 visual check", 2026-11-18) |
 | 8 | Proof: validation page + Excel cross-check workbook | Builder | Done; workbook recalculated in Excel; Grok audit done (HANDOFF "grok audit phase 8", 2026-11-18) |
-| **9** | **Final audit, deploy, write-up, group prep** | All | **In progress (2026-12-02):** deployed; write-up and group prep being finished; final audit of the work since Nov 19 still to run |
+| **9** | **Final audit, deploy, write-up, group prep** | All | **In progress (2026-12-02):** deployed; this finish added the strict amount parser follow-up, Bank of America and headerless Wells Fargo loading, the Playground XIRR "can't compute" fix and a wording pass; write-up and group prep updated to match; final audit of the work since Nov 19 still to run |
 
 Since the plan was written: the Risk & CAPM and Timing pages were removed on 2026-11-19 (their engines stay),
 and the Playground page was added on 2026-11-30. The app now has 6 pages: Upload, Spending breakdown,

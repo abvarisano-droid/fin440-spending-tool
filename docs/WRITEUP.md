@@ -22,8 +22,11 @@ spending really costing you as an investor?**
 
 Six pages, in the order of the top navigation:
 1. **Upload:** reads any bank or card CSV and auto-detects the date, merchant and amount columns
-   (single amount column, or separate debit and credit). Before anything is loaded it plays a narrated
+   (single amount column, or separate debit and credit). It finds the real header row when an export
+   puts a summary block above the table (Bank of America checking), and keeps the first row of an
+   export with no header (Wells Fargo style). Before anything is loaded it plays a narrated
    tutorial video (AI voice-over with subtitles). Rows it cannot read are skipped and listed, not guessed.
+   If every row is unreadable, the page says so and names the first bad rows instead of a generic message.
 2. **Spending breakdown:** totals, the discretionary (wants) share, by-category and by-month charts, top
    merchants. You can **split** a category (move some merchants into a new one, flagged want or need),
    **rename** one, **ignore** a purchase (it leaves every total on every page), or **untick Want** on a
@@ -37,7 +40,8 @@ Six pages, in the order of the top navigation:
    becomes the starting balance, and it suggests a monthly amount based on how much you spend. Time value
    of money, fixed and with uncertain returns (Monte Carlo).
 5. **Playground:** no file needed. Race up to four ETFs with practice money on real prices, or grow a
-   Roth at a few returns.
+   Roth at a few returns. A fund's yearly return (XIRR) shows "can't compute" when it cannot be
+   computed, instead of a made-up 0.0%.
 6. **Proof:** live checks of the key numbers plus an Excel workbook with real formulas, and how AI was
    used.
 
@@ -71,9 +75,12 @@ How the numbers are built, in plain steps:
   rename or untick. Groceries, gas, transport, health and housing are needs.
 - The Roth suggestion is a tiered share of your monthly wants, rounded to the nearest $25 (at least
   $25): under $200 a month suggests 50%, $200 to $500 suggests 35%, over $500 suggests 25%.
-- Strict amount parsing: a cell has to look like money (`$1,234.56`, `(12.50)`, `12.50 CR`, `USD 12.50`,
-  `1.234,56`). Anything else, such as `1e5` or `12abc34`, is skipped and shown in the "skipped rows"
-  panel with its row number, not turned into a number.
+- Strict amount parsing: a cell has to look like money (`$1,234.56`, `(12.50)`, `$(12.50)`,
+  `(12.50) USD`, `12.50 CR`, `12.50 Cr.`, `USD 12.50`, `US $12.50`, `CAD$ 5`, `1.234,56`, and Indian
+  lakh grouping such as `1,23,456.78` in a dot-decimal column). A three-letter marker must be a real ISO
+  4217 currency code, or one of the local words RM, zł, Kč, kr, Ft and Rs. Anything else, such as `1e5`,
+  `12abc34`, `12.50 FEE`, or a CR glued to letters (`100 USDCR`, which is not read as a credit), is
+  skipped and shown in the "skipped rows" panel with its row number, not turned into a number.
 
 `[ASHTON: rewrite in your words: the original plan story, in two or three sentences. What you first wanted to build, and what you built instead]`
 
@@ -92,7 +99,9 @@ How the numbers are built, in plain steps:
 - **Later additions** (HANDOFF.md has each date): an exact-dollars-per-month option and category
   split, rename and ignore (Nov 20, from Dr. Van Alfen's check-in and Taylor's suggestions); the
   Playground and the Want untick (Nov 30); the cancel-a-subscription helper (Nov 30); the bank-category
-  fallback in categorisation, the skipped-rows report and strict amount parsing (December).
+  fallback in categorisation, the skipped-rows report and strict amount parsing (December), and, in
+  this finish, a stricter amount parser with a differential check against the old one, loading of Bank
+  of America and headerless Wells Fargo exports, and a Playground XIRR that says "can't compute".
 
 ## 4. How AI was used
 Three stages, all logged in `HANDOFF.md` with dates.
@@ -113,10 +122,10 @@ role was then covered by Claude again. So the look of the final app is mostly Cl
 site style Ashton chose.
 
 **December: an agent team.** A lead agent, a project-manager agent and worker agents, plus a read-only
-strategist agent that audited their work, did the QA fixes, the ingest robustness work (decimal commas,
+strategist agent used for plans and audits, did the QA fixes, the ingest robustness work (decimal commas,
 day-first dates, skipped-rows report, strict amount parsing), the categorisation work, and this finish
-(PRs #1 to #9 on GitHub, then the docs and final audit). The audits and the QA pass are logged in
-`HANDOFF.md` (Dec 1).
+(PRs #1 to #9 on GitHub, then the later fixes and this docs pass). The Dec 1 overnight audit and the QA
+pass are logged in `HANDOFF.md` (Dec 1).
 
 **What the humans decided.** Ashton and the group made the scope and ship calls: the class topics, what
 to add (the exact-dollar option, category edits, the Playground, the Want untick), what to remove (the
@@ -170,19 +179,21 @@ what ships. The AI wrote code, tests and drafts; it did not decide what the proj
   fund turns it into depends on today's prices, so this write-up gives no fund figures for it.
   `[ASHTON: optional, add one Playground race result on submission day, with its date]`
 - **Proof:** 8 of 8 checks pass on the sample.
-- **Tests:** 506 tests collected on 2026-12-02. On the full run that day, 505 passed and 1 failed (the clock-dependent test in `tests/test_prices.py`, which hard-codes a date), so the suite was not fully green.
+- **Tests:** 506 tests collected on 2026-12-02 on main after PR #10, which fixed the clock-dependent
+  test in `tests/test_prices.py`; the full run then passed with 0 failed. The fixes in this finish
+  (strict parser follow-up, bank loading, Playground XIRR) add tests, so the count on the final commit is higher.
   `[ASHTON: recheck the test count on the final commit]`
 
 ## 6. How we know it's valid
 What each check does, and what it does not.
-1. **Tests (506 collected on 2026-12-02).** Expected values come from outside the code where possible:
+1. **Tests (506 collected on main on 2026-12-02, more once this finish merges).** Expected values come from outside the code where possible:
    Excel `FV`, hand formulas, brute-force loops. Roth $705,070.79 equals Excel's FV to the cent.
    `tests/test_sample_totals.py` pins the sample to the cent (260 purchases, $6,963.81 spent, $3,684.72
    wants, every category total, first and last date), and any change that moves those numbers also
    changes how real files load. Other tests cover ingest cases (strict amounts, dates, skipped rows),
-   the categoriser rules, edits, and headless page runs. Some page tests need the network for Yahoo
-   prices, and one clock-dependent test in `tests/test_prices.py` was known to fail on Dec 2
-   (a fix was in progress). `[ASHTON: update the clock-test sentence once it is fixed]`
+   the categoriser rules, edits, and headless page runs. A differential test, `tools/diff_ingest.py`,
+   compares the old and new amount parsers over invented bank-shaped files. Some page tests need the
+   network for Yahoo prices. The clock-dependent test in `tests/test_prices.py` was fixed in PR #10.
 2. **A live Proof page.** On the sample it runs 8 checks (7 on an upload, 5 if there is no wants
    spending). Each pairs an app number with a second computation:
    - the spending total vs. a raw re-read of the CSV (sample only);
@@ -203,9 +214,10 @@ What each check does, and what it does not.
    cell 0 (HANDOFF). `[ASHTON: redo the recalculation on the final commit before you say this is current]`
 4. **Independent audits.** Separate read-only agent sessions audited each phase, ran final audits on
    Nov 18 and 19 (math, data leaks, design, deck), and an overnight audit on Dec 1 (68 of 68 hand checks pass, no
-   wrong displayed numbers, only the sample CSV tracked in git). These are AI reviews. The December
-   team's process is a strategist-agent audit of each PR before merge (the merge note on PR #9 records
-   "Audit PASS").
+   wrong displayed numbers, only the sample CSV tracked in git). These are AI reviews. For the December
+   PRs, the one written audit result in the merge history is the note on PR #9: "Audit PASS. Approved by
+   Ashton". From PR #10 on, the lead's process is a strategist-agent audit before merge. We have no
+   written audit record for PRs #1 to #8 beyond the Dec 1 overnight audit (which PR #1 cites).
    `[ASHTON: after the final audit of the finished app, write its result and date here]`
 5. **Honest handling of bad input.** Cells the strict parser cannot read are skipped and listed, so a
    total never silently includes a guess. The skipped-rows panel gives the row number and the reason.
@@ -237,7 +249,8 @@ Points you can use:
   spending" option appears only once there is spending to fund from.
 - **Amounts in odd formats are skipped,** and listed in the skipped-rows report, rather than guessed.
   That is deliberate, but a real file with an unusual format loses those rows from every total until
-  you fix them in the file.
+  you fix them in the file. If every row is unreadable, Upload stops with an error that names the first
+  bad rows. The accepted formats are tested on invented bank-shaped files, not on real statements.
 - **Spending is gross purchases.** Refunds and other money in are dropped, not netted.
 - **The categoriser is weak on unfamiliar merchants** (held-out accuracy 0.33 to 0.55 on synthetic data,
   see section 4). Check the Other share and fix categories by hand.
