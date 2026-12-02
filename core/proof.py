@@ -545,10 +545,15 @@ def build_workbook(spend: pd.DataFrame, voo: pd.Series, app: dict) -> bytes:
     sums.add_chart(roth_chart(16.5, 9.0), f"A{chart_row}")
     if rows_data:
         sums.add_chart(shadow_chart(15.0, 9.0), f"C{chart_row}")
-        # the two end values, under the right-hand chart (a data label would sit on the lines)
+        # the end values, under the right-hand chart (a data label would sit on the lines). The chart ends on
+        # the last purchase date; the Shadow check above values the same shares at the latest close.
         put(sums, f"C{chart_row + 18}",
-            f'="Ends at: money put in "&TEXT(Shadow!G{last},"$#,##0.00")&", worth "&TEXT(Shadow!H{last},"$#,##0.00")',
-            font=f_note)
+            f'="On the last purchase date ("&TEXT(Shadow!A{last},"mmm d, yyyy")&"): money put in "'
+            f'&TEXT(Shadow!G{last},"$#,##0.00")&", worth "&TEXT(Shadow!H{last},"$#,##0.00")'
+            f'&". At the latest close: "&TEXT(Shadow!$K$4,"$#,##0.00")&" (Shadow check above)."',
+            font=f_note, align=Alignment(wrap_text=True, vertical="top"))
+        sums.merge_cells(f"C{chart_row + 18}:G{chart_row + 18}")
+        sums.row_dimensions[chart_row + 18].height = 30
     print_setup(sums, "6:6", f"A1:G{chart_row + 19}")
     green = dict(fill=PatternFill("solid", bgColor="C6EFCE", fgColor="C6EFCE"), font=Font(color="006100", bold=True))
     red = dict(fill=PatternFill("solid", bgColor="FFC7CE", fgColor="FFC7CE"), font=Font(color="9C0006", bold=True))

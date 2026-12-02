@@ -191,6 +191,32 @@ def test_roth_schedule_has_528_months_and_one_chart():
     assert len(wb["Summary"]._charts) == 2
 
 
+def test_summary_shadow_note_separates_last_purchase_date_from_latest_close():
+    _, wb, _ = _build()
+    sh, summ = wb["Shadow"], wb["Summary"]
+    last = max(r for r in range(2, sh.max_row + 1) if sh.cell(r, 1).value is not None and sh.cell(r, 2).value is not None
+               and isinstance(sh.cell(r, 2).value, (int, float)))
+    notes = [c.value for row in summ.iter_rows() for c in row
+             if isinstance(c.value, str) and "On the last purchase date" in c.value]
+    assert len(notes) == 1
+    f = notes[0]
+    assert f.startswith("=")
+    assert f"Shadow!A{last}" in f  # the date column the chart's x axis uses
+    assert f"Shadow!G{last}" in f and f"Shadow!H{last}" in f
+    assert "Shadow!$K$4" in f  # worth at the latest close, the Shadow check's value
+    assert "At the latest close" in f and "(Shadow check above)" in f
+    assert "Ends at" not in f
+    # the longer note must wrap inside the print area instead of running off the page
+    cell = next(c for row in summ.iter_rows() for c in row if c.value == f)
+    assert cell.alignment.wrap_text
+    assert any(cell.coordinate in rg for rg in summ.merged_cells.ranges)
+    assert summ.row_dimensions[cell.row].height >= 30
+    assert sh["K4"].value == f"=SUM(F2:F{last})"
+    # the referenced date cell is the last purchase row (dates ascend)
+    dates = [sh.cell(r, 1).value for r in range(2, last + 1)]
+    assert dates == sorted(dates)
+
+
 def test_shadow_columns_and_running_totals():
     _, wb, _ = _build()
     sh = wb["Shadow"]
