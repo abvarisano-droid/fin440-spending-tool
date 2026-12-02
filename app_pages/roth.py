@@ -29,7 +29,7 @@ if not has_data:
     st.info("No spending loaded (no file, or nothing in it to count), so type your own amounts below: a "
             "one-time starting balance and a monthly amount. Until you do, the results use the example "
             "inputs. Load a file on Upload to fund the plan from your own wants instead.")
-    manual_amount_links()
+    manual_amount_links(skip="roth")
 
 with ui.section("roth_inputs"):
     mode = "Enter my own"

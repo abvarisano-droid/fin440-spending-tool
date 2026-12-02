@@ -49,7 +49,7 @@ if existing is None or existing.empty:
                 "file and no prices.")
     st.info("The spending, shadow and redirected-wants checks and the Excel workbook need a file or the "
             "sample data.")
-    st.page_link("app_pages/upload.py", label="Use sample data", icon=":material/science:")
+    st.page_link("app_pages/upload.py", label="Go to Upload to use sample data", icon=":material/science:")
     manual_amount_links()
     st.stop()
 

@@ -540,8 +540,8 @@ def _manual_links(at):
     return sorted(e.proto.label for e in at.get("page_link") if e.proto.label in (FUNDS_LINK, ROTH_LINK))
 
 
-def _shows_manual_entry(at):
-    return _manual_links(at) == sorted([FUNDS_LINK, ROTH_LINK]) and MANUAL_LINE in _all_text(at)
+def _shows_manual_entry(at, expect=(FUNDS_LINK, ROTH_LINK)):
+    return _manual_links(at) == sorted(expect) and MANUAL_LINE in _all_text(at)
 
 
 def test_manual_amount_links_on_upload_with_no_data():
@@ -588,7 +588,7 @@ def test_manual_amount_links_on_roth_with_no_data_and_a_plain_note():
     at = AppTest.from_file("../streamlit_app.py", default_timeout=60).run()
     at.switch_page("app_pages/roth.py").run()
     assert not at.exception and not at.error
-    assert _shows_manual_entry(at)
+    assert _shows_manual_entry(at, expect=(FUNDS_LINK,))  # Roth does not link to itself
     note = " ".join(i.value for i in at.info)
     assert "no file" in note and "type your own amounts" in note
     assert "starting balance" in note and "monthly amount" in note
@@ -633,8 +633,7 @@ def test_playground_can_pick_the_60_40_mix_and_the_table_lists_it(monkeypatch):
 
 
 # --- every page with no file and no sample: it works or says what to do ----------------------
-NO_DATA_LINE = ("No transactions loaded yet. Upload a CSV or press Use sample data on Upload, "
-                "or type an amount on the Playground or Roth pages.")
+NO_DATA_LINE = "No transactions loaded yet. Upload a CSV or press Use sample data on Upload."
 
 
 def _no_data_app():
@@ -662,7 +661,7 @@ def test_no_data_roth_works_on_example_inputs():
     at.switch_page("app_pages/roth.py").run()
     assert not at.exception and not at.error
     assert {m.label: m.value for m in at.metric}["You put in"] == "$105,600"
-    assert _shows_manual_entry(at)
+    assert _shows_manual_entry(at, expect=(FUNDS_LINK,))
 
 
 def test_no_data_playground_has_its_inputs_and_no_manual_links(monkeypatch):
@@ -704,7 +703,7 @@ def test_no_data_proof_runs_the_checks_that_need_no_file():
         assert name in info
     assert PROOF_NEEDS_FILE in info
     assert _shows_manual_entry(at)
-    assert "Use sample data" in [e.proto.label for e in at.get("page_link")]
+    assert "Go to Upload to use sample data" in [e.proto.label for e in at.get("page_link")]
     assert not at.get("download_button")
 
 
