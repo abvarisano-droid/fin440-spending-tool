@@ -172,7 +172,7 @@ Keyed containers already exist. CSS targets `.st-key-<key>`. Keep these keys sta
 Order, top to bottom:
 
 1. Title: "Upload your transactions". Caption: session-only privacy line.
-2. **`upload_source`**: file uploader, then a horizontal row **`sample_actions`**: "Use sample data" (`use_sample`) and a ghost "Download the sample CSV" (`sample_csv_download`, the fictional file, so people can see the expected format or practice the upload). On a phone the row stacks and each button fills the 358px column. "Use sample data" is the cyan primary until a file is chosen (deliberate, set in `upload.py`: with nothing uploaded it is the one next step), then drops to a ghost pill so "Load transactions" is the only cyan primary. Sample is still one click for the fictional CSV. After a file with a summary block above its header, a muted caption reads "Skipped N lines above the header." (singular "line" for 1).
+2. **`upload_source`**: file uploader, then a horizontal row **`sample_actions`**: "Use sample data" (`use_sample`) and a ghost "Download the sample CSV" (`sample_csv_download`, the fictional file, so people can see the expected format or practice the upload). On a phone the row stacks and each button fills the 358px column. "Use sample data" is the cyan primary until a file is chosen (deliberate, set in `upload.py`: with nothing uploaded it is the one next step), then drops to a ghost pill so "Load transactions" is the only cyan primary. Sample is still one click for the fictional CSV. In the empty state only, **`manual_entry`** (from `core.state.manual_amount_links`) sits directly under `sample_actions`: a muted caption "No bank file? Type an amount instead." and two ghost page links, "Try an amount in funds" (Playground) and "Try an amount in a Roth IRA" (Roth). It is a wrapping row (caption on its own line, links beside each other, 44px pills, 6px extra air above); at 640px and below the links stack and each fills the column, like `sample_actions`. The same block shows under both Upload dead ends (every row unreadable, or no purchases found) and is gone once data is loaded. After a file with a summary block above its header, a muted caption reads "Skipped N lines above the header." (singular "line" for 1).
 3. **`column_mapper`** (only after a real file): glass card, subheader "Check the columns", three columns (date/description | amount mode | sign). Preview table `raw_preview` directly under the card. Primary "Load transactions" under the preview.
 4. **`loaded_summary`**: glass card after a successful load. Subheader "Loaded". Nested **`loaded_kpis`**: three metrics (Purchases, Total spent, Date range). The Date range value is text ("May 2026 to Oct 2026"), so on desktop it is 26px and wraps at spaces instead of running past its tile (24px two-up and full width on a phone, as every KPI). Caption with source name. Two actions in a horizontal row (`loaded_actions`): page link to spending, "Clear data" (`clear_btn`) as a ghost pill.
 
@@ -181,6 +181,8 @@ Order, top to bottom:
 Empty: title, caption, `upload_source`, then `landing_preview`. No mapper, no summary.
 
 ### 2. Spending breakdown (`app_pages/spending.py`)
+
+With no data loaded the page stops at the "No transactions loaded yet" `st.info`, the "Go to Upload" link and **`manual_entry`** (same block as Upload). Shadow stops the same way.
 
 Order:
 
@@ -208,8 +210,8 @@ This page holds the signature moment.
 
 ### 4. Roth IRA calculator (`app_pages/roth.py`)
 
-1. Title. Then: real return = today's dollars; income limits unchecked.
-2. **`roth_inputs`**: glass card. Full width on top: the `roth_mode` segmented control (My spending / Enter my own); with My spending, the spending multiselect and "How much goes in" (radio `roth_invest_mode`, shared with Shadow). Then three columns, money first: share slider or Per month, then starting balance (and the suggestion caption) | current and retirement age | return slider (6% to 10%, default 7%). Convention, due and cap sit in the expander **`roth_more`** ("More settings (optional)", collapsed, with the no-income-limit-check caption). On a phone the columns stack in that order, so the amount sits right under "How much goes in".
+1. Title. Then: real return = today's dollars; income limits unchecked. With no spending loaded, an `st.info` says to type your own amounts below, directly followed by **`manual_entry`** (the two links; the Roth link points back at this page's own inputs, so it is only a shortcut for people arriving from elsewhere).
+2. **`roth_inputs`**: glass card. Full width on top: the `roth_mode` segmented control (My spending / Enter my own); with My spending, the spending multiselect and "How much goes in" (radio `roth_invest_mode`, shared with Shadow). Then three columns, money first: share slider or Per month, then starting balance (and the suggestion caption) | current and retirement age | return slider (6% to 10%, default 7%) with a muted caption under it stating the 2026 IRA limit, the catch-up amount and its source (plain caption, no card). Convention, due and cap sit in the expander **`roth_more`** ("More settings (optional)", collapsed, with the no-income-limit-check caption). On a phone the columns stack in that order, so the amount sits right under "How much goes in".
 3. **`roth_kpis`**: three metrics: Balance at {age}, You put in, Growth. Growth value is teal.
 4. Cap `st.info` only when the monthly amount exceeds the 2026 limit.
 5. **`roth_redirect`** (only when the data has wants spending): glass card, title "What your spending could become". One body line with the monthly average of the spending you picked (or of wants) and the all-in balance in bold, then dataframe `redirect_table` (Plan, Balance at {age}, Per month; your plan row first when the source is a typed amount, then 25%, 50% and all of your wants), then a muted caption. The table sits inside the card: no own padding or hover lift. Numbers stay at body size; this is not a second signature.
@@ -224,7 +226,7 @@ This page holds the signature moment.
 No file needed: practice money on real Yahoo prices. Page accent magenta. Two tabs with material icons (`show_chart` "Race some ETFs", `savings` "Grow a Roth"); the selected tab label and icons are in the page color over a gradient bar.
 
 ETF tab, in order:
-1. **`play_controls`**: glass card. "Put in once" / "Plus each month" / segmented control **`play_period`** ("Starting": grey track, the picked option a raised white pill in the page color). Multi pills **`play_funds`** (up to 4; defaults VOO, QQQ, BND): each pill carries a 10px dot in its fund's line color, a hollow ring when not picked; a picked pill gets a 13% tint of that color, a 2px edge in it, a filled dot and 600 ink text. Pill order maps to colors by position (VOO, SCHD, QQQ, BND, XLV, GLD, the order of `core.playground.FUNDS`). Text input `play_extra`.
+1. **`play_controls`**: glass card. "Put in once" / "Plus each month" / segmented control **`play_period`** ("Starting": grey track, the picked option a raised white pill in the page color). Multi pills **`play_funds`** (up to 4; defaults VOO, QQQ, BND; seven pills, the last is the 60/40 VOO/BND mix): each pill carries a 10px dot in its fund's line color, a hollow ring when not picked; a picked pill gets a 13% tint of that color, a 2px edge in it, a filled dot and 600 ink text. Pill order maps to colors by position (VOO, SCHD, QQQ, BND, XLV, GLD, 60/40, the order of `core.playground.FUNDS`; the 60/40 pill is 7th and uses azure `#1C7ED6`, `--ss-fund-mix`, the same as its "60/40 VOO/BND" line). Text input `play_extra`.
 2. Winner `st.success` (trophy icon): the warm-to-cool ribbon with the gold badge, ink text 15.5px.
 3. **`play_kpis`**: You put in, then "In {ticker}" per fund with a gain or loss chip.
 4. **`play_chart`**: glass chart card, title "How it grew". Line chart, color field `name` ("100% VOO" and so on, plus the dashed "Money put in"), then dataframe `play_table` (its "Per year (XIRR)" column is text: a fund whose XIRR cannot be solved reads "can't compute", never "nan" or "inf"), the phone-only hint `swipe_hint_play` and an info caption.
@@ -266,7 +268,7 @@ Signatures stay stable: `section(key, title=None, border=True)`, `kpi_row(key, i
 
 `core/state.load_styles()` injects `styles.css` through `st.html`, so the file must never contain a `<` followed by a letter (the sanitizer drops the whole stylesheet). Target these keys:
 
-`upload_source`, `column_mapper`, `loaded_summary`, `loaded_kpis`, `loaded_actions`, `spend_kpis`, `chart_by_category`, `table_by_category`, `chart_by_month`, `top_merchants`, `shadow_controls`, `shadow_kpis`, `chart_shadow`, `shadow_compare`, `roth_inputs`, `roth_kpis`, `chart_roth`, `roth_mc_controls`, `chart_roth_fan`, `roth_mc_kpis`, `roth_redirect`, `landing_preview`, `proof_checks`, `proof_download`, `proof_process`, `proof_course`, `sample_actions`, `category_editor`, `cancel_helper`, `page_head`, `roth_mode`, `use_sample`, `clear_btn`, `sample_csv_download`, `proof_list`, `swipe_hint_play`, `play_controls`, `play_kpis`, `play_chart`, `play_roth_controls`, `play_roth_kpis`, `play_roth_chart`, `swipe_hint_proof`, `swipe_hint_compare`, `swipe_hint_merchants`, `swipe_hint_all_tx`.
+`upload_source`, `column_mapper`, `loaded_summary`, `loaded_kpis`, `loaded_actions`, `spend_kpis`, `chart_by_category`, `table_by_category`, `chart_by_month`, `top_merchants`, `shadow_controls`, `shadow_kpis`, `chart_shadow`, `shadow_compare`, `roth_inputs`, `roth_kpis`, `chart_roth`, `roth_mc_controls`, `chart_roth_fan`, `roth_mc_kpis`, `roth_redirect`, `landing_preview`, `proof_checks`, `proof_download`, `proof_process`, `proof_course`, `sample_actions`, `manual_entry`, `category_editor`, `cancel_helper`, `page_head`, `roth_mode`, `use_sample`, `clear_btn`, `sample_csv_download`, `proof_list`, `swipe_hint_play`, `play_controls`, `play_kpis`, `play_chart`, `play_roth_controls`, `play_roth_kpis`, `play_roth_chart`, `swipe_hint_proof`, `swipe_hint_compare`, `swipe_hint_merchants`, `swipe_hint_all_tx`.
 
 Plus Playground widgets `play_funds`, `play_period`, `play_extra`, `play_roth_fund`, table `play_table`, charts `play_line` / `play_roth_line`; expanders `all_tx`, `shadow_ledger`, `roth_math`, `roth_more`, `roth_sim_more`, `proof_how`, tables `raw_preview`, `cat_table`, `top_table`, `tx_editor`, `ledger_table`, `roth_table`, `redirect_table`, `compare_table`, `proof_table`, download `proof_xlsx`, radios `shadow_invest_mode` / `roth_invest_mode` ("How much goes in"), and signature wraps `shadow_signature` / `shadow_signature_down`. `proof_download` stays unbordered. Dataframe keys (`redirect_table`, `compare_table`, `proof_table`) sit inside cards: they do not get their own padding or hover lift. Streamlit 1.64 tags captions `stCaptionContainer`. The phone menu button is `[data-testid="stHeader"] [data-testid="stExpandSidebarButton"]`.
 
@@ -291,6 +293,19 @@ Plus Playground widgets `play_funds`, `play_period`, `play_extra`, `play_roth_fu
 ## Perf / a11y
 
 Streamlit app, so Lighthouse 95 is a stretch goal. Practical targets: no layout-shifting custom fonts after first paint (`display=swap` already in the Google URLs; the serif is a system font), 4.5:1 text contrast on the worst glow, visible teal focus ring, tooltips on every chart, reduced-motion, reduced-transparency (solid white glass) and more-contrast (darker edges) respected.
+
+## Section 7 checklist, typed-amount route and 60/40 pill, rerun 2026-12-02
+
+Checked against the app run locally from the `fix/manual-amount` worktree at 1280px and 390px (Playwright on Chrome; no data loaded, one invented all-unreadable CSV, then the fictional sample): 0 `stException` on Upload (empty, dead end, sample), Spending, Shadow, Roth and Playground at both widths, no page-level sideways scroll (document and main scroll width equal client width everywhere). `manual_entry` is drawn exactly once on each no-data view and on the all-unreadable dead end, and is absent on Upload, Spending, Shadow and Roth once the sample is loaded. At 1280px the links are 220px and 250px wide, 44px tall, side by side under a 38px caption; at 390px both are 358px of the 358px column, stacked, 44px tall. Playground shows seven pills (44px at 390px, 38px at 1280px); with 60/40 picked its dot, edge and tint are `rgb(28, 126, 214)`, the same as its "60/40 VOO/BND" line, and the unpicked pills keep their hollow rings.
+
+- [x] One signature moment: yes, unchanged (the dark Shadow tile). The links are quiet ghost pills.
+- [x] Type scale pinned: yes. No new sizes; the caption uses the existing caption style.
+- [x] Motion in numbers: yes, unchanged. The links reuse the ghost-pill hover; no new motion.
+- [x] Transform and opacity only: yes.
+- [x] Reduced-motion fallback: yes. `manual_entry` links are `stPageLink-NavLink`, already covered by the hover and active transform reset.
+- [x] Mobile-first wrap: yes. Links stack full width at 640px and below; Roth limit caption wraps in the column.
+- [x] Contrast: yes. Ink text on the same ghost pill; the new azure is a non-text dot, ring and edge (4.20:1 on white, over the 3:1 floor).
+- [ ] Lighthouse 95 / CLS 0.00: not measured; still no (Streamlit).
 
 ## Section 7 checklist (WEB_DESIGN_REFERENCE), final polish rerun 2026-12-02
 

@@ -605,6 +605,25 @@ h3 {
   align-items: center;
 }
 
+/* "No bank file? Type an amount instead." (manual_entry): a quiet muted line, then the two ghost
+   page links beside it. It sits under the sample buttons (and under Go to Upload on the dead
+   ends), so it gets a little air above and stays ghost, never cyan. Links keep the 44px pill. */
+.st-key-manual_entry {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  margin-top: 6px;
+}
+
+.st-key-manual_entry > [data-testid="stElementContainer"]:has([data-testid="stCaptionContainer"]) {
+  flex: 1 1 100%;
+}
+
+.st-key-manual_entry > [data-testid="stElementContainer"] {
+  width: auto;
+}
+
 /* st.pills (Try a fund, Playground funds and pace): glass pills; a picked one fills cyan. */
 button[data-variant="pills"] {
   min-height: 38px;
@@ -1166,6 +1185,20 @@ button[data-variant="pills"]:focus-visible,
     max-width: none !important;
   }
 
+  /* Typed-amount links: stacked, each fills the column, like the sample buttons. */
+  .st-key-manual_entry {
+    flex-direction: column;
+    align-items: stretch;
+    flex-wrap: nowrap;
+  }
+
+  .st-key-manual_entry > *,
+  .st-key-manual_entry [data-testid="stPageLink"],
+  .st-key-manual_entry [data-testid="stPageLink-NavLink"] {
+    width: 100% !important;
+    max-width: none !important;
+  }
+
   .st-key-roth_mode [data-testid="stRadioGroup"] {
     display: flex;
   }
@@ -1413,6 +1446,7 @@ button[data-variant="pills"]:focus-visible,
   --ss-fund-bnd: #4a5d73;
   --ss-fund-xlv: #d6336c;
   --ss-fund-gld: #b7791f;
+  --ss-fund-mix: #1c7ed6;
   --ss-gain-chip: #c8f3ea;
   --ss-gain-chip-ink: #0a5f5a;
   --ss-loss-chip: #fbdcd4;
@@ -1688,7 +1722,7 @@ button[data-variant="segmented_control"]:focus-visible {
 /* Playground fund pills: each carries a dot in its line color, so the pills double as the
    legend. Picked: a tint of that color, a 2px edge in it and a filled dot; not picked: the
    ghost pill with a hollow ring. Order follows core.playground.FUNDS (VOO, SCHD, QQQ, BND,
-   XLV, GLD). Ink text throughout. */
+   XLV, GLD, then the 60/40 VOO/BND mix last). Ink text throughout. */
 .st-key-play_funds [role="toolbar"] button[data-variant="pills"] {
   --ss-fund: var(--ss-muted);
 }
@@ -1698,6 +1732,7 @@ button[data-variant="segmented_control"]:focus-visible {
 .st-key-play_funds [role="toolbar"] button[data-variant="pills"]:nth-of-type(4) { --ss-fund: var(--ss-fund-bnd); }
 .st-key-play_funds [role="toolbar"] button[data-variant="pills"]:nth-of-type(5) { --ss-fund: var(--ss-fund-xlv); }
 .st-key-play_funds [role="toolbar"] button[data-variant="pills"]:nth-of-type(6) { --ss-fund: var(--ss-fund-gld); }
+.st-key-play_funds [role="toolbar"] button[data-variant="pills"]:nth-of-type(7) { --ss-fund: var(--ss-fund-mix); }
 
 .st-key-play_funds button[data-variant="pills"] p::before {
   content: "";
