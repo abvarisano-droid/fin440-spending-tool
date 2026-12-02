@@ -73,6 +73,9 @@ def read_csv(file) -> pd.DataFrame:
     raw = file.read() if hasattr(file, "read") else open(file, "rb").read()
     if isinstance(raw, str):
         raw = raw.encode("utf-8")
+    # bare CR (old Mac line ends) becomes LF so the layout scan and pandas count the same lines;
+    # CRLF is left alone. A bare CR inside a quoted cell becomes LF too (a line break either way).
+    raw = re.sub(rb"\r(?!\n)", b"\n", raw)
     for enc in ("utf-8-sig", "latin-1"):
         try:
             skip, headerless, width = _layout(raw.decode(enc))

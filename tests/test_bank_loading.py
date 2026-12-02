@@ -121,6 +121,22 @@ def test_cr_only_line_endings_load_like_lf():
     assert raw.equals(expected)
 
 
+def test_cr_only_boa_file_with_a_blank_line_in_the_summary_block_finds_the_header():
+    raw, m, neg = _load(BOA.replace("\n", "\r"))
+    assert list(raw.columns) == ["Date", "Description", "Amount", "Running Bal."]
+    assert len(raw) == 5
+    assert raw.attrs["skipped_lines"] == 6
+    tx = ingest.normalize(raw, m, neg)
+    assert round(tx["amount"].sum(), 2) == round(BOA_SPENDING, 2)
+
+
+def test_crlf_and_lf_boa_files_give_identical_results():
+    lf, _, _ = _load(BOA)
+    crlf, _, _ = _load(BOA.replace("\n", "\r\n"))
+    assert crlf.equals(lf)
+    assert crlf.attrs["skipped_lines"] == lf.attrs["skipped_lines"] == 6
+
+
 def test_text_that_makes_csv_raise_falls_back_to_no_skip():
     assert ingest._layout("Date,Description,Amount\n05/02/2026," + "x" * 200_000 + ",-1.00\n") == (0, False, 0)
 
