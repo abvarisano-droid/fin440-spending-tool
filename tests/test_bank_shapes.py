@@ -45,21 +45,18 @@ def test_capital_one_uses_debit_and_credit_columns():
     assert report["refund or credit"]["count"] == 1  # the payment row
 
 
-def test_boa_summary_block_current_behaviour():
-    # CURRENT BEHAVIOUR, NOT A GOAL: the branch fix/bank-loading changes this test (it makes the summary
-    # block export load); flip it there. Today the summary lines above the header have a different
-    # field count, so the CSV reader fails and Upload says it doesn't look like a CSV. Not an amount
-    # parsing issue.
-    with pytest.raises(Exception):
-        ingest.read_csv(io.BytesIO(shapes.BOFA_CHECKING.encode()))
+def test_boa_summary_block_loads_from_the_real_header():
+    raw, _, tx, _ = _load(shapes.BOFA_CHECKING)
+    assert list(raw.columns) == ["Date", "Description", "Amount", "Running Bal."]
+    assert raw.attrs["skipped_lines"] == 6  # the five summary lines and the blank line above the header
+    assert len(tx) == 2  # the two spending rows; the payroll credit is income
+    assert round(tx["amount"].sum(), 2) == 1100.00  # 60.00 + 1040.00
 
 
-def test_wells_fargo_headerless_current_behaviour():
-    # CURRENT BEHAVIOUR, NOT A GOAL: the branch fix/bank-loading changes this test (it makes the
-    # header-less export load all its rows); flip it there. Today the first transaction is taken as the
-    # header row, so only the other three rows are read; no header-less detection exists.
+def test_wells_fargo_headerless_keeps_its_first_row():
     raw, m, tx, _ = _load(shapes.WELLS_FARGO)
-    assert len(raw) == 3
-    assert list(raw.columns)[0] == "05/03/2026"
+    assert len(raw) == 4  # all four rows, including the first transaction
+    assert raw.iloc[0, 0] == "05/03/2026"
     assert m.is_complete()
-    assert round(tx["amount"].sum(), 2) == 1254.75 and len(tx) == 2
+    assert len(tx) == 3  # the payroll credit is income
+    assert round(tx["amount"].sum(), 2) == 1299.95  # 45.20 + 4.75 + 1250.00
