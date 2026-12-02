@@ -25,7 +25,7 @@ Six pages, in the order of the top navigation:
    (single amount column, or separate debit and credit). It finds the real header row when an export
    puts a summary block above the table (Bank of America checking; it says "Skipped N lines above
    the header."), and keeps the first row of an export with no header (Wells Fargo style). Old Mac
-   line endings (a bare carriage return) read as normal line ends. A file where a quoted cell spans
+   line endings (a bare carriage return) read as normal line ends. A file where a quoted cell near the top of the file spans
    lines is read as before, without the header search. Before anything is loaded it plays a narrated
    tutorial video (AI voice-over with subtitles). Rows it cannot read are skipped and listed, not guessed.
    If every row is unreadable, the page says so and names the first bad rows instead of a generic message.

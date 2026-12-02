@@ -38,7 +38,7 @@ engines and tests are still in the repo.)
 - **Which bank files load:** most exports directly. Bank of America checking files with a summary block
   above the table load (the real header row is found, and Upload says "Skipped N lines above the
   header."), and a file with no header row (Wells Fargo style) keeps its first row. Old Mac line
-  endings (a bare carriage return) read as normal line ends; a file where a quoted cell spans lines is
+  endings (a bare carriage return) read as normal line ends; a file where a quoted cell near the top of the file spans lines is
   read as before, without the header search. These are tested on invented files shaped like each bank's export, not on real
   statements.
 - *Q: Why skip instead of guess?* A guessed amount could silently change a total. A skipped row is
@@ -200,7 +200,7 @@ engines and tests are still in the repo.)
 ## Class check-ins (history, do not quote as current)
 *These are what we said at the two check-ins and the check-in with Dr. Van Alfen, kept as history. The
 numbers in them (7 pages, 92 tests, 150 tests) are out of date. Today's app: 6 pages (Playground added),
-672 tests passed and 1 skipped on 2026-12-02 (the skipped one needs the old-parser worktree), 8 Proof checks. The Risk & CAPM page and the timing test were removed
+672 tests passed and 1 skipped on 2026-12-02 [ASHTON: recheck the count on the final commit] (the skipped one needs the old-parser worktree), 8 Proof checks. The Risk & CAPM page and the timing test were removed
 on Nov 19. Quote today's numbers, not these.*
 
 **Game plan check-in**
