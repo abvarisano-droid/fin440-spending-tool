@@ -4,6 +4,7 @@ import streamlit as st
 
 from core import playground as pg
 from core import tvm, ui
+from core.portfolios import PRESETS
 from core.prices import clean_ticker, fetch_adjusted_close, fetch_history
 
 ui.page_header(
@@ -48,8 +49,13 @@ with etf_tab:
         try:
             buys = pg.practice_buys(start, pd.Timestamp.today().normalize(), lump, monthly)
             with st.spinner("Getting prices..."):
-                prices = {t: fetch_adjusted_close(t, start - pd.Timedelta(days=7)) for t in tickers}
-            results, lines = pg.race(buys, prices)
+                since = start - pd.Timedelta(days=7)
+                fetched = {t: fetch_adjusted_close(t, since)
+                           for t in dict.fromkeys([t for t in tickers if t != pg.MIX]
+                                                  + (list(PRESETS[pg.MIX_NAME]) if pg.MIX in tickers else []))}
+            prices = {t: fetched[t] for t in tickers if t != pg.MIX}
+            mix_prices = {t: fetched[t] for t in PRESETS[pg.MIX_NAME]} if pg.MIX in tickers else None
+            results, lines = pg.race(buys, prices, mix_prices)
         except (RuntimeError, ValueError) as exc:
             st.error(str(exc))
         else:
@@ -93,6 +99,9 @@ with etf_tab:
                     st.caption(":material/swipe: Swipe the table sideways for more columns.")
                 st.caption(f":material/info: Adjusted closes from Yahoo Finance, dividends reinvested, no fees "
                            f"or taxes. Priced as of {b.as_of:%b %d, %Y}.")
+                if pg.MIX in results:
+                    st.caption("60/40: each buy is split 60% VOO and 40% BND on the same day, never "
+                               "rebalanced (the same rule as the Shadow page).")
 
 # --- Roth: the same monthly amount at a few returns --------------------------------------------
 with roth_tab:
@@ -102,7 +111,8 @@ with roth_tab:
                                     help="Capped at $625/month, the $7,500 yearly IRA limit.")
         r_age = r2.number_input("Starting age", 16, 70, 21, key="play_roth_age")
         r_retire = r3.number_input("Retire at", 30, 90, 65, key="play_roth_retire")
-        pace_fund = st.pills("Also try a fund's last-10-year pace", list(pg.FUNDS), default="VOO",
+        pace_fund = st.pills("Also try a fund's last-10-year pace", [t for t in pg.FUNDS if t != pg.MIX],
+                             default="VOO",
                              format_func=lambda t: f"{t} · {pg.FUNDS[t]}", key="play_roth_fund")
 
     if r_retire <= r_age:

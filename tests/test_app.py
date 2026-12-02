@@ -483,7 +483,7 @@ def test_other_share_caption_under_totals():
     assert any("75% of spending (\\$30.00) is in Other" in c.value for c in at.caption)
 
 
-NO_SPENDING_NOTE = "No spending loaded, so these results use the example inputs below."
+NO_SPENDING_NOTE = "No spending loaded (no file, or nothing in it to count), so type your own amounts below"
 
 
 def test_roth_says_example_inputs_when_nothing_is_loaded():
@@ -528,3 +528,105 @@ def test_playground_xirr_cell_never_shows_zero_for_none(monkeypatch):
     assert not at.exception and not at.error, [e.value for e in at.error]
     table = at.dataframe[0].value
     assert list(table["Per year (XIRR)"]) == ["can't compute"] * len(table)
+
+
+# --- typed amounts without a bank file ------------------------------------------------------
+MANUAL_LINE = "No bank file? Type an amount instead."
+FUNDS_LINK = "Try an amount in funds"
+ROTH_LINK = "Try an amount in a Roth IRA"
+
+
+def _manual_links(at):
+    return sorted(e.proto.label for e in at.get("page_link") if e.proto.label in (FUNDS_LINK, ROTH_LINK))
+
+
+def _shows_manual_entry(at):
+    return _manual_links(at) == sorted([FUNDS_LINK, ROTH_LINK]) and MANUAL_LINE in _all_text(at)
+
+
+def test_manual_amount_links_on_upload_with_no_data():
+    at = AppTest.from_file("../streamlit_app.py", default_timeout=60).run()
+    assert not at.exception
+    assert _shows_manual_entry(at)
+
+
+def test_manual_amount_links_hidden_on_upload_once_data_is_loaded():
+    at = _loaded()
+    at.switch_page("app_pages/upload.py").run()
+    assert not at.exception
+    assert _manual_links(at) == [] and MANUAL_LINE not in _all_text(at)
+
+
+def test_manual_amount_links_in_the_all_unreadable_dead_end():
+    csv = b"Date,Description,Amount\n01/05/2026,COFFEE,abc\n01/06/2026,LUNCH,0x10\n"
+    at = _upload_and_load(csv)
+    at.button(key="load_btn").click().run()
+    assert not at.exception and any("None of the 2 rows could be read" in e.value for e in at.error)
+    assert _shows_manual_entry(at)
+
+
+def test_manual_amount_links_in_the_no_purchases_dead_end():
+    csv = b"Date,Description,Amount\n01/05/2026,REFUND,12.00\n01/06/2026,DEPOSIT,40.00\n"
+    at = _upload_and_load(csv)
+    at.radio(key="map_sign").set_value("Negative numbers").run()
+    at.button(key="load_btn").click().run()
+    assert not at.exception and any(e.value.startswith("No purchases found") for e in at.error)
+    assert _shows_manual_entry(at)
+
+
+def test_manual_amount_links_on_spending_and_shadow_with_no_data():
+    at = AppTest.from_file("../streamlit_app.py", default_timeout=60).run()
+    for page in ("app_pages/spending.py", "app_pages/shadow.py"):
+        at.switch_page(page).run()
+        assert not at.exception, page
+        assert any("No transactions loaded yet" in i.value for i in at.info), page
+        assert _shows_manual_entry(at), page
+        assert "Go to Upload" in [e.proto.label for e in at.get("page_link")], page
+
+
+def test_manual_amount_links_on_roth_with_no_data_and_a_plain_note():
+    at = AppTest.from_file("../streamlit_app.py", default_timeout=60).run()
+    at.switch_page("app_pages/roth.py").run()
+    assert not at.exception and not at.error
+    assert _shows_manual_entry(at)
+    note = " ".join(i.value for i in at.info)
+    assert "no file" in note and "type your own amounts" in note
+    assert "starting balance" in note and "monthly amount" in note
+
+
+def test_manual_amount_links_hidden_on_roth_with_data():
+    at = _loaded()
+    at.switch_page("app_pages/roth.py").run()
+    assert _manual_links(at) == []
+
+
+def test_roth_limit_caption_states_the_limit_and_its_source():
+    for at in (AppTest.from_file("../streamlit_app.py", default_timeout=60).run(), _loaded()):
+        at.switch_page("app_pages/roth.py").run()
+        assert not at.exception and not at.error
+        text = _all_text(at).replace("\\$", "$")
+        assert "$7,500" in text and "$8,600" in text and "IRS Notice 2025-67" in text
+        assert "from age 50" in text
+
+
+def test_playground_can_pick_the_60_40_mix_and_the_table_lists_it(monkeypatch):
+    import pandas as pd
+    import core.prices as prices
+
+    def fake_prices(ticker, start):
+        n = 2000
+        slope = 0.05 if ticker == "VOO" else 0.01
+        return pd.Series(100.0 + pd.RangeIndex(0, n).to_numpy() * slope,
+                         index=pd.bdate_range(start, periods=n), dtype=float)
+
+    monkeypatch.setattr(prices, "fetch_adjusted_close", fake_prices)
+    monkeypatch.setattr(prices, "fetch_history",
+                        lambda t, years: fake_prices(t, pd.Timestamp.today() - pd.DateOffset(years=years)))
+    at = AppTest.from_file("../streamlit_app.py", default_timeout=90).run()
+    at.switch_page("app_pages/playground.py").run()
+    at.session_state["play_funds"] = ["VOO", "60/40"]  # AppTest has no typed pills element
+    at.run()
+    assert not at.exception and not at.error, [e.value for e in at.error]
+    table = at.dataframe[0].value
+    assert "60/40 · VOO/BND" in list(table["Fund"])
+    assert "In 60/40" in {m.label for m in at.metric}

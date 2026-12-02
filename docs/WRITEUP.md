@@ -41,8 +41,12 @@ Six pages, in the order of the top navigation:
 4. **Roth calculator:** funded from your own spending. What you spent on the categories you pick
    becomes the starting balance, and it suggests a monthly amount based on how much you spend. Time value
    of money, fixed and with uncertain returns (Monte Carlo).
-5. **Playground:** no file needed. Race up to four ETFs with practice money on real prices, or grow a
-   Roth at a few returns. A fund's yearly return (XIRR) shows "can't compute" when there is no
+5. **Playground:** no file needed. Race up to four ETFs (or the 60/40 VOO/BND mix, the same preset the
+   Shadow page compares) with practice money on real prices, or grow a Roth at a few returns. With no
+   bank file, or an upload that finds nothing, the Upload, Spending, Shadow and Roth pages link here
+   ("Try an amount in funds") and to the Roth calculator's "Enter my own" ("Try an amount in a Roth
+   IRA"), where you type an amount. The Roth page states the 2026 IRA limit and its source (IRS Notice
+   2025-67). A fund's yearly return (XIRR) shows "can't compute" when there is no
    answer (none, not a number, or infinite), instead of a made-up 0.0%, and a tiny loss that
    rounds to zero shows 0.0%, never -0.0%.
 6. **Proof:** live checks of the key numbers plus an Excel workbook with real formulas, and how AI was

@@ -62,12 +62,22 @@ def discretionary_monthly(spend: pd.DataFrame) -> float:
     return float(spend.loc[spend["discretionary"], "amount"].sum() / months)
 
 
+def manual_amount_links() -> None:
+    """For a visitor with no usable bank file: links to the pages where a typed amount works.
+    Draw it at most once per page (the container key is fixed)."""
+    with st.container(key="manual_entry"):
+        st.caption("No bank file? Type an amount instead.")
+        st.page_link("app_pages/playground.py", label="Try an amount in funds", icon=":material/show_chart:")
+        st.page_link("app_pages/roth.py", label="Try an amount in a Roth IRA", icon=":material/savings:")
+
+
 def require_transactions() -> pd.DataFrame:
     """Stop the page with a pointer to Upload if nothing is loaded yet."""
     df = get_transactions()
     if df is None or df.empty:
         st.info("No transactions loaded yet. Upload a CSV or load the sample data first.")
         st.page_link("app_pages/upload.py", label="Go to Upload", icon=":material/upload:")
+        manual_amount_links()
         st.stop()
     return df
 

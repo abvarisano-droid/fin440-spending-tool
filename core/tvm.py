@@ -11,7 +11,8 @@ from __future__ import annotations
 
 import pandas as pd
 
-# 2026 IRS limits (IRS Notice 2025-67): $7,500 base, $1,100 catch-up at age 50+.
+# 2026 IRS limits (IRA_LIMIT_SOURCE): $7,500 base, $1,100 catch-up at age 50+.
+IRA_LIMIT_SOURCE = "IRS Notice 2025-67"
 IRA_LIMIT_2026 = 7_500.0
 IRA_CATCHUP_2026 = 1_100.0
 CATCHUP_AGE = 50

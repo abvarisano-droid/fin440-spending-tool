@@ -127,14 +127,20 @@ engines and tests are still in the repo.)
   - 34% of paths reach $705,000, the default target (the fixed-return balance rounded to $1,000).
 - *Q: Real vs nominal?* A real (after-inflation) return keeps the answers in today's dollars. The
   "Replay real fund months" view uses nominal fund months, so it is in future dollars.
-- **With nothing loaded,** the page shows results from example inputs and says so. "My spending" appears
-  only once there is spending to fund from.
+- **With nothing loaded,** the page shows results from example inputs and says so, and tells you to type
+  your own amounts (a one-time starting balance and a monthly amount, "Enter my own"). "My spending"
+  appears only once there is spending to fund from. A caption states the 2026 IRA limit ($7,500, or
+  $8,600 from age 50) and its source, IRS Notice 2025-67.
 
 ## Playground
 - No file needed. **Race some ETFs:** practice money (a lump sum on the start date, 1 to 10 years back,
   plus an optional amount on the 1st of each month after it) goes through up to 4 funds with the same
   pricing rules as the Shadow page. **You put in $7,000** = $1,000 once plus $100 a month over 5 years
   (61 buys: 1 lump sum plus 60 months).
+- **60/40:** a pick next to the funds, "60/40 · VOO/BND", priced by the Shadow page's portfolio engine
+  on the same practice buys (60% VOO, 40% BND, same day, never rebalanced). It counts toward the 4.
+- **No bank file?** Upload (empty, or after an upload that finds nothing), Spending, Shadow and Roth show
+  "No bank file? Type an amount instead." with links to this page and to the Roth calculator.
 - Each fund's **worth, gain, return and XIRR** are priced from Yahoo like the Shadow page, so they move
   daily. Say which day you looked, and don't quote one without its date. When XIRR cannot be computed
   the table says "can't compute" (for none, not a number or infinite), not 0.0%, and a tiny loss that
