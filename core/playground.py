@@ -14,11 +14,15 @@ import math
 
 import pandas as pd
 
+from core.portfolios import PRESETS, build_portfolio
 from core.shadow import ShadowResult, build_shadow
 
 PERIODS = {"1 year": 1, "3 years": 3, "5 years": 5, "10 years": 10}
+# The 60/40 mix goes LAST: the pill colours in styles.css follow this order by position.
+MIX = "60/40"
+MIX_NAME = "60/40 VOO/BND"  # the shadow-portfolio preset and chart-colour name (core/portfolios, core/ui)
 FUNDS = {"VOO": "S&P 500", "SCHD": "Dividend", "QQQ": "Nasdaq 100", "BND": "Bonds", "XLV": "Health care",
-         "GLD": "Gold"}
+         "GLD": "Gold", MIX: "VOO/BND"}
 MAX_FUNDS = 4
 PUT_IN = "Money put in"
 CAUTIOUS, TYPICAL = 0.05, 0.07
@@ -50,13 +54,21 @@ def practice_buys(start: pd.Timestamp, end: pd.Timestamp, lump: float, monthly: 
     return pd.DataFrame(rows, columns=["date", "description", "amount"])
 
 
-def race(buys: pd.DataFrame, prices: dict[str, pd.Series]) -> tuple[dict[str, ShadowResult], pd.DataFrame]:
+def race(buys: pd.DataFrame, prices: dict[str, pd.Series],
+         mix_prices: dict[str, pd.Series] | None = None) -> tuple[dict, pd.DataFrame]:
     """Run the same buys through each fund. Returns results by fund and a long frame
-    (date, name, value) with one line per fund plus the running money put in."""
-    results = {t: build_shadow(buys, p) for t, p in prices.items()}
+    (date, name, value) with one line per fund plus the running money put in.
+
+    `mix_prices` (VOO and BND closes) adds the 60/40 mix under the key MIX, priced by the
+    shadow-portfolio engine (core/portfolios.py) on the same buys."""
+    results: dict = {t: build_shadow(buys, p) for t, p in prices.items()}
     frames = []
     for t, r in results.items():
         frames.append(r.timeline.assign(name=f"100% {t}")[["date", "name", "value"]])
+    if mix_prices is not None:
+        mix = build_portfolio(buys, mix_prices, PRESETS[MIX_NAME], name=MIX_NAME)
+        results[MIX] = mix
+        frames.append(mix.timeline.assign(name=MIX_NAME)[["date", "name", "value"]])
     if results:
         longest = max(results.values(), key=lambda r: len(r.timeline)).timeline
         frames.append(longest.assign(name=PUT_IN, value=longest["invested"])[["date", "name", "value"]])

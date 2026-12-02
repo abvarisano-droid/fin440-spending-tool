@@ -114,16 +114,10 @@ def run_checks(tx_all: pd.DataFrame, spend: pd.DataFrame, voo: pd.Series, sample
                             "both traded, valued at the latest closes."))
 
     d = ROTH_DEFAULTS
-    proj = tvm.roth_projection(d["current_age"], d["retirement_age"], d["monthly"], d["rate"],
-                               enforce_limit=False)
     n = (d["retirement_age"] - d["current_age"]) * 12
-    app_fv = float(proj.iloc[-1]["balance"])
-    checks.append(Check("Roth: app vs Excel FV(7%/12, 528, -200)", app_fv, ROTH_EXCEL_FV, 0.005,
-                        "Excel's published answer, rounded to the cent."))
     r = d["rate"] / 12
-    closed = d["monthly"] * ((1 + r) ** n - 1) / r
-    checks.append(Check("Roth: app's month-by-month balance vs the annuity formula", app_fv, closed, 0.005,
-                        "Closed form PMT x ((1+r)^n - 1) / r, typed out here, not the app's TVM code."))
+    free = run_free_checks()  # the Roth and Monte Carlo checks, which need no file
+    checks.extend(free[:2])
     if disc_monthly:
         app_redirect = float(tvm.roth_projection(d["current_age"], d["retirement_age"], disc_monthly, d["rate"],
                                                  enforce_limit=False).iloc[-1]["balance"])
@@ -144,16 +138,7 @@ def run_checks(tx_all: pd.DataFrame, spend: pd.DataFrame, voo: pd.Series, sample
                             f"({sg.share:.0%} of ${disc_monthly:,.2f}, {sg.tier} tier), 21 to 65 at 7% APR: "
                             f"PV(1+r)^n + PMT((1+r)^n - 1)/r, typed out here."))
 
-    mc = montecarlo.simulate_roth(d["current_age"], d["retirement_age"], d["monthly"], method="normal",
-                                  annual_mean=d["rate"], annual_vol=0.15, n_sims=5000, seed=0,
-                                  enforce_limit=False)
-    se = float(np.std(mc["final"], ddof=1) / np.sqrt(mc["n_sims"]))
-    checks.append(Check("Monte Carlo: mean of 5,000 runs vs closed form", mc["mean_final"], app_fv, 3 * se,
-                        f"Same average return, so the mean should land within 3 standard errors "
-                        f"(3 x ${se:,.0f}) of the formula. It uses a fixed seed (0) so the check is "
-                        f"deterministic and repeatable. Even with normal outcomes about 1 seed in 370 "
-                        f"lands outside 3 standard errors, and the right skew of the outcomes makes "
-                        f"that a little more common."))
+    checks.append(free[2])
     return checks
 
 
@@ -604,3 +589,34 @@ def build_workbook(spend: pd.DataFrame, voo: pd.Series, app: dict) -> bytes:
     buf = io.BytesIO()
     wb.save(buf)
     return buf.getvalue()
+
+
+# ---------- the checks that need no file ----------
+
+def run_free_checks() -> list[Check]:
+    """The checks that use only the Roth defaults, so they run with no file and no prices:
+    the Roth balance against Excel's FV figure and the annuity formula, and the Monte Carlo mean.
+    run_checks reuses this, so the numbers are the same with or without a file."""
+    d = ROTH_DEFAULTS
+    n = (d["retirement_age"] - d["current_age"]) * 12
+    r = d["rate"] / 12
+    proj = tvm.roth_projection(d["current_age"], d["retirement_age"], d["monthly"], d["rate"],
+                               enforce_limit=False)
+    app_fv = float(proj.iloc[-1]["balance"])
+    closed = d["monthly"] * ((1 + r) ** n - 1) / r
+    mc = montecarlo.simulate_roth(d["current_age"], d["retirement_age"], d["monthly"], method="normal",
+                                  annual_mean=d["rate"], annual_vol=0.15, n_sims=5000, seed=0,
+                                  enforce_limit=False)
+    se = float(np.std(mc["final"], ddof=1) / np.sqrt(mc["n_sims"]))
+    return [
+        Check("Roth: app vs Excel FV(7%/12, 528, -200)", app_fv, ROTH_EXCEL_FV, 0.005,
+              "Excel's published answer, rounded to the cent."),
+        Check("Roth: app's month-by-month balance vs the annuity formula", app_fv, closed, 0.005,
+              "Closed form PMT x ((1+r)^n - 1) / r, typed out here, not the app's TVM code."),
+        Check("Monte Carlo: mean of 5,000 runs vs closed form", mc["mean_final"], app_fv, 3 * se,
+              f"Same average return, so the mean should land within 3 standard errors "
+              f"(3 x ${se:,.0f}) of the formula. It uses a fixed seed (0) so the check is "
+              f"deterministic and repeatable. Even with normal outcomes about 1 seed in 370 "
+              f"lands outside 3 standard errors, and the right skew of the outcomes makes "
+              f"that a little more common."),
+    ]

@@ -5,7 +5,8 @@ import streamlit as st
 
 from core import ingest, ui
 from core.categorize import categorize
-from core.state import SAMPLE_CSV, clear_transactions, get_transactions, set_transactions, spending_only
+from core.state import (SAMPLE_CSV, clear_transactions, get_transactions, manual_amount_links,
+                        set_transactions, spending_only)
 
 ui.page_header(
     "Upload your transactions",
@@ -26,6 +27,9 @@ with ui.section("upload_source", border=False):
         # the fictional sample as a file: see the expected format, or practice the upload step
         st.download_button("Download the sample CSV", SAMPLE_CSV.read_bytes(), file_name="sample_transactions.csv",
                            mime="text/csv", icon=":material/download:", key="sample_csv_download")
+    # empty state only: with a file chosen, the dead ends below show the same links instead
+    if get_transactions() is None and uploaded is None and not use_sample:
+        manual_amount_links()
 
 if use_sample:
     # known format, so skip the mapper and load in one click
@@ -141,9 +145,11 @@ if raw is not None:
                 ingest.skip_report(raw, mapping, purchases_negative, dayfirst), len(raw))
             if all_bad:
                 st.error(all_bad)
+                manual_amount_links()
                 st.stop()
             st.error("No purchases found with these settings. Try flipping 'Purchases show up as' above, "
                      "then press Load again.")
+            manual_amount_links()
             st.stop()
         set_transactions(tx, source)
         st.success(f"Loaded {len(tx):,} transactions from {ingest.cell_preview(source)}.")
