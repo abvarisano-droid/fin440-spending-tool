@@ -107,18 +107,23 @@ def test_cell_preview_escapes_markdown():
 
 
 def test_amount_error_shows_escaped_cell():
+    # the hostile cell is unreadable, so its row is skipped instead of raising
+    df = _load(HEADER + "01/05/2026,A,12.50\n01/06/2026,B,[click](http://xtest) 1.234\n")
+    m = ingest.detect_columns(df)
+    assert len(ingest.normalize(df, m, False)) == 1
+    assert ingest.skip_report(df, m, False)["unreadable amount"]["count"] == 1
+    # escaping still works inside AmountFormatError
     with pytest.raises(ingest.AmountFormatError) as e:
-        _normalize(HEADER + "01/05/2026,A,12.50\n01/06/2026,B,[click](http://xtest) 1.234\n")
-    msg = str(e.value)
-    assert "[click](" not in msg
-    assert "\\[click\\]\\(" in msg
+        _normalize(HEADER + "01/05/2026,A,12.50\n01/06/2026,B,$1.234\n")
+    assert "\\$1.234" in str(e.value)
 
 
 def test_long_cell_is_cut():
-    with pytest.raises(ingest.AmountFormatError) as e:
-        _normalize(HEADER + "01/05/2026,A,12.50\n01/06/2026,B," + "x" * 200 + " 1.234\n")
-    msg = str(e.value)
-    assert "x" * 45 not in msg and "…" in msg
+    # cutting of long cells is covered by tests/test_ingest_robust.py around line 47 and the date test below it
+    df = _load(HEADER + "01/05/2026,A,12.50\n01/06/2026,B," + "x" * 200 + " 1.234\n")
+    m = ingest.detect_columns(df)
+    assert len(ingest.normalize(df, m, False)) == 1
+    assert ingest.skip_report(df, m, False)["unreadable amount"]["count"] == 1
 
 
 def test_date_error_cell_is_cut_and_escaped():

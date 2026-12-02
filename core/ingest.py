@@ -10,6 +10,8 @@ Nothing here touches disk except reading the file object it is given.
 from __future__ import annotations
 
 import io
+import re
+import unicodedata
 from dataclasses import dataclass
 
 import pandas as pd
@@ -165,9 +167,114 @@ _COMMA_END = r",\d{1,2}$"
 _GROUP_ONE = r"[1-9]\d{0,2}[.,]\d{3}"
 
 
+# one money cell: [sign][marker][sign] number [sign][marker][sign]; the marker is checked in code
+_SHAPE = re.compile(
+    r"([+-]?)\s*([^\d\s.,+\-]*)\s*([+-]?)\s*([.,]?\d(?:[\d.,]*\d)?\.?)\s*([+-]?)\s*([^\d\s.,+\-]*)\s*([+-]?)")
+_SCI = re.compile(r"\d\s*[eE]\s*[+\-]?\d")
+_CR = re.compile(r"\s*[cC][rR]$")
+# DR, DB and D are ignored: they do not change the sign (a longer letter run like XDR is not eaten)
+_DR = re.compile(r"(?<![A-Za-z])\s*[dD](?:[rRbB])?$")
+_MAX_CELL = 64  # a longer money cell is unreadable (checked before any regex runs)
+# "Rs." as a marker: the marker group excludes '.', so turn the dot into a space first
+_RS_LEAD = re.compile(r"(?<![A-Za-z])[rR][sS]\.(?=\s*[\d+\-])")
+_RS_TRAIL = re.compile(r"(?<=[\d\s])[rR][sS]\.$")
+# apostrophe (' or U+2019) as thousands mark, in correct groups only
+_APOS_GROUPS = re.compile(r"(?<![\d.,'’])(\d{1,3}(?:['’]\d{3})+)(?!\d)")
+# spaces as thousands separators: 1 to 3 digits, then groups of one space (regular, no-break or
+# narrow no-break) and exactly 3 digits, not touching other digits or a decimal mark before it
+_SPACE_GROUPS = re.compile(r"(?<![\d.,])(\d{1,3}(?:[ \u00A0\u202F]\d{3})+)(?!\d)")
+_THOUSANDS = {",": re.compile(r"\d{1,3}(,\d{3})+"), ".": re.compile(r"\d{1,3}(\.\d{3})+")}
+
+
+def _is_marker(m: str) -> bool:
+    """A currency symbol (Unicode category Sc), exactly 3 ASCII letters (USD, EUR), 1 to 2 ASCII
+    letters followed by a symbol (US$, C$, R$), or the words kr and Rs."""
+    if len(m) == 1:
+        return unicodedata.category(m) == "Sc"
+    if len(m) == 3 and m.isascii() and m.isalpha():
+        return True
+    if m.isascii() and m.isalpha():
+        return m.lower() in ("kr", "rs")
+    return (len(m) in (2, 3) and unicodedata.category(m[-1]) == "Sc"
+            and m[:-1].isascii() and m[:-1].isalpha())
+
+
+def _amount_shape(cell: str) -> tuple[str | None, bool]:
+    """(number core, is negative) for a well-formed money cell, else (None, False)."""
+    if not isinstance(cell, str):
+        return None, False
+    t = cell.strip()
+    if len(t) > _MAX_CELL:
+        return None, False
+    if len(t) >= 2 and t[0] == t[-1] and t[0] in "\"'":  # one matching pair of outer quotes
+        t = t[1:-1].strip()
+    t = t.replace("\u2212", "-")
+    t = _RS_TRAIL.sub("Rs", _RS_LEAD.sub("Rs ", t))
+    if not t or t[0] in "=@" or _SCI.search(t):
+        return None, False
+    cr = False
+    found = 0
+    while True:  # at most one trailing CR, DR, DB or D; a repeated or mixed suffix is unreadable
+        if _CR.search(t):
+            t, cr = _CR.sub("", t).strip(), True
+        elif _DR.search(t):
+            t = _DR.sub("", t).strip()
+        else:
+            break
+        found += 1
+        if found > 1:
+            return None, False
+    neg = cr
+    if t.startswith("(") and t.endswith(")"):
+        t, neg = t[1:-1].strip(), True
+    t = _SPACE_GROUPS.sub(lambda g: re.sub(r"[ \u00A0\u202F]", "", g.group(1)), t)
+    t = _APOS_GROUPS.sub(lambda g: re.sub(r"['’]", "", g.group(1)), t)
+    m = _SHAPE.fullmatch(t)
+    if not m:
+        return None, False
+    s1, m1, s2, core, s3, m2, s4 = m.groups()
+    signs = [x for x in (s1, s2, s3, s4) if x]
+    markers = [x for x in (m1, m2) if x]
+    if len(signs) > 1 or len(markers) > 1 or not all(_is_marker(x) for x in markers):
+        return None, False
+    if re.search(r"[.,]{2}", core):
+        return None, False
+    if core.endswith(".") and "." in core[:-1]:  # '5.' or '1,234.': a trailing point, no other dot
+        return None, False
+    # a trailing '.' stays on the core; to_number allows it in dot style only
+    return core, neg or "-" in signs
+
+
+def _grouping_ok(core: str, decimal: str) -> bool:
+    """Right thousands grouping for the column's decimal style, and at most one decimal mark."""
+    thousands = "," if decimal == "." else "."
+    if core.count(decimal) > 1:
+        return False
+    whole, _, frac = core.partition(decimal)
+    if thousands in frac:
+        return False
+    return thousands not in whole or bool(_THOUSANDS[thousands].fullmatch(whole))
+
+
 def to_number(s: pd.Series, strict: bool = False) -> pd.Series:
     """Parse money strings to floats: '$1,234.56', '(12.00)', '-12', '12.00 CR', '1234.56-',
     '€-5,00', '-1.234,56', 'USD 12.50'.
+
+    A cell must be a well-formed amount, otherwise it is NaN (and shows as an unreadable amount):
+    [sign] [marker] [sign] digits [sign] [marker] [sign], with at most one sign (+ or -) and at most
+    one marker, on one side only. A marker is a currency symbol ($, €, £) or exactly 3 ASCII
+    letters (USD, EUR). Digits may hold ',' and '.' but never two in a row. A trailing 'CR' or
+    wrapping parentheses mean negative (an unmatched parenthesis is unreadable). A trailing 'DR'
+    is allowed and ignored (it does not change the sign), as are 'DB' and 'D' (one suffix only: 'DR DR'
+    and CR with any D suffix are unreadable). A single
+    space, no-break space or narrow no-break space may separate thousands ('1 234,56'), only in
+    groups of exactly 3 digits after 1 to 3 leading digits. Scientific notation
+    ('1e5'), formulas (a leading '=' or '@'), and letters mixed into the digits ('0x10', '12abc34')
+    are unreadable. Thousands groups must be exactly 3 digits ('1,23,4.56' is unreadable).
+    An apostrophe (' or U+2019) may separate thousands in correct groups ("1'234.50"). A marker may
+    also be 1 to 2 letters plus a symbol (US$, C$) or the words kr and Rs / Rs. ('Rs. 500'). One pair
+    of surrounding quotes is stripped. A trailing decimal point is allowed in dot style ('5.',
+    '1,234.') but unreadable in a comma-style column. A cell over 64 characters is unreadable.
 
     The decimal convention is decided ONCE per column, from the whole column:
       - dot evidence: a cell ends in '.' + 1 or 2 digits ('12.50', '1,234.5'), or has repeated
@@ -181,20 +288,19 @@ def to_number(s: pd.Series, strict: bool = False) -> pd.Series:
       digits): ambiguous, since it could be a European thousands value. A cell that would read as
       a 3-digit decimal under the column's own style (for example '1.234' beside '12.50', or
       '1,234' beside '5,00') also counts as mixed.
-    Currency symbols, letters and spaces are ignored. A negative is a leading or trailing '-',
-    parentheses, or a 'CR' suffix.
+    Once the style is known, a cell with a misplaced thousands mark or a second decimal mark is NaN.
+    A negative is a leading or trailing '-', parentheses, or a 'CR' suffix.
 
     strict=False (detection, guessing, counting): never raises; mixed and ambiguous columns fall
     back to dot style. strict=True (normalize): raises AmountFormatError on mixed or ambiguous.
     """
     txt = s.astype(str).str.strip()
-    negative = (txt.str.startswith("(") & txt.str.endswith(")")) | txt.str.upper().str.endswith("CR")
-    body = txt.str.replace("\u2212", "-", regex=False).str.replace(r"[^\d.,\-]", "", regex=True)
-    lead, trail = body.str.startswith("-"), body.str.endswith("-")
-    negative |= lead | trail
-    core = body.str.replace(r"^-|-$", "", regex=True)
-    valid = core.str.fullmatch(r"[.,]?\d[\d.,]*") & ~(lead & trail)
-    valid &= ~txt.str.contains(r"\d\s*[eE]\s*[+\-]?\d")  # 1e30: scientific notation is not money
+    parsed = [_amount_shape(c) for c in txt]
+    core = pd.Series([c if c is not None else "" for c, _ in parsed], index=txt.index, dtype=object)
+    trail = core.str.endswith(".")  # trailing decimal point: valid in dot style only
+    core = core.str.replace(r"\.$", "", regex=True)
+    negative = pd.Series([n for _, n in parsed], index=txt.index, dtype=bool)
+    valid = pd.Series([c is not None for c, _ in parsed], index=txt.index, dtype=bool)
 
     dot_ev = valid & (core.str.contains(_DOT_END) | core.str.fullmatch(r"\d{1,3}(,\d{3}){2,}"))
     comma_ev = valid & (core.str.contains(_COMMA_END) | core.str.fullmatch(r"\d{1,3}(\.\d{3}){2,}"))
@@ -240,7 +346,9 @@ def to_number(s: pd.Series, strict: bool = False) -> pd.Series:
 
     thousands = "," if decimal == "." else "."
     plain = core.str.replace(thousands, "", regex=False).str.replace(decimal, ".", regex=False)
-    nums = pd.to_numeric(plain.where(valid), errors="coerce")
+    grouped = pd.Series([v and _grouping_ok(c, decimal) and not (t and decimal == ",")
+                         for v, c, t in zip(valid, core, trail)], index=txt.index, dtype=bool)
+    nums = pd.to_numeric(plain.where(grouped), errors="coerce")
     nums = nums.where(nums.abs() <= MAX_AMOUNT)  # absurd amounts read as unreadable
     return nums.where(~negative, -nums.abs()).astype(float)
 
