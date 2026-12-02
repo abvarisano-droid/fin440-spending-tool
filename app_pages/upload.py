@@ -133,6 +133,11 @@ if raw is not None:
                      "Check the Date, Description and Amount columns above, then press Load again.")
             st.stop()
         if tx.empty:
+            all_bad = ingest.all_unreadable_message(
+                ingest.skip_report(raw, mapping, purchases_negative, dayfirst), len(raw))
+            if all_bad:
+                st.error(all_bad)
+                st.stop()
             st.error("No purchases found with these settings. Try flipping 'Purchases show up as' above, "
                      "then press Load again.")
             st.stop()

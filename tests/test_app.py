@@ -347,6 +347,49 @@ def test_upload_mixed_date_orders_show_an_error():
     assert any("mix day-first and month-first" in e.value for e in at.error)
 
 
+def test_upload_all_unreadable_says_so_and_names_the_bad_rows():
+    csv = (b"Date,Description,Amount\n01/05/2026,COFFEE,abc\n01/06/2026,LUNCH,0x10\n"
+           b"not a date,GAS,-9.00\n01/08/2026,BOOKS,12.50 FEE\n01/09/2026,TAXI,[x](http://e.co)\n")
+    at = _upload_and_load(csv)
+    at.button(key="load_btn").click().run()
+    assert not at.exception
+    assert not any("No purchases found" in e.value for e in at.error)
+    msgs = [e.value for e in at.error]
+    assert len(msgs) == 1
+    msg = msgs[0]
+    assert "None of the 5 rows could be read" in msg
+    assert "row 2: amount 'abc'" in msg and "row 3: amount '0x10'" in msg and "row 4: date 'not a date'" in msg
+    assert "row 5" not in msg  # only the first few rows are named
+    assert not at.success
+    assert "transactions" not in at.session_state
+
+
+def test_upload_all_unreadable_escapes_the_cell_text():
+    csv = b"Date,Description,Amount\n01/05/2026,A,[x](http://e.co)\n"
+    at = _upload_and_load(csv)
+    at.button(key="load_btn").click().run()
+    msg = at.error[0].value
+    assert "\\[x\\]\\(http\\://e.co\\)" in msg and "[x](http" not in msg
+
+
+def test_upload_all_credits_keeps_the_no_purchases_message():
+    csv = b"Date,Description,Amount\n01/05/2026,REFUND,12.00\n01/06/2026,DEPOSIT,40.00\n"
+    at = _upload_and_load(csv)
+    at.radio(key="map_sign").set_value("Negative numbers").run()
+    at.button(key="load_btn").click().run()
+    assert [e.value for e in at.error] == [
+        "No purchases found with these settings. Try flipping 'Purchases show up as' above, "
+        "then press Load again."]
+
+
+def test_upload_one_unreadable_among_credits_keeps_the_no_purchases_message():
+    csv = b"Date,Description,Amount\n01/05/2026,REFUND,12.00\n01/06/2026,JUNK,abc\n"
+    at = _upload_and_load(csv)
+    at.radio(key="map_sign").set_value("Negative numbers").run()
+    at.button(key="load_btn").click().run()
+    assert [e.value for e in at.error][0].startswith("No purchases found")
+
+
 def test_upload_non_csv_gets_a_plain_message():
     at = AppTest.from_file("../streamlit_app.py", default_timeout=60).run()
     # pretty-printed JSON: pandas fails with "Expected 1 fields in line 3, saw 2"
