@@ -932,7 +932,7 @@ button[data-variant="pills"]:active,
 }
 
 /* Swipe hints under wide tables are for phones only: desktop tables fit. */
-@media (min-width: 641px) {
+@media (min-width: 640.02px) {
   [class*="st-key-swipe_hint"] {
     display: none !important;
   }
