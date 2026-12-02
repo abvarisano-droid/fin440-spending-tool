@@ -148,6 +148,16 @@ def test_bad_multi_char_markers_are_nan(cell):
     assert math.isnan(_num(cell, "12.50")[0])
 
 
+# dotted local words (kr., Rs.) read as their number, whatever the case of the word
+@pytest.mark.parametrize("cell,want", [
+    ("kr. 5", 5.0), ("5 kr.", 5.0), ("KR. 5", 5.0), ("5 KR.", 5.0),
+    ("Rs. 500", 500.0), ("500 Rs.", 500.0), ("RS. 500", 500.0), ("500 rs.", 500.0),
+    ("kr. -5", -5.0),
+])
+def test_dotted_local_words_keep_their_number(cell, want):
+    assert _num(cell, "12.50")[0] == pytest.approx(want)
+
+
 # literal quotes: one matching pair is stripped
 @pytest.mark.parametrize("cell,want", [
     ('"12.50"', 12.5), ("'12.50'", 12.5), ('"(45.00)"', -45.0), ('  "12.50"  ', 12.5),

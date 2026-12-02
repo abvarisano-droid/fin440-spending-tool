@@ -235,7 +235,7 @@ def _amount_shape(cell: str) -> tuple[str | None, bool]:
     if len(t) >= 2 and t[0] == t[-1] and t[0] in "\"'":  # one matching pair of outer quotes
         t = t[1:-1].strip()
     t = t.replace("\u2212", "-")
-    t = _RS_TRAIL.sub("Rs", _RS_LEAD.sub("Rs ", t))
+    t = _RS_TRAIL.sub(r"\1", _RS_LEAD.sub(r"\1 ", t))  # keep the matched word: kr. stays kr
     if not t or t[0] in "=@" or _SCI.search(t):
         return None, False
     cr = False
