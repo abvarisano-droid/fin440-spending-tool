@@ -78,16 +78,22 @@ with ui.section("proof_download", border=False):
 with st.expander("How AI built this, and how we kept it honest", key="proof_process"):
     st.markdown(
         """
-**Who did what.** Three AI agents with separate jobs and separate files, coordinated by a written
+**Who did what.** AI agents with separate jobs and separate files, coordinated by a written
 rulebook (`AGENTS.md`) and an append-only log (`HANDOFF.md`):
 - **Builder (Claude Code):** app logic, math engines and tests.
-- **Designer (Grok):** the look: design system, theme, CSS and chart helpers.
-- **Auditor:** a separate, read-only Claude session reviews each phase and doesn't fix, so nobody
-  grades their own work. Grok also audited some of the builder's earlier phases.
+- **Designer:** Grok designed the first versions (the look: design system, theme, CSS and chart
+  helpers). Claude Code covered the designer role while Grok was out, from 18 November, and did
+  most of the later design.
+- **Auditors:** separate, read-only reviews of each phase that don't fix anything, so nobody grades
+  their own work. Grok also audited some of the builder's earlier phases.
+- **December:** an agent team (a lead, a project manager agent, worker agents, and a read-only
+  strategist that audits plans and finished work) did the QA fixes, upload robustness,
+  categorisation work and the finish.
+- **People:** Ashton and the group made the scope and ship calls.
 
-**How each number was verified.** Every engine has hand-worked tests with expected values computed
-outside the code (Excel `FV`, hand formulas, brute-force loops). Each phase was then re-checked
-independently by the auditor, and this page re-runs the key checks live on your data.
+**How the numbers are checked.** Every engine has tests with expected values worked by hand outside
+the code (Excel `FV`, hand formulas, brute-force loops). Audits re-check the math by hand, and this
+page re-runs the key checks live on your data.
 
 **What the audits caught** (all fixed before shipping):
 - The Roth cap ignored the age-50 catch-up contribution.

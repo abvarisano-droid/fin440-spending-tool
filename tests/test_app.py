@@ -205,6 +205,31 @@ def test_proof_says_so_when_every_purchase_is_ignored():
     assert any("No purchases left to check" in w.value for w in at.warning)
 
 
+def _all_text(at):
+    return " ".join(m.value for m in list(at.markdown) + list(at.caption))
+
+
+def test_upload_says_only_fund_prices_come_from_yahoo():
+    at = AppTest.from_file("../streamlit_app.py", default_timeout=60).run()
+    text = _all_text(at)
+    assert "downloads fund prices from Yahoo Finance" in text
+    assert "Treasury" not in text
+
+
+def test_proof_process_describes_the_real_team_and_no_blanket_claim():
+    at = _loaded()
+    at.switch_page("app_pages/proof.py").run()
+    text = _all_text(at)
+    assert "Grok designed the first versions" in text
+    assert "Claude Code covered the designer role" in text
+    assert "agent team" in text
+    assert "strategist" in text
+    assert "What the audits caught" in text
+    assert "What AI did not decide" in text
+    assert "every number was verified" not in text
+    assert "worked by hand" in text
+
+
 def test_no_course_line_under_titles_and_links_on_proof():
     at = _loaded()
     for page in ("app_pages/spending.py", "app_pages/shadow.py", "app_pages/roth.py"):
@@ -425,3 +450,23 @@ def test_roth_has_no_example_note_with_spending_loaded():
     at = _loaded()
     at.switch_page("app_pages/roth.py").run()
     assert not any(NO_SPENDING_NOTE in i.value for i in at.info)
+
+
+def test_playground_xirr_cell_never_shows_zero_for_none(monkeypatch):
+    # XIRR is None when it can't be computed; the table must say so, not show a 0.0% stand-in.
+    import pandas as pd
+    import core.prices as prices
+    import core.shadow as shadow
+
+    def fake_prices(ticker, start):
+        return pd.Series(100.0 + pd.RangeIndex(0, 2000).to_numpy() * 0.01,
+                         index=pd.bdate_range(start, periods=2000), dtype=float)
+
+    monkeypatch.setattr(prices, "fetch_adjusted_close", fake_prices)
+    monkeypatch.setattr(prices, "fetch_history", lambda ticker, years: fake_prices(ticker, pd.Timestamp.today() - pd.DateOffset(years=years)))
+    monkeypatch.setattr(shadow, "xirr", lambda flows: None)
+    at = AppTest.from_file("../streamlit_app.py", default_timeout=90).run()
+    at.switch_page("app_pages/playground.py").run()
+    assert not at.exception and not at.error, [e.value for e in at.error]
+    table = at.dataframe[0].value
+    assert list(table["Per year (XIRR)"]) == ["can't compute"] * len(table)
