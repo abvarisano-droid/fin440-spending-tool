@@ -116,6 +116,7 @@ def run_checks(tx_all: pd.DataFrame, spend: pd.DataFrame, voo: pd.Series, sample
     d = ROTH_DEFAULTS
     n = (d["retirement_age"] - d["current_age"]) * 12
     r = d["rate"] / 12
+    span = f"{d['current_age']} to {d['retirement_age']} at {d['rate'] * 100:g}% APR"  # from the defaults
     free = run_free_checks()  # the Roth and Monte Carlo checks, which need no file
     checks.extend(free[:2])
     if disc_monthly:
@@ -123,8 +124,8 @@ def run_checks(tx_all: pd.DataFrame, spend: pd.DataFrame, voo: pd.Series, sample
                                                  enforce_limit=False).iloc[-1]["balance"])
         checks.append(Check("Roth: redirected discretionary spending vs the annuity formula", app_redirect,
                             disc_monthly * ((1 + r) ** n - 1) / r, 0.005,
-                            f"Your discretionary average (${disc_monthly:,.2f}/month) put into the Roth from 21 "
-                            f"to 65 at 7% APR, closed form typed out here. Uncapped, so it matches the Roth "
+                            f"Your discretionary average (${disc_monthly:,.2f}/month) put into the Roth from "
+                            f"{span}, closed form typed out here. Uncapped, so it matches the Roth "
                             f"page only while that amount is under the IRA limit (${tvm.IRA_LIMIT_2026 / 12:,.2f}/month)."))
 
     if disc_monthly and disc_total:
@@ -135,7 +136,7 @@ def run_checks(tx_all: pd.DataFrame, spend: pd.DataFrame, voo: pd.Series, sample
         checks.append(Check("Roth: suggested plan (your spending as the start, plus the suggestion) vs the formula",
                             app_sugg, pv * (1 + r) ** n + sg.monthly * ((1 + r) ** n - 1) / r, 0.005,
                             f"Start ${pv:,.2f} (your discretionary total) plus the suggested ${sg.monthly:,.0f}/month "
-                            f"({sg.share:.0%} of ${disc_monthly:,.2f}, {sg.tier} tier), 21 to 65 at 7% APR: "
+                            f"({sg.share:.0%} of ${disc_monthly:,.2f}, {sg.tier} tier), {span}: "
                             f"PV(1+r)^n + PMT((1+r)^n - 1)/r, typed out here."))
 
     checks.append(free[2])
@@ -218,6 +219,7 @@ def build_workbook(spend: pd.DataFrame, voo: pd.Series, app: dict) -> bytes:
         if app.get(key) is None:  # never guess an app number: a made-up value could show a false PASS
             raise ValueError(f"build_workbook needs the app's {key}; it is missing")
     redirect_ran = app.get("redirect") is not None  # None = that live check did not run
+    wants_ran = not spend.empty  # no wants spending: $0 vs $0 would pass without checking anything
     if redirect_ran and app.get("wants_monthly") is None:
         raise ValueError("build_workbook needs the app's wants_monthly when it is given a redirect")
     rows_data = []  # (spent on, amount, bought on, close): dates and amounts only, never text
@@ -391,8 +393,8 @@ def build_workbook(spend: pd.DataFrame, voo: pd.Series, app: dict) -> bytes:
     ]
     ran_note = "App: 1 = the app ran this check, 0 = it did not (the check then reads NOT RUN, never PASS)"
     ran_flags = [  # 1 = the app ran the check and gave its number; 0 = it did not
-        ("Ran: wants total", 1, ran_note, "App_WantsTotal_Ran"),
-        ("Ran: shadow value", 1, ran_note, "App_Shadow_Ran"),
+        ("Ran: wants total", 1 if wants_ran else 0, ran_note, "App_WantsTotal_Ran"),
+        ("Ran: shadow value", 1 if wants_ran else 0, ran_note, "App_Shadow_Ran"),
         ("Ran: Roth balance", 1, ran_note, "App_RothFV_Ran"),
         ("Ran: Roth if wants went in instead", 1 if redirect_ran else 0, ran_note, "App_Redirect_Ran"),
     ]
@@ -555,8 +557,12 @@ def build_workbook(spend: pd.DataFrame, voo: pd.Series, app: dict) -> bytes:
         chk.row_dimensions[i].height = 56 if i == 5 else 42
     n_checks = len(checks_rows)
     c_last = 3 + n_checks
-    # the reasons of the checks that say NOT RUN, joined; the Summary banner quotes this cell
-    parts = "&".join(f'IF(H{r}="NOT RUN",I{r}&", ","")' for r in range(4, c_last + 1))
+    # the reasons of the checks that say NOT RUN, joined, each distinct reason once; the Summary banner
+    # quotes this cell. A row skips its reason when an earlier NOT RUN row already gave the same one.
+    parts = "&".join(
+        f'IF(H{r}="NOT RUN",I{r}&", ","")' if r == 4 else
+        f'IF(AND(H{r}="NOT RUN",COUNTIFS(H$4:H{r - 1},"NOT RUN",I$4:I{r - 1},I{r})=0),I{r}&", ","")'
+        for r in range(4, c_last + 1))
     put(chk, f"A{c_last + 2}", "Checks not run", font=f_bold)
     put(chk, f"B{c_last + 2}", f'=IF(COUNTIF(H4:H{c_last},"NOT RUN")=0,"",LEFT({parts},LEN({parts})-2))', align=wrap)
     widths(chk, {"A": 28, "B": 58, "C": 24, "D": 18, "E": 18, "F": 12, "G": 14, "H": 13, "I": 26})

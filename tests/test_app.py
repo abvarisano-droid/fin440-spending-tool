@@ -775,3 +775,34 @@ def test_workbook_marks_the_redirect_check_not_run_when_there_is_no_wants_spendi
     assert not at.exception, at.exception
     assert seen["app"]["redirect"] is None
     assert _named_value(seen["wb"], "App_Redirect_Ran") == 0
+
+
+def test_workbook_from_an_upload_with_only_needs_marks_wants_total_shadow_and_redirect_not_run(monkeypatch):
+    import pandas as pd
+    seen = _spy_on_build_workbook(monkeypatch)
+    at = _loaded()
+    rows = [("2026-01-05", "FICTIONAL MARKET", 82.10, "Groceries"), ("2026-01-19", "FICTIONAL FUEL", 41.00, "Gas"),
+            ("2026-02-03", "FICTIONAL MARKET", 77.45, "Groceries"), ("2026-02-21", "FICTIONAL FUEL", 38.60, "Gas")]
+    tx = at.session_state["transactions"].iloc[:0].copy()
+    tx = pd.concat([tx, pd.DataFrame(rows, columns=["date", "description", "amount", "category"])], ignore_index=True)
+    tx["date"] = pd.to_datetime(tx["date"])
+    tx["discretionary"], tx["ignored"], tx["not_want"] = False, False, False
+    at.session_state["transactions"] = tx
+    at.session_state["is_builtin_sample"] = False
+    at.switch_page("app_pages/proof.py").run()
+    assert not at.exception, at.exception
+    assert seen["app"]["redirect"] is None and seen["app"]["wants_total"] == 0
+    wb = seen["wb"]
+    ran = {nm: _named_value(wb, nm) for nm in
+           ("App_WantsTotal_Ran", "App_Shadow_Ran", "App_RothFV_Ran", "App_Redirect_Ran")}
+    assert ran == {"App_WantsTotal_Ran": 0, "App_Shadow_Ran": 0, "App_RothFV_Ran": 1, "App_Redirect_Ran": 0}
+    assert wb["Checks"]["I4"].value == wb["Checks"]["I5"].value == wb["Checks"]["I8"].value == "needs wants spending"
+
+
+def test_the_sample_workbook_still_has_every_check_run(monkeypatch):
+    seen = _spy_on_build_workbook(monkeypatch)
+    at = _loaded()
+    at.switch_page("app_pages/proof.py").run()
+    assert not at.exception
+    assert all(_named_value(seen["wb"], nm) == 1 for nm in
+               ("App_WantsTotal_Ran", "App_Shadow_Ran", "App_RothFV_Ran", "App_Redirect_Ran"))

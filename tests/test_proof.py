@@ -582,6 +582,51 @@ def test_a_none_redirect_means_not_run_not_zero():
     assert _named_cell(wb, "App_Redirect").value == "n/a"  # never a made-up 0
 
 
+# ---------- no wants spending at all: three checks are not run ----------
+
+def _wb_empty_wants():
+    """What the Proof page passes when there is no wants spending: an empty frame, no redirect."""
+    voo = _prices(1)
+    app = dict(shadow_value=0.0, roth_fv=_recompute(_spend(), voo)["closed"], wants_total=0.0,
+               redirect=None, wants_monthly=None)
+    return load_workbook(io.BytesIO(proof.build_workbook(_spend().iloc[0:0], voo, app)))
+
+
+def test_an_empty_wants_frame_marks_checks_one_two_and_five_not_run():
+    wb = _wb_empty_wants()
+    flags = {nm: _named_cell(wb, nm).value for nm in
+             ("App_WantsTotal_Ran", "App_Shadow_Ran", "App_RothFV_Ran", "App_Redirect_Ran")}
+    assert flags == {"App_WantsTotal_Ran": 0, "App_Shadow_Ran": 0, "App_RothFV_Ran": 1, "App_Redirect_Ran": 0}
+    ch = wb["Checks"]
+    for row, flag in ((4, "App_WantsTotal_Ran"), (5, "App_Shadow_Ran"), (8, "App_Redirect_Ran")):
+        assert ch[f"H{row}"].value.startswith(f'=IF({flag}=0,"NOT RUN",'), row
+        assert ch[f"I{row}"].value == "needs wants spending", row
+    assert ch["H6"].value.startswith('=IF(App_RothFV_Ran=0,"NOT RUN",')  # runs: its flag is 1
+    assert ch["H7"].value.startswith("=IFERROR(IF(ABS(G7)")  # the loop check has no flag and always runs
+
+
+def test_the_banner_lists_each_not_run_reason_once():
+    wb = _wb_empty_wants()
+    ch = wb["Checks"]
+    helper = ch["B10"].value  # joins the reasons of the NOT RUN checks
+    assert helper.count("COUNTIFS(") == 8  # rows 5 to 8 (the joined text appears twice, for LEFT and LEN)
+    assert 'COUNTIFS(H$4:H4,"NOT RUN",I$4:I4,I5)=0' in helper
+    assert 'COUNTIFS(H$4:H7,"NOT RUN",I$4:I7,I8)=0' in helper
+    banner = wb["Summary"]["A4"].value
+    assert 'COUNTIF(Checks!$H$4:$H$8,"NOT RUN")&" not run: "&Checks!$B$10' in banner  # count stays per check
+
+
+def test_how_texts_are_built_from_the_roth_defaults(monkeypatch):
+    monkeypatch.setitem(proof.ROTH_DEFAULTS, "current_age", 25)
+    monkeypatch.setitem(proof.ROTH_DEFAULTS, "retirement_age", 60)
+    monkeypatch.setitem(proof.ROTH_DEFAULTS, "rate", 0.05)
+    spend = _spend()
+    checks = proof.run_checks(spend, spend, _prices(1), disc_monthly=150.0, disc_total=900.0)
+    for prefix in ("Roth: redirected", "Roth: suggested"):
+        how = next(c.how for c in checks if c.name.startswith(prefix))
+        assert "25 to 60 at 5% APR" in how and "21 to 65" not in how and "7%" not in how, how
+
+
 # ---------- text built from the defaults, build line without a version ----------
 
 def test_redirect_source_text_comes_from_roth_defaults(monkeypatch):
