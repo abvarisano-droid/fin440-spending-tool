@@ -299,7 +299,12 @@ def test_chart_polish_titles_gridlines_font_and_last_labels():
     assert r["J5"].value == "=StartAge" and r["J49"].value == "=J48+1" and r["J50"].value is None
     assert r["K49"].value == "=D532" and r["K5"].value == "=StartBalance"
     for x in shadow:
-        assert x.count("<dLbl>") == 2 and '<showVal val="1"' in x  # last point of each series
+        # the two end values are too close to label on the lines (a label always sat on a line end),
+        # so the chart has no data labels and the Summary sheet carries a note under it instead
+        assert "<dLbl>" not in x and "<dLbls>" not in x
+    note = [c.value for row in wb["Summary"].iter_rows(min_row=20) for c in row
+            if isinstance(c.value, str) and c.value.startswith("=") and "Shadow!G" in c.value]
+    assert len(note) == 1 and "Shadow!H" in note[0] and "TEXT(" in note[0]
 
 
 def test_alignment_widths_and_inputs_dates():

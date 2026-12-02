@@ -185,7 +185,6 @@ def build_workbook(spend: pd.DataFrame, voo: pd.Series, app: dict) -> bytes:
     from openpyxl import Workbook
     from openpyxl.chart import LineChart, Reference
     from openpyxl.chart.axis import DateAxis
-    from openpyxl.chart.label import DataLabel, DataLabelList
     from openpyxl.chart.shapes import GraphicalProperties
     from openpyxl.chart.text import RichText, Text
     from openpyxl.chart.title import Title
@@ -290,14 +289,6 @@ def build_workbook(spend: pd.DataFrame, voo: pd.Series, app: dict) -> bytes:
         ch.legend.txPr = _font(900)[1]
         ch.width, ch.height = width, height
 
-    def last_point_label(series, n, pos):
-        """A data label on the final point only, so the two lines' end values can be read."""
-        cp, rich = _font(900, bold=True)
-        lbl = DataLabel(idx=n - 1, numFmt='"$"#,##0.00', dLblPos=pos, showVal=True, showSerName=False,
-                        showCatName=False, showLegendKey=False, showPercent=False, txPr=rich)
-        series.dLbls = DataLabelList(dLbl=[lbl], showVal=False, showSerName=False, showCatName=False,
-                                     showLegendKey=False, showPercent=False)
-
     def roth_chart(width, height):
         rc = LineChart()
         rc.add_data(Reference(roth, min_col=11, max_col=12, min_row=4, max_row=5 + years), titles_from_data=True)
@@ -315,12 +306,8 @@ def build_workbook(spend: pd.DataFrame, voo: pd.Series, app: dict) -> bytes:
         sc.set_categories(Reference(shadow, min_col=1, min_row=2, max_row=last))
         style_line(sc.series[0], grey, dashed=True)
         style_line(sc.series[1], teal)
-        put_in = sum(r_[1] for r_ in rows_data)
-        worth_then = sum(r_[1] / r_[3] for r_ in rows_data) * rows_data[-1][3]
-        # the higher end value is labelled above its point and the lower one to the right of its
-        # point, so the two labels sit apart and clear of the lines
-        last_point_label(sc.series[0], len(rows_data), "t" if put_in >= worth_then else "r")
-        last_point_label(sc.series[1], len(rows_data), "r" if put_in >= worth_then else "t")
+        # no data labels: the two end values are within a few dollars, so any label sat on a line end.
+        # The Summary sheet states them in a note under the chart instead.
         sc.x_axis = DateAxis(crossAx=100)
         sc.x_axis.number_format = "mmm yy"
         sc.x_axis.majorTimeUnit = "months"
@@ -558,6 +545,10 @@ def build_workbook(spend: pd.DataFrame, voo: pd.Series, app: dict) -> bytes:
     sums.add_chart(roth_chart(16.5, 9.0), f"A{chart_row}")
     if rows_data:
         sums.add_chart(shadow_chart(15.0, 9.0), f"C{chart_row}")
+        # the two end values, under the right-hand chart (a data label would sit on the lines)
+        put(sums, f"C{chart_row + 18}",
+            f'="Ends at: money put in "&TEXT(Shadow!G{last},"$#,##0.00")&", worth "&TEXT(Shadow!H{last},"$#,##0.00")',
+            font=f_note)
     print_setup(sums, "6:6", f"A1:G{chart_row + 19}")
     green = dict(fill=PatternFill("solid", bgColor="C6EFCE", fgColor="C6EFCE"), font=Font(color="006100", bold=True))
     red = dict(fill=PatternFill("solid", bgColor="FFC7CE", fgColor="FFC7CE"), font=Font(color="9C0006", bold=True))

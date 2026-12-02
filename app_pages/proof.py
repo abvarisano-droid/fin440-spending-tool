@@ -44,8 +44,10 @@ def show_checks(checks, verdict, after, caption):
 existing = get_transactions()
 if existing is None or existing.empty:
     # No file and no sample: run only the checks that need none, and say what the rest need.
+    d = proof.ROTH_DEFAULTS
     show_checks(proof.run_free_checks(), "checks that need no file pass", ".",
-                "These use the example Roth inputs ($200 a month, ages 21 to 65, 7%), so they need no "
+                f"These use the example Roth inputs (\\${d['monthly']:,.0f} a month, ages "
+                f"{d['current_age']} to {d['retirement_age']}, {d['rate'] * 100:g}%), so they need no "
                 "file and no prices.")
     st.info("The spending, shadow and redirected-wants checks and the Excel workbook need a file or the "
             "sample data.")

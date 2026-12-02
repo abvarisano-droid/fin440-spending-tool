@@ -707,6 +707,19 @@ def test_no_data_proof_runs_the_checks_that_need_no_file():
     assert not at.get("download_button")
 
 
+def test_no_data_proof_caption_is_built_from_roth_defaults(monkeypatch):
+    from core import proof
+    monkeypatch.setitem(proof.ROTH_DEFAULTS, "monthly", 250.0)
+    monkeypatch.setitem(proof.ROTH_DEFAULTS, "current_age", 25)
+    monkeypatch.setitem(proof.ROTH_DEFAULTS, "retirement_age", 60)
+    monkeypatch.setitem(proof.ROTH_DEFAULTS, "rate", 0.05)
+    at = _no_data_app()
+    at.switch_page("app_pages/proof.py").run()
+    assert not at.exception
+    caption = " ".join(c.value for c in at.caption if "example Roth inputs" in c.value)
+    assert "\\$250 a month, ages 25 to 60, 5%" in caption
+
+
 def test_proof_with_the_sample_still_shows_eight_of_eight():
     at = _loaded()
     at.switch_page("app_pages/proof.py").run()
