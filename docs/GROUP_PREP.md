@@ -153,7 +153,9 @@ engines and tests are still in the repo.)
   Carlo mean vs the closed form within 3 standard errors.
 - Each check reports pass or fail with both numbers. The money checks use a half-cent tolerance. The Monte
   Carlo tolerance is 3 standard errors, about $26,415 on the sample, and the gap is $1,780 (-$1,779.75).
-- **The Monte Carlo row compares two of the app's own engines,** and the page says so.
+- **The Monte Carlo row compares two of the app's own engines,** and the page says so. It uses a fixed
+  seed (0) so the check is deterministic and repeatable; with other seeds the mean usually, but not
+  always, lands within 3 standard errors, because the outcomes are very right-skewed.
 - *Q: Is every number live-checked?* No, and the page says so. XIRR, the BND and SCHD portfolios and the
   Monte Carlo percentiles are not in the live checks. They were recomputed by hand in the final audit.
 - The Excel workbook uses live formulas. We recalculated it in Excel on Nov 18 and 19 and every

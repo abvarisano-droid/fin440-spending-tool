@@ -1,7 +1,7 @@
 import altair as alt
 import streamlit as st
 
-from core import cancel, edits, ui
+from core import cancel, edits, ingest, ui
 from core.categorize import ALL_CATEGORIES, NON_SPEND
 from core.state import (get_transactions, require_transactions, set_transactions, set_wants_map,
                         spending_only, wants_map)
@@ -130,7 +130,7 @@ if subs:
         pick = st.selectbox("Subscription to cancel", subs, key="cancel_pick")
         amount, charged = cancel.last_charge(df, pick)
         paid = df.loc[df["description"] == pick, "amount"].sum()
-        st.caption(f":material/receipt_long: You paid {pick} \\${paid:,.2f} over {months} month(s) in this file. "
+        st.caption(f":material/receipt_long: You paid {ingest.cell_preview(pick)} \\${paid:,.2f} over {months} month(s) in this file. "
                    "Can't find a cancel button? Copy this email (top-right icon), fill in your name, and "
                    "send it to their support address.")
         st.code(cancel.cancel_email(pick, amount, charged), language=None, wrap_lines=True)

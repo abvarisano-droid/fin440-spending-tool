@@ -226,7 +226,9 @@ What each check does, and what it does not.
    - the redirected-wants Roth balance vs. the annuity formula;
    - the suggested plan (your spending as the start, plus the suggestion) vs. PV plus annuity;
    - the Monte Carlo mean vs. the closed form, within 3 standard errors. This one compares two of the
-     app's own engines, and the page says so.
+     app's own engines, and the page says so. It uses a fixed seed (0) so the check is deterministic and
+     repeatable; with other seeds the mean usually, but not always, lands within 3 standard errors,
+     because the outcomes are very right-skewed.
 
    Each check has a half-cent tolerance, except the Monte Carlo row (3 standard errors). What the page
    does **not** check live: XIRR, the BND and SCHD portfolios, and the Monte Carlo percentiles. The page
