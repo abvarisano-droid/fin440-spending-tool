@@ -14,7 +14,27 @@ FUND_CHOICES = ["VOO", "QQQ", "BND", pg.MIX]    # 60/40 comes last, like the Pla
 ROTH_AGE, ROTH_RETIRE = 21, 65                  # the Roth page's default ages
 ROTH_RATE = pg.TYPICAL                          # 7%, the Roth page's default return (assumed, not promised)
 
-TRUST_LINE = ("Your file is kept in this session's memory on the server and is never saved. Only fund tickers "
+# st.video cannot set playsinline (an iPhone would open the loop full screen), so this small script sets it
+# and keeps the loop muted and playing. It only touches the video inside the Home demo frame.
+PLAYSINLINE_JS = """<script>
+(function () {
+  var still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function fix() {
+    var v = document.querySelector('.st-key-home_media video');
+    if (!v || v.dataset.inline) return;
+    v.dataset.inline = '1';
+    v.setAttribute('playsinline', '');
+    v.playsInline = true; v.muted = true; v.loop = true;
+    if (still) { v.autoplay = false; v.pause(); return; }   // reduced motion shows the still instead
+    v.autoplay = true;
+    var p = v.play(); if (p && p.catch) p.catch(function () {});
+  }
+  fix();
+  new MutationObserver(fix).observe(document.body, {childList: true, subtree: true});
+})();
+</script>"""
+
+TRUST_LINE =("Your file is kept in this session's memory on the server and is never saved. Only fund tickers "
               "and dates go to Yahoo Finance for prices. Fonts load from Google Fonts.")
 DISCLAIMER = ("A FIN 440 class project, for learning only. Not financial advice. Past returns don't promise "
               "future ones.")
@@ -117,6 +137,8 @@ with st.container(key="home_hero"):
     if state.DEMO_VIDEO.exists():
         with st.container(key="home_media"):
             st.video(str(state.DEMO_VIDEO), autoplay=True, muted=True, loop=True)
+            if state.LANDING_POSTER.exists():    # the still, shown by CSS only under reduced motion
+                st.image(str(state.LANDING_POSTER))
     elif state.LANDING_POSTER.exists():
         with st.container(key="home_media"):
             st.image(str(state.LANDING_POSTER))
@@ -150,3 +172,5 @@ with ui.section("home_steps", "How it works"):
 with st.container(key="home_trust"):
     st.caption(f":material/lock: {TRUST_LINE}")
 st.caption(DISCLAIMER)
+if state.DEMO_VIDEO.exists():
+    st.html(PLAYSINLINE_JS, unsafe_allow_javascript=True)    # outside the 16:10 frame, so it takes no room in it

@@ -82,8 +82,9 @@ def test_how_to_use_renders_steps_files_faq_and_links():
     at.switch_page(GUIDE).run()
     assert not at.exception and not at.error, [e.value for e in at.error]
     text = _text(at)
-    for n in range(1, 6):
-        assert f"Step {n}" in text
+    heads = [s.value for s in at.subheader if s.value.startswith(("Pick", "Load", "Read", "See", "Check"))]
+    assert len(heads) >= 5
+    assert not any("Step " in h for h in heads)     # the CSS badge draws the number
     for word in ("1.234,56", "Bank of America", "Wells Fargo", "skipped"):
         assert word in text
     for q in ("No bank file?", "Is my data saved?", "Where do prices come from?", "NOT RUN"):
@@ -119,6 +120,21 @@ def test_hero_video_autoplays_muted_and_loops_when_the_file_exists(monkeypatch, 
     video = at.get("video")
     assert len(video) == 1
     assert video[0].proto.autoplay and video[0].proto.muted and video[0].proto.loop
+    # st.video cannot set playsinline (iPhones would open it full screen), so a small script adds it
+    scripts = [h.proto for h in at.get("html") if "playsInline" in h.proto.body]
+    assert len(scripts) == 1 and scripts[0].unsafe_allow_javascript
+    assert "home_media" in scripts[0].body and ".play()" in scripts[0].body
+
+
+def test_hero_draws_the_poster_after_the_video_for_reduced_motion(monkeypatch, tmp_path):
+    clip = tmp_path / "landing-demo.mp4"
+    clip.write_bytes(b"\x00\x00\x00\x18ftypmp42")
+    (tmp_path / "poster.png").write_bytes(PNG_1X1)
+    monkeypatch.setattr(state, "DEMO_VIDEO", clip)
+    monkeypatch.setattr(state, "LANDING_POSTER", tmp_path / "poster.png")
+    at = _app()
+    assert not at.exception
+    assert len(at.get("video")) == 1 and len(at.get("image")) == 1
 
 
 def test_hero_shows_no_video_and_no_big_tutorial_when_the_files_are_missing(monkeypatch, tmp_path):

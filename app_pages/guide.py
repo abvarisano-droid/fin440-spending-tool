@@ -28,7 +28,7 @@ STEPS = [
 with ui.section("guide_steps"):
     for n, (head, body, link) in enumerate(STEPS, start=1):
         with st.container(key=f"guide_step_{n}"):
-            st.subheader(f"Step {n}: {head}")
+            st.subheader(head)    # the CSS badge draws the step number
             st.write(body)
             shot = state.GUIDE_DIR / f"step-{n}.png"
             if shot.exists():
