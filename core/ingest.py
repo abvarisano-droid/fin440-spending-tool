@@ -9,6 +9,7 @@ Nothing here touches disk except reading the file object it is given.
 
 from __future__ import annotations
 
+import csv
 import io
 import re
 import unicodedata
@@ -72,15 +73,78 @@ def read_csv(file) -> pd.DataFrame:
     raw = file.read() if hasattr(file, "read") else open(file, "rb").read()
     if isinstance(raw, str):
         raw = raw.encode("utf-8")
+    # bare CR (old Mac line ends) becomes LF so the layout scan and pandas count the same lines;
+    # CRLF is left alone. A bare CR inside a quoted cell becomes LF too (a line break either way).
+    raw = re.sub(rb"\r(?!\n)", b"\n", raw)
     for enc in ("utf-8-sig", "latin-1"):
         try:
-            df = pd.read_csv(io.BytesIO(raw), encoding=enc, skip_blank_lines=False,
-                             keep_default_na=False, na_values=[""], dtype=str)
+            skip, headerless, width = _layout(raw.decode(enc))
+            opts = {"header": None, "names": [f"Column {i + 1}" for i in range(width)]} if headerless else {}
+            df = pd.read_csv(io.BytesIO(raw), encoding=enc, skip_blank_lines=False, skiprows=skip,
+                             keep_default_na=False, na_values=[""], dtype=str, **opts)
             break
         except UnicodeDecodeError:
             continue
     df.columns = [str(c).strip() for c in df.columns]
-    return df.dropna(how="all")
+    # keep index labels matching spreadsheet rows (row = label + 2) when lines were skipped
+    # above the header, or when there is no header (the first line is then row 1)
+    df.index = df.index + (skip - 1 if headerless else skip)
+    df = df.dropna(how="all")
+    df.attrs["skipped_lines"] = skip  # lines above the header that were not read
+    return df
+
+
+_SCAN_LINES = 40  # how far down to look for a real header row under a summary block
+_SLASH_DATE = re.compile(r"\d{1,4}[/.\-]\d{1,2}[/.\-]\d{1,4}$")
+_HEADER_DATE = ("date", "posted")
+
+
+def _is_header_row(cells: list[str]) -> bool:
+    """A header names a date column and a money column (amount, debit, credit)."""
+    low = [c.strip().lower() for c in cells if c.strip()]
+    if len(low) < 3 or any(len(c) > 40 or any(ch.isdigit() for ch in c) for c in low):
+        return False
+    has = lambda hints: any(h in c for c in low for h in hints)
+    return has(_HEADER_DATE) and has(AMOUNT_HINTS + DEBIT_HINTS + CREDIT_HINTS)
+
+
+def _is_data_row(cells: list[str]) -> bool:
+    """A transaction line: some cell is a numeric date (05/02/2026) and another is a number."""
+    cells = [c.strip() for c in cells if c.strip()]
+    has_date = any(_SLASH_DATE.match(c) or re.fullmatch(r"\d{4}\d{2}\d{2}", c) for c in cells)
+    amount = [c for c in cells if not _SLASH_DATE.match(c) and re.fullmatch(r"[-+]?\$?[\d,]*\.\d{1,2}", c)]
+    return has_date and bool(amount)
+
+
+def _layout(text: str) -> tuple[int, bool, int]:
+    """(lines to skip above the header, True if the file has no header row, column count).
+
+    Conservative: lines are skipped only when the first line is not a header and a clear header
+    row (a date column plus an amount, debit or credit column) appears within the next lines. A
+    file is headerless only when its first line is itself a transaction (a numeric date and a
+    decimal amount), which a header row never has. Everything else is read as before, including
+    any text the csv module cannot scan and any file where a quoted cell spans lines."""
+    try:
+        reader = csv.reader(io.StringIO(text, newline=""))
+        rows: list[tuple[int, list[str]]] = []
+        start = 0
+        for cells in reader:
+            if reader.line_num - start > 1:  # a quoted cell spans lines: line counts are unsafe
+                return 0, False, 0
+            rows.append((start, cells))
+            start = reader.line_num
+            if len(rows) > _SCAN_LINES:
+                break
+        if not rows or _is_header_row(rows[0][1]):
+            return 0, False, 0
+        if _is_data_row(rows[0][1]):
+            return 0, True, max(len(cells) for cells in csv.reader(io.StringIO(text, newline="")))
+        for line, cells in rows[1:]:
+            if _is_header_row(cells):
+                return line, False, 0
+    except csv.Error:
+        pass
+    return 0, False, 0
 
 
 def _match(columns: list[str], hints: tuple[str, ...], taken: set[str]) -> str | None:
