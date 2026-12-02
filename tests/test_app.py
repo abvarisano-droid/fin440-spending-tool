@@ -3,8 +3,14 @@ from streamlit.testing.v1 import AppTest
 from core import edits
 
 
-def _loaded():
+def _open_upload():
+    """The app opens on Home now; most of these tests start on Upload."""
     at = AppTest.from_file("../streamlit_app.py", default_timeout=60).run()
+    return at.switch_page("app_pages/upload.py").run()
+
+
+def _loaded():
+    at = _open_upload()
     at.button(key="use_sample").click().run()
     assert not at.exception
     return at
@@ -210,7 +216,7 @@ def _all_text(at):
 
 
 def test_upload_says_only_fund_prices_come_from_yahoo():
-    at = AppTest.from_file("../streamlit_app.py", default_timeout=60).run()
+    at = _open_upload()
     text = _all_text(at)
     assert "downloads fund prices from Yahoo Finance" in text
     assert "Treasury" not in text
@@ -240,7 +246,7 @@ def test_no_course_line_under_titles_and_links_on_proof():
 
 
 def test_sample_csv_can_be_downloaded():
-    at = AppTest.from_file("../streamlit_app.py", default_timeout=60).run()
+    at = _open_upload()
     assert not at.exception
     assert at.get("download_button")   # next to "Use sample data", before anything is loaded
 
@@ -327,7 +333,7 @@ def test_cancel_caption_escapes_markdown_in_the_merchant_name():
 
 
 def test_upload_warns_about_unreadable_rows():
-    at = AppTest.from_file("../streamlit_app.py", default_timeout=60).run()
+    at = _open_upload()
     csv = b"Date,Description,Amount\n01/05/2026,COFFEE,-4.50\nnot a date,LUNCH,-12.00\n01/07/2026,GAS,abc\n01/08/2026,BOOKS,-20.00\n"
     at.file_uploader(key="csv_file").set_value(("bad.csv", csv, "text/csv")).run()
     at.button(key="load_btn").click().run()
@@ -336,7 +342,7 @@ def test_upload_warns_about_unreadable_rows():
 
 
 def test_upload_reports_skipped_rows_by_reason():
-    at = AppTest.from_file("../streamlit_app.py", default_timeout=60).run()
+    at = _open_upload()
     csv = (b"Date,Description,Amount\n01/05/2026,COFFEE,-4.50\n01/06/2026,REFUND,12.00\n"
            b"01/07/2026,TINY,-0.004\nnot a date,LUNCH,-12.00\n01/09/2026,BOOKS,-20.00\n")
     at.file_uploader(key="csv_file").set_value(("m.csv", csv, "text/csv")).run()
@@ -349,7 +355,7 @@ def test_upload_reports_skipped_rows_by_reason():
 
 
 def test_upload_refund_only_skip_is_an_info_not_a_warning():
-    at = AppTest.from_file("../streamlit_app.py", default_timeout=60).run()
+    at = _open_upload()
     csv = b"Date,Description,Amount\n01/05/2026,COFFEE,-4.50\n01/06/2026,REFUND,12.00\n"
     at.file_uploader(key="csv_file").set_value(("r.csv", csv, "text/csv")).run()
     at.button(key="load_btn").click().run()
@@ -358,7 +364,7 @@ def test_upload_refund_only_skip_is_an_info_not_a_warning():
 
 
 def _upload_and_load(csv):
-    at = AppTest.from_file("../streamlit_app.py", default_timeout=60).run()
+    at = _open_upload()
     at.file_uploader(key="csv_file").set_value(("d.csv", csv, "text/csv")).run()
     return at
 
@@ -431,7 +437,7 @@ def test_upload_one_unreadable_among_credits_keeps_the_no_purchases_message():
 
 
 def test_upload_non_csv_gets_a_plain_message():
-    at = AppTest.from_file("../streamlit_app.py", default_timeout=60).run()
+    at = _open_upload()
     # pretty-printed JSON: pandas fails with "Expected 1 fields in line 3, saw 2"
     blob = b'{\n  "transactions": [\n    {"date": "2026-05-01", "amount": 4.5}\n  ]\n}\n'
     at.file_uploader(key="csv_file").set_value(("export.csv", blob, "text/csv")).run()
@@ -442,7 +448,7 @@ def test_upload_non_csv_gets_a_plain_message():
 
 
 def test_upload_empty_file_says_so():
-    at = AppTest.from_file("../streamlit_app.py", default_timeout=60).run()
+    at = _open_upload()
     at.file_uploader(key="csv_file").set_value(("empty.csv", b"", "text/csv")).run()
     assert not at.exception
     assert [e.value for e in at.error] == ["That file is empty. Download your transactions again from your bank "
@@ -487,7 +493,7 @@ NO_SPENDING_NOTE = "No spending loaded (no file, or nothing in it to count), so 
 
 
 def test_roth_says_example_inputs_when_nothing_is_loaded():
-    at = AppTest.from_file("../streamlit_app.py", default_timeout=60).run()
+    at = _open_upload()
     at.switch_page("app_pages/roth.py").run()
     assert not at.exception and not at.error
     assert any(NO_SPENDING_NOTE in i.value for i in at.info)
@@ -545,7 +551,7 @@ def _shows_manual_entry(at, expect=(FUNDS_LINK, ROTH_LINK)):
 
 
 def test_manual_amount_links_on_upload_with_no_data():
-    at = AppTest.from_file("../streamlit_app.py", default_timeout=60).run()
+    at = _open_upload()
     assert not at.exception
     assert _shows_manual_entry(at)
 
@@ -575,7 +581,7 @@ def test_manual_amount_links_in_the_no_purchases_dead_end():
 
 
 def test_manual_amount_links_on_spending_and_shadow_with_no_data():
-    at = AppTest.from_file("../streamlit_app.py", default_timeout=60).run()
+    at = _open_upload()
     for page in ("app_pages/spending.py", "app_pages/shadow.py"):
         at.switch_page(page).run()
         assert not at.exception, page
@@ -585,7 +591,7 @@ def test_manual_amount_links_on_spending_and_shadow_with_no_data():
 
 
 def test_manual_amount_links_on_roth_with_no_data_and_a_plain_note():
-    at = AppTest.from_file("../streamlit_app.py", default_timeout=60).run()
+    at = _open_upload()
     at.switch_page("app_pages/roth.py").run()
     assert not at.exception and not at.error
     assert _shows_manual_entry(at, expect=(FUNDS_LINK,))  # Roth does not link to itself
@@ -601,7 +607,7 @@ def test_manual_amount_links_hidden_on_roth_with_data():
 
 
 def test_roth_limit_caption_states_the_limit_and_its_source():
-    for at in (AppTest.from_file("../streamlit_app.py", default_timeout=60).run(), _loaded()):
+    for at in (_open_upload(), _loaded()):
         at.switch_page("app_pages/roth.py").run()
         assert not at.exception and not at.error
         text = _all_text(at).replace("\\$", "$")
@@ -637,7 +643,7 @@ NO_DATA_LINE = "No transactions loaded yet. Upload a CSV or press Use sample dat
 
 
 def _no_data_app():
-    return AppTest.from_file("../streamlit_app.py", default_timeout=60).run()
+    return _open_upload()
 
 
 def test_no_data_upload_page_offers_sample_and_typed_amounts():

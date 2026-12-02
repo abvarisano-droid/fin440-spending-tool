@@ -6,6 +6,13 @@ from streamlit.testing.v1 import AppTest
 
 from core import ingest
 
+
+def _open_upload():
+    """The app opens on Home now; these tests start on Upload."""
+    at = AppTest.from_file("../streamlit_app.py", default_timeout=60).run()
+    return at.switch_page("app_pages/upload.py").run()
+
+
 BOA = (
     "Description,,Summary Amt.\n"
     'Beginning balance as of 05/01/2026,,"1,000.00"\n'
@@ -178,7 +185,7 @@ def test_read_csv_records_how_many_lines_were_skipped():
 
 
 def test_upload_says_how_many_lines_above_the_header_were_skipped():
-    at = AppTest.from_file("../streamlit_app.py", default_timeout=60).run()
+    at = _open_upload()
     at.file_uploader(key="csv_file").set_value(("boa.csv", BOA.encode(), "text/csv")).run()
     assert not at.exception
     assert any(c.value == "Skipped 6 lines above the header." for c in at.caption)
@@ -186,14 +193,14 @@ def test_upload_says_how_many_lines_above_the_header_were_skipped():
 
 def test_upload_shows_no_skipped_lines_caption_for_a_normal_file():
     normal = "Date,Description,Amount\n05/02/2026,CORNER GROCER,-45.10\n"
-    at = AppTest.from_file("../streamlit_app.py", default_timeout=60).run()
+    at = _open_upload()
     at.file_uploader(key="csv_file").set_value(("n.csv", normal.encode(), "text/csv")).run()
     assert not at.exception
     assert not any("Skipped" in c.value for c in at.caption)
 
 
 def test_upload_loads_a_boa_summary_block_file():
-    at = AppTest.from_file("../streamlit_app.py", default_timeout=60).run()
+    at = _open_upload()
     at.file_uploader(key="csv_file").set_value(("boa.csv", BOA.encode(), "text/csv")).run()
     assert not at.exception
     assert not at.error
@@ -203,7 +210,7 @@ def test_upload_loads_a_boa_summary_block_file():
 
 
 def test_upload_loads_a_headerless_wells_fargo_file():
-    at = AppTest.from_file("../streamlit_app.py", default_timeout=60).run()
+    at = _open_upload()
     at.file_uploader(key="csv_file").set_value(("wf.csv", WELLS.encode(), "text/csv")).run()
     assert not at.exception
     at.button(key="load_btn").click().run()
