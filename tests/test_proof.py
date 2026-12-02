@@ -139,16 +139,16 @@ def test_summary_banner_and_results_are_formulas_never_literal_pass():
     assert len(banner) == 1 and banner[0].startswith("=IF(COUNTIF(Checks!")
     assert "MISMATCH: see Checks" in banner[0]
     ch = wb["Checks"]
-    results = [ch.cell(r, 7) for r in range(4, 9)]
+    results = [ch.cell(r, 8) for r in range(4, 9)]
     for c in results:
-        assert str(c.value).startswith("=IF") and "ABS(F" in c.value and "<=E" in c.value
-    assert all(ch.cell(r, 5).value == "=Tolerance" for r in range(4, 9))
+        assert str(c.value).startswith("=IF") and "ABS(G" in c.value and "<=F" in c.value
+    assert all(ch.cell(r, 6).value == "=Tolerance" for r in range(4, 9))
     for r in range(4, 9):
-        assert str(ch.cell(r, 4).value).startswith("=")  # workbook value is a formula
-        assert str(ch.cell(r, 6).value).startswith("=")  # difference is a formula
+        assert str(ch.cell(r, 5).value).startswith("=")  # value B is a formula
+        assert str(ch.cell(r, 7).value).startswith("=")  # difference is a formula
     summ = wb["Summary"]
-    for r in range(7, 12):  # one Summary row per check, every value cell a formula
-        for col in range(1, 7):
+    for r in range(7, 12):  # one Summary row per check, every cell a formula
+        for col in range(1, 8):
             assert str(summ.cell(r, col).value).startswith("="), (r, col)
     # no cell anywhere holds the literal text PASS or MISMATCH as a value
     for sh in wb.worksheets:
@@ -160,10 +160,10 @@ def test_summary_banner_and_results_are_formulas_never_literal_pass():
 def test_checks_reference_the_named_inputs():
     _, wb, _ = _build()
     ch = wb["Checks"]
-    assert [ch.cell(r, 3).value for r in (4, 5, 6)] == ["=App_WantsTotal", "=App_Shadow", "=App_RothFV"]
-    assert ch["C8"].value == "=App_Redirect"
-    assert ch["D8"].value == "=FV(Rate/12,(RetireAge-StartAge)*12,-WantsMonthly,0,0)"
-    assert "SUM(Shadow!" in ch["D4"].value and "SUM(Shadow!" in ch["D5"].value
+    assert [ch.cell(r, 4).value for r in (4, 5, 6)] == ["=App_WantsTotal", "=App_Shadow", "=App_RothFV"]
+    assert ch["D8"].value == "=App_Redirect"
+    assert ch["E8"].value == "=FV(Rate/12,(RetireAge-StartAge)*12,-WantsMonthly,0,0)"
+    assert "SUM(Shadow!" in ch["E4"].value and "SUM(Shadow!" in ch["E5"].value
     assert wb["Roth"]["H5"].value == "=FV(Rate/12,(RetireAge-StartAge)*12,-Monthly,-StartBalance,0)"
 
 
@@ -173,8 +173,9 @@ def test_roth_schedule_has_528_months_and_one_chart():
     assert r["A5"].value == 1 and r["A532"].value == 528 and r["A533"].value is None
     assert r["D5"].value == "=StartBalance*(1+Rate/12)+C5"
     assert r["D6"].value == "=D5*(1+Rate/12)+C6"
+    # one copy beside its data, one copy on the Summary
     assert len(r._charts) == 1 and len(wb["Shadow"]._charts) == 1
-    assert len(wb["Summary"]._charts) == 0
+    assert len(wb["Summary"]._charts) == 2
 
 
 def test_shadow_columns_and_running_totals():
@@ -204,7 +205,7 @@ def test_no_description_text_anywhere_in_the_file():
 
 def test_conditional_formatting_on_checks_and_summary_results():
     _, wb, _ = _build()
-    for sheet, rng in (("Checks", "G4:G8"), ("Summary", "F7:F11")):
+    for sheet, rng in (("Checks", "H4:H8"), ("Summary", "G7:G11")):
         cf = wb[sheet].conditional_formatting
         spans = {str(r.sqref): [x.formula for x in r.rules] for r in cf}
         assert rng in spans, spans
@@ -218,6 +219,99 @@ def test_gridlines_off_and_headers_frozen():
         assert sh.sheet_view.showGridLines is False, sh.title
     assert wb["Shadow"].freeze_panes == "A2" and wb["Roth"].freeze_panes == "A5"
     assert wb["Checks"].freeze_panes == "A4"
+
+
+def test_checks_and_summary_say_what_each_check_compares():
+    _, wb, _ = _build()
+    expected = ["App vs SUM of purchases", "App vs VOO recompute", "App vs FV()",
+                "FV() vs 528-month loop", "App vs FV() on wants"]
+    ch, summ = wb["Checks"], wb["Summary"]
+    assert [ch.cell(3, j).value for j in range(1, 9)] == [
+        "Check", "What it proves", "Compared against", "Value A", "Value B", "Tolerance", "Difference", "Result"]
+    assert [ch.cell(r, 3).value for r in range(4, 9)] == expected
+    assert [summ.cell(6, j).value for j in range(1, 8)] == [
+        "Check", "What this proves", "Compared against", "Value A", "Value B", "Difference", "Result"]
+    assert [summ.cell(r, 3).value for r in range(7, 12)] == [f"=Checks!C{r - 3}" for r in range(7, 12)]
+    why = [ch.cell(r, 2).value for r in range(4, 9)]
+    assert not any("shown in the app column" in w for w in why)
+    assert "Roth sheet (cell H5)" in why[2] and "Inputs sheet" not in why[2]
+
+
+def test_charts_sit_on_summary_below_the_table_and_none_pass_column_m():
+    _, wb, _ = _build()
+    charts = wb["Summary"]._charts
+    assert len(charts) == 2
+    for c in charts:
+        assert c.anchor._from.row >= 12  # below the 5 check rows (table ends on row 11)
+        assert c.anchor._from.col <= 12
+    for name in ("Roth", "Shadow"):
+        for c in wb[name]._charts:
+            assert c.anchor._from.col <= 12, (name, c.anchor._from.col)
+    # both charts fit about 1280px wide (1 cm is about 37.8 px)
+    assert sum(c.width for c in charts) * 37.8 <= 1280
+
+
+def test_every_sheet_prints_landscape_one_page_wide_with_title_rows():
+    _, wb, _ = _build()
+    titles = {"Summary": "$6:$6", "Inputs": "$4:$4", "Roth": "$4:$4", "Shadow": "$1:$1", "Checks": "$3:$3",
+              "About": None}
+    for sh in wb.worksheets:
+        assert sh.page_setup.orientation == "landscape", sh.title
+        assert sh.page_setup.fitToWidth == 1 and sh.page_setup.fitToHeight == 0, sh.title
+        assert sh.sheet_properties.pageSetUpPr.fitToPage is True, sh.title
+        assert sh.print_title_rows == titles[sh.title], sh.title
+    assert wb["Roth"].print_area and wb["Shadow"].print_area and wb["Summary"].print_area
+
+
+def _chart_xml(raw):
+    import zipfile
+    z = zipfile.ZipFile(io.BytesIO(raw))
+    return [z.read(n).decode("utf8") for n in sorted(z.namelist()) if n.startswith("xl/charts/chart")]
+
+
+def test_chart_polish_titles_gridlines_font_and_last_labels():
+    raw, wb, _ = _build()
+    xmls = _chart_xml(raw)
+    assert len(xmls) == 4
+    for x in xmls:
+        assert "D9DEE2" in x  # light grey major gridlines
+        assert 'typeface="Arial"' in x
+        assert "Roth balance  by age" not in x
+    roth = [x for x in xmls if "Roth balance by age" in x]
+    shadow = [x for x in xmls if "(running total)" in x]
+    assert len(roth) == 2 and len(shadow) == 2
+    for x in roth:
+        assert '<tickLblSkip val="4"' in x  # labels 21, 25, ... 65, so the last age shows
+    r = wb["Roth"]
+    assert r["J5"].value == "=StartAge" and r["J49"].value == "=J48+1" and r["J50"].value is None
+    assert r["K49"].value == "=D532" and r["K5"].value == "=StartBalance"
+    for x in shadow:
+        assert x.count("<dLbl>") == 2 and '<showVal val="1"' in x  # last point of each series
+
+
+def test_alignment_widths_and_inputs_dates():
+    _, wb, _ = _build()
+    right = lambda c: c.alignment.horizontal == "right"  # noqa: E731
+    assert all(right(wb["Summary"].cell(6, j)) for j in (4, 5, 6))
+    assert all(right(wb["Checks"].cell(3, j)) for j in (4, 5, 6, 7))
+    ins = wb["Inputs"]
+    assert right(ins["B4"]) and right(ins["B5"])
+    assert ins.column_dimensions["B"].width == 22
+    assert ins["B12"].alignment.horizontal == "left"  # Price source text
+    assert ins["D4"].alignment.horizontal == "left" and ins["D5"].alignment.horizontal == "left"
+    assert ins["D5"].value == "n/a"  # app-default assumptions carry no date
+    assert wb["Summary"].row_dimensions[7].height == 32
+    assert wb["Summary"].freeze_panes is None
+    roth = wb["Roth"]
+    assert roth["A16"].border.bottom.style == "thin" and roth["A15"].border.bottom.style is None
+
+
+def test_about_does_not_overclaim_and_uses_the_check_count():
+    _, wb, _ = _build()
+    text = [c.value for row in wb["About"].iter_rows() for c in row if c.value]
+    assert any("Everything else is a formula, or a date, amount or closing price copied from your file" in t
+               for t in text)
+    assert any("ALL 5 CHECKS PASS" in t for t in text)
 
 
 def test_five_checks_recompute_to_pass_within_tolerance():
@@ -255,7 +349,7 @@ def test_workbook_has_live_formulas():
     assert wb["Roth"]["H5"].value.startswith("=FV(")
     sh = wb["Shadow"]
     assert sh["E2"].value == "=B2/D2" and sh["F2"].value == "=E2*VOO_Latest"
-    assert wb["Checks"]["F4"].value.startswith("=ROUND(C4-D4")
+    assert wb["Checks"]["G4"].value.startswith("=ROUND(D4-E4")
 
 
 def test_sixty_forty_check_catches_a_wrong_engine(monkeypatch):
