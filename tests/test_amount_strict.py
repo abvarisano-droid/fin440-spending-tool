@@ -135,14 +135,27 @@ def test_bad_apostrophe_cells_are_nan(cell):
     ("NZ$4.00", 4.0), ("HK$7.00", 7.0), ("kr 12.50", 12.5), ("12.50 kr", 12.5), ("12.50 KR", 12.5),
     ("Rs. 500", 500.0), ("Rs 500", 500.0), ("Rs.500", 500.0), ("500 Rs.", 500.0),
     ("-Rs. 500", -500.0), ("12.50 US$", 12.5),
+    # an ISO code written next to its symbol (CAD$, USD$) is one clear marker, so USD$5 reads as 5.
+    # It moved here from the unreadable list when ISO code plus $ became accepted.
+    ("USD$5", 5.0), ("CAD$ 5", 5.0),
 ])
 def test_multi_char_markers(cell, want):
     assert _num(cell, "12.50")[0] == pytest.approx(want)
 
 
-@pytest.mark.parametrize("cell", ["USD$5", "$US$5", "ABC$", "Rs..5", "Rs.", "kr kr 5", "XY 5", "€12,50"])
+@pytest.mark.parametrize("cell", ["$US$5", "ABC$", "Rs..5", "Rs.", "kr kr 5", "XY 5", "€12,50"])
 def test_bad_multi_char_markers_are_nan(cell):
     assert math.isnan(_num(cell, "12.50")[0])
+
+
+# dotted local words (kr., Rs.) read as their number, whatever the case of the word
+@pytest.mark.parametrize("cell,want", [
+    ("kr. 5", 5.0), ("5 kr.", 5.0), ("KR. 5", 5.0), ("5 KR.", 5.0),
+    ("Rs. 500", 500.0), ("500 Rs.", 500.0), ("RS. 500", 500.0), ("500 rs.", 500.0),
+    ("kr. -5", -5.0),
+])
+def test_dotted_local_words_keep_their_number(cell, want):
+    assert _num(cell, "12.50")[0] == pytest.approx(want)
 
 
 # literal quotes: one matching pair is stripped
