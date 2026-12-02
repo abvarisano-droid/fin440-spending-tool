@@ -66,3 +66,11 @@ def test_xirr_cell_keeps_sign_on_a_loss():
 
 def test_xirr_cell_tiny_loss_that_rounds_to_zero_shows_no_sign():
     assert pg.xirr_cell(-0.0004) == "0.0%"
+
+
+def test_xirr_cell_nan_is_cant_compute():
+    assert pg.xirr_cell(float("nan")) == "can't compute"
+
+
+def test_xirr_cell_inf_is_cant_compute():
+    assert pg.xirr_cell(float("inf")) == "can't compute"
