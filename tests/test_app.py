@@ -727,3 +727,51 @@ def test_proof_with_the_sample_still_shows_eight_of_eight():
     assert any("8 of 8 checks pass" in m.value for m in at.markdown)
     assert not any("need no file" in m.value for m in at.markdown)
     assert at.get("download_button")
+
+
+def _spy_on_build_workbook(monkeypatch):
+    """Wrap proof.build_workbook: record the `app` dict the page passes and keep the real bytes."""
+    import io
+    from openpyxl import load_workbook
+    from core import proof
+    seen = {}
+    real = proof.build_workbook
+
+    def spy(spend, voo, app):
+        raw = real(spend, voo, app)
+        seen["app"], seen["wb"] = dict(app), load_workbook(io.BytesIO(raw))
+        return raw
+
+    monkeypatch.setattr(proof, "build_workbook", spy)
+    return seen
+
+
+def _named_value(wb, name):
+    sheet, ref = wb.defined_names[name].attr_text.split("!")
+    return wb[sheet.strip("'")][ref.replace("$", "")].value
+
+
+def test_workbook_gets_the_page_live_check_values(monkeypatch):
+    seen = _spy_on_build_workbook(monkeypatch)
+    at = _loaded()
+    at.switch_page("app_pages/proof.py").run()
+    assert not at.exception and not at.error
+    table = at.dataframe[0].value
+    row = table[table["Check"].str.startswith("Roth: redirected")].iloc[0]
+    live_redirect = float(row["App"].replace("$", "").replace(",", ""))
+    wb = seen["wb"]
+    assert abs(_named_value(wb, "App_Redirect") - live_redirect) < 0.005
+    assert _named_value(wb, "App_Redirect") > 0 and _named_value(wb, "App_Redirect_Ran") == 1
+    assert abs(seen["app"]["wants_total"] - 3684.72) < 0.005
+    assert abs(_named_value(wb, "App_WantsTotal") - 3684.72) < 0.005
+
+
+def test_workbook_marks_the_redirect_check_not_run_when_there_is_no_wants_spending(monkeypatch):
+    seen = _spy_on_build_workbook(monkeypatch)
+    at = _loaded()
+    tx = edits.ensure_columns(at.session_state["transactions"])
+    at.session_state["transactions"] = edits.set_wants(tx, tx["discretionary"] & False, {})
+    at.switch_page("app_pages/proof.py").run()
+    assert not at.exception, at.exception
+    assert seen["app"]["redirect"] is None
+    assert _named_value(seen["wb"], "App_Redirect_Ran") == 0

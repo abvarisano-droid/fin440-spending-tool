@@ -173,9 +173,12 @@ def test_summary_banner_and_results_are_formulas_never_literal_pass():
 def test_checks_reference_the_named_inputs():
     _, wb, _ = _build()
     ch = wb["Checks"]
-    assert [ch.cell(r, 4).value for r in (4, 5, 6)] == ["=App_WantsTotal", "=App_Shadow", "=App_RothFV"]
-    assert ch["D8"].value == "=App_Redirect"
-    assert ch["E8"].value == "=FV(Rate/12,(RetireAge-StartAge)*12,-WantsMonthly,0,0)"
+    # a check that did not run shows n/a; otherwise the cell is the named app value, as before
+    assert [ch.cell(r, 4).value for r in (4, 5, 6)] == [
+        '=IF(App_WantsTotal_Ran=0,"n/a",App_WantsTotal)', '=IF(App_Shadow_Ran=0,"n/a",App_Shadow)',
+        '=IF(App_RothFV_Ran=0,"n/a",App_RothFV)']
+    assert ch["D8"].value == '=IF(App_Redirect_Ran=0,"n/a",App_Redirect)'
+    assert ch["E8"].value == '=IF(App_Redirect_Ran=0,"n/a",FV(Rate/12,(RetireAge-StartAge)*12,-WantsMonthly,0,0))'
     assert "SUM(Shadow!" in ch["E4"].value and "SUM(Shadow!" in ch["E5"].value
     assert wb["Roth"]["H5"].value == "=FV(Rate/12,(RetireAge-StartAge)*12,-Monthly,-StartBalance,0)"
 
@@ -393,7 +396,7 @@ def test_workbook_has_live_formulas():
     assert wb["Roth"]["H5"].value.startswith("=FV(")
     sh = wb["Shadow"]
     assert sh["E2"].value == "=B2/D2" and sh["F2"].value == "=E2*VOO_Latest"
-    assert wb["Checks"]["G4"].value.startswith("=ROUND(D4-E4")
+    assert "ROUND(D4-E4" in wb["Checks"]["G4"].value and wb["Checks"]["G7"].value == "=ROUND(D7-E7,6)"
 
 
 def test_sixty_forty_check_catches_a_wrong_engine(monkeypatch):
@@ -438,3 +441,164 @@ def test_suggested_plan_check_adds_start_and_suggestion():
     r = 0.07 / 12
     assert abs(c.independent - (3684.72 * (1 + r) ** 528 + 150 * ((1 + r) ** 528 - 1) / r)) < 1e-6
     assert c.passed
+
+
+# ---------- audit fix round: never PASS for a check that did not run ----------
+
+def _app_for(n, **over):
+    app = dict(shadow_value=n["shadow"], roth_fv=n["closed"], wants_total=n["wants_total"],
+               redirect=n["redirect"], wants_monthly=n["wants_monthly"])
+    app.update(over)
+    return {k: v for k, v in app.items() if v != "drop"}
+
+
+def _wb_no_wants_upload():
+    """An invented upload with no wants spending: the redirected-wants check could not run."""
+    spend, voo = _spend(), _prices(1)
+    n = _recompute(spend, voo)
+    app = _app_for(n, redirect="drop", wants_monthly="drop")
+    return load_workbook(io.BytesIO(proof.build_workbook(spend, voo, app)))
+
+
+def test_ran_flags_are_named_inputs_one_when_every_check_ran():
+    _, wb, _ = _build()
+    for nm in ("App_WantsTotal_Ran", "App_Shadow_Ran", "App_RothFV_Ran", "App_Redirect_Ran"):
+        assert nm in wb.defined_names, nm
+        assert _named_cell(wb, nm).value == 1, nm
+    ins = wb["Inputs"]  # the flags sit in the From the app block, under the five numbers
+    assert [ins[f"A{r}"].value for r in range(23, 27)] == [
+        "Ran: wants total", "Ran: shadow value", "Ran: Roth balance", "Ran: Roth if wants went in instead"]
+
+
+def test_a_check_that_did_not_run_is_flagged_zero_and_shows_na():
+    wb = _wb_no_wants_upload()
+    assert _named_cell(wb, "App_Redirect_Ran").value == 0
+    assert _named_cell(wb, "App_WantsTotal_Ran").value == 1 and _named_cell(wb, "App_RothFV_Ran").value == 1
+    ch = wb["Checks"]
+    assert ch["H8"].value == ('=IF(App_Redirect_Ran=0,"NOT RUN",'
+                              'IFERROR(IF(ABS(G8)<=F8,"PASS","MISMATCH"),"MISMATCH"))')
+    for col in "DEG":  # value A, value B and the difference read n/a, by formula
+        assert '"n/a"' in ch[f"{col}8"].value and ch[f"{col}8"].value.startswith("=IF(App_Redirect_Ran=0,"), col
+    assert ch["I8"].value == "needs wants spending"
+    assert ch["I3"].value == "If not run, why"
+    # the ran checks keep a plain pass test (no n/a branch)
+    assert "NOT RUN" in ch["H4"].value and "App_WantsTotal_Ran=0" in ch["H4"].value
+    summ = wb["Summary"]
+    for col, src in zip("DEFG", "DEGH"):  # the Summary row mirrors the Checks row
+        assert summ[f"{col}11"].value == f"=Checks!{src}8"
+
+
+def test_banner_names_the_checks_that_did_not_run():
+    wb = _wb_no_wants_upload()
+    banner = wb["Summary"]["A4"].value
+    assert banner.startswith("=IF(COUNTIF(Checks!")
+    assert "CHECKS RUN PASS" in banner and "not run: " in banner
+    assert "MISMATCH: see Checks" in banner  # the failure wording is unchanged
+    assert '"ALL "&ROWS(' in banner and "CHECKS PASS" in banner  # the all-ran wording is unchanged
+    helper = wb["Checks"]["B10"].value  # the reasons of the checks that say NOT RUN, joined
+    assert helper.startswith("=IF(COUNTIF(") and "Checks!" not in helper and "I8" in helper
+    assert "Checks!$B$10" in banner
+
+
+def test_not_run_is_grey_on_checks_and_summary():
+    wb = _wb_no_wants_upload()
+    for sheet, rng in (("Checks", "H4:H8"), ("Summary", "G7:G11")):
+        spans = {str(r.sqref): r.rules for r in wb[sheet].conditional_formatting}
+        rules = {x.formula[0]: x for x in spans[rng]}
+        assert '"NOT RUN"' in rules, (sheet, list(rules))
+        assert rules['"NOT RUN"'].dxf.fill.bgColor.rgb.endswith("D9D9D9")
+
+
+def test_about_says_a_not_run_check_is_not_a_pass():
+    wb = _wb_no_wants_upload()
+    text = " ".join(str(c.value) for row in wb["About"].iter_rows() for c in row if c.value)
+    assert "NOT RUN" in text and "ALL 5 CHECKS PASS" in text
+
+
+# ---------- unpriced wants: purchases after the last VOO close ----------
+
+def _spend_with_unpriced():
+    s = _spend()
+    extra = pd.DataFrame({"date": pd.to_datetime(["2026-12-01"]), "description": ["x"], "amount": [33.0],
+                          "category": "Dining"})
+    return pd.concat([s, extra], ignore_index=True)
+
+
+def test_purchase_after_the_last_close_is_listed_with_no_close_yet():
+    spend, voo = _spend_with_unpriced(), _prices(1)
+    assert spend["date"].max() > voo.index[-1]
+    n = _recompute(_spend(), voo)  # the app prices only the five dated on or before the last close
+    app = _app_for(n, wants_total=n["wants_total"] + 33.0)
+    wb = load_workbook(io.BytesIO(proof.build_workbook(spend, voo, app)))
+    sh, ch = wb["Shadow"], wb["Checks"]
+    assert sh["A7"].value.date().isoformat() == "2026-12-01" and sh["B7"].value == 33.0
+    assert sh["C7"].value == "no close yet"
+    assert all(sh.cell(7, c).value is None for c in (4, 5, 6, 8))  # no close, shares or worth
+    assert sh["E6"].value == "=B6/D6"  # priced rows are unchanged
+    # check 1 sums every amount, check 2 only the priced rows
+    assert "SUM(Shadow!B2:B7)" in ch["E4"].value
+    assert "SUM(Shadow!F2:F6)" in ch["E5"].value and "F7" not in ch["E5"].value
+    assert "left out" in ch["B5"].value and "after the last" in ch["B5"].value
+    assert sh["K1"].value == "=SUM(B2:B7)" and sh["K4"].value == "=SUM(F2:F6)"
+    assert sh["K6"].value == "=SUM(B7:B7)" and sh["J6"].value == "Not priced yet (no close)"
+    # the chart and the Summary note stop at the last priced row
+    note = [c.value for row in wb["Summary"].iter_rows() for c in row
+            if isinstance(c.value, str) and "On the last purchase date" in c.value][0]
+    assert "Shadow!A6" in note and "Shadow!G6" in note and "Shadow!A7" not in note
+    import zipfile
+    z = zipfile.ZipFile(io.BytesIO(proof.build_workbook(spend, voo, app)))
+    for xml in (z.read(p).decode() for p in z.namelist() if p.startswith("xl/charts/chart")):
+        if "running total" in xml:
+            assert "$G$6" in xml and "$G$7" not in xml and "$A$7" not in xml
+
+
+# ---------- the app's own numbers are required ----------
+
+@pytest.mark.parametrize("key", ["wants_total", "shadow_value", "roth_fv"])
+@pytest.mark.parametrize("how", ["missing", "none"])
+def test_build_workbook_requires_the_app_numbers(key, how):
+    spend, voo = _spend(), _prices(1)
+    app = _app_for(_recompute(spend, voo))
+    if how == "missing":
+        del app[key]
+    else:
+        app[key] = None
+    with pytest.raises(ValueError, match=key):
+        proof.build_workbook(spend, voo, app)
+
+
+def test_a_redirect_without_wants_monthly_raises():
+    spend, voo = _spend(), _prices(1)
+    app = _app_for(_recompute(spend, voo), wants_monthly="drop")
+    with pytest.raises(ValueError, match="wants_monthly"):
+        proof.build_workbook(spend, voo, app)
+
+
+def test_a_none_redirect_means_not_run_not_zero():
+    spend, voo = _spend(), _prices(1)
+    app = _app_for(_recompute(spend, voo), redirect=None, wants_monthly="drop")
+    wb = load_workbook(io.BytesIO(proof.build_workbook(spend, voo, app)))
+    assert _named_cell(wb, "App_Redirect_Ran").value == 0
+    assert _named_cell(wb, "App_Redirect").value == "n/a"  # never a made-up 0
+
+
+# ---------- text built from the defaults, build line without a version ----------
+
+def test_redirect_source_text_comes_from_roth_defaults(monkeypatch):
+    monkeypatch.setitem(proof.ROTH_DEFAULTS, "current_age", 25)
+    monkeypatch.setitem(proof.ROTH_DEFAULTS, "retirement_age", 60)
+    _, wb, _ = _build()
+    src = wb["Inputs"]["C21"].value
+    assert "25 to 60" in src and "21 to 65" not in src
+
+
+def test_build_line_has_no_version_label_and_no_git_hash():
+    import datetime as dt
+    _, wb, _ = _build()
+    a2 = wb["Summary"]["A2"].value
+    assert a2.startswith('="Built from Spend Shadow on ') and "VOO prices as of " in a2
+    assert dt.date.today().isoformat() in a2
+    every = [str(c.value) for sh in wb.worksheets for row in sh.iter_rows() for c in row if c.value]
+    assert not any("v2" in t.lower() for t in every)
+    about = " ".join(str(c.value) for row in wb["About"].iter_rows() for c in row if c.value)
+    assert f"Built from Spend Shadow on {dt.date.today().isoformat()}. VOO prices as of " in about

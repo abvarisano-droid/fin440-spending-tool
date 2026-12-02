@@ -88,8 +88,9 @@ workbook = proof.build_workbook(
         shadow_value=by_name["Shadow: VOO value vs a brute-force loop"].app,
         roth_fv=by_name["Roth: app vs Excel FV(7%/12, 528, -200)"].app,
         wants_total=float(spend.loc[spend["discretionary"], "amount"].sum()),
-        redirect=getattr(by_name.get("Roth: redirected discretionary spending vs the annuity formula"), "app", 0.0),
-        wants_monthly=discretionary_monthly(spend) or 0.0,
+        # None when that live check did not run (no wants spending): the workbook then says NOT RUN
+        redirect=getattr(by_name.get("Roth: redirected discretionary spending vs the annuity formula"), "app", None),
+        wants_monthly=discretionary_monthly(spend) or None,
     ),
 )
 with ui.section("proof_download", border=False):

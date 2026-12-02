@@ -214,18 +214,30 @@ def build_workbook(spend: pd.DataFrame, voo: pd.Series, app: dict) -> bytes:
     idx = voo.index
     latest, latest_date = float(voo.iloc[-1]), idx[-1].to_pydatetime()
     spend = spend.sort_values("date", kind="stable")
+    for key in ("wants_total", "shadow_value", "roth_fv"):
+        if app.get(key) is None:  # never guess an app number: a made-up value could show a false PASS
+            raise ValueError(f"build_workbook needs the app's {key}; it is missing")
+    redirect_ran = app.get("redirect") is not None  # None = that live check did not run
+    if redirect_ran and app.get("wants_monthly") is None:
+        raise ValueError("build_workbook needs the app's wants_monthly when it is given a redirect")
     rows_data = []  # (spent on, amount, bought on, close): dates and amounts only, never text
     for d_, amt in zip(spend["date"], spend["amount"]):
         i = idx.searchsorted(d_, side="left")
         if i < len(idx):
             rows_data.append((d_.to_pydatetime(), float(amt), idx[i].to_pydatetime(), float(voo.iloc[i])))
-    last = max(len(rows_data) + 1, 2)
+        else:  # dated after the last close: listed, but with no price, as the app leaves it out
+            rows_data.append((d_.to_pydatetime(), float(amt), None, None))
+    last = max(len(rows_data) + 1, 2)  # the last row of purchases, priced or not
+    n_priced = sum(1 for r in rows_data if r[2] is not None)
+    last_priced = max(n_priced + 1, 2)  # unpriced ones sort last, so priced rows are 2..last_priced
     d = ROTH_DEFAULTS
     n_months = (d["retirement_age"] - d["current_age"]) * 12
+    na = "n/a"  # app-default assumptions have no date of their own
     app_vals = dict(
-        wants_total=float(app.get("wants_total", sum(r[1] for r in rows_data))),
+        wants_total=float(app["wants_total"]),
         shadow=float(app["shadow_value"]), roth=float(app["roth_fv"]),
-        redirect=float(app.get("redirect") or 0.0), wants_monthly=float(app.get("wants_monthly") or 0.0))
+        redirect=float(app["redirect"]) if redirect_ran else na,
+        wants_monthly=float(app["wants_monthly"]) if redirect_ran else na)
 
     wb = Workbook()
     sums = wb.active
@@ -302,8 +314,8 @@ def build_workbook(spend: pd.DataFrame, voo: pd.Series, app: dict) -> bytes:
 
     def shadow_chart(width, height):
         sc = LineChart()
-        sc.add_data(Reference(shadow, min_col=7, max_col=8, min_row=1, max_row=last), titles_from_data=True)
-        sc.set_categories(Reference(shadow, min_col=1, min_row=2, max_row=last))
+        sc.add_data(Reference(shadow, min_col=7, max_col=8, min_row=1, max_row=last_priced), titles_from_data=True)
+        sc.set_categories(Reference(shadow, min_col=1, min_row=2, max_row=last_priced))
         style_line(sc.series[0], grey, dashed=True)
         style_line(sc.series[1], teal)
         # no data labels: the two end values are within a few dollars, so any label sat on a line end.
@@ -339,7 +351,6 @@ def build_workbook(spend: pd.DataFrame, voo: pd.Series, app: dict) -> bytes:
     bar(ins, 4, 1, 5)
     head_align(ins, 4, (2,), "right")
     head_align(ins, 4, (4,), "left")
-    na = "n/a"  # app-default assumptions have no date of their own
     assumptions = [
         ("Annual return (APR)", d["rate"], pct, "App default, same as the Roth page", na, "Rate"),
         ("Starting age", d["current_age"], "0", "App default, same as the Roth page", na, "StartAge"),
@@ -374,8 +385,16 @@ def build_workbook(spend: pd.DataFrame, voo: pd.Series, app: dict) -> bytes:
         ("Wants spent, total", app_vals["wants_total"], money, "App: your discretionary purchases (amounts only)", "App_WantsTotal"),
         ("Shadow value in VOO", app_vals["shadow"], money, "App: Shadow page, wants invested in VOO", "App_Shadow"),
         ("Roth balance at retirement", app_vals["roth"], money, "App: Roth projection, default inputs", "App_RothFV"),
-        ("Roth if wants went in instead", app_vals["redirect"], money, "App: Proof check, redirected wants, 21 to 65", "App_Redirect"),
+        ("Roth if wants went in instead", app_vals["redirect"], money,
+         f"App: Proof check, redirected wants, {d['current_age']} to {d['retirement_age']}", "App_Redirect"),
         ("Wants per month (average)", app_vals["wants_monthly"], money, "App: discretionary monthly average", "WantsMonthly"),
+    ]
+    ran_note = "App: 1 = the app ran this check, 0 = it did not (the check then reads NOT RUN, never PASS)"
+    ran_flags = [  # 1 = the app ran the check and gave its number; 0 = it did not
+        ("Ran: wants total", 1, ran_note, "App_WantsTotal_Ran"),
+        ("Ran: shadow value", 1, ran_note, "App_Shadow_Ran"),
+        ("Ran: Roth balance", 1, ran_note, "App_RothFV_Ran"),
+        ("Ran: Roth if wants went in instead", 1 if redirect_ran else 0, ran_note, "App_Redirect_Ran"),
     ]
     for i, (lab, val, fmt, src, nm) in enumerate(from_app, start=18):
         put(ins, f"A{i}", lab, fill=fill_app)
@@ -384,9 +403,16 @@ def build_workbook(spend: pd.DataFrame, voo: pd.Series, app: dict) -> bytes:
         put(ins, f"D{i}", today, date_fmt, fill=fill_app, align=Alignment(horizontal="left"))
         put(ins, f"E{i}", nm, fill=fill_app)
         name(nm, ins, f"B{i}")
-    widths(ins, {"A": 34, "B": 22, "C": 58, "D": 14, "E": 18})
+    for i, (lab, val, src, nm) in enumerate(ran_flags, start=18 + len(from_app)):
+        put(ins, f"A{i}", lab, fill=fill_app)
+        put(ins, f"B{i}", val, "0", fill=fill_app, align=Alignment(horizontal="right"))
+        put(ins, f"C{i}", src, fill=fill_app)
+        put(ins, f"D{i}", today, date_fmt, fill=fill_app, align=Alignment(horizontal="left"))
+        put(ins, f"E{i}", nm, fill=fill_app)
+        name(nm, ins, f"B{i}")
+    widths(ins, {"A": 34, "B": 22, "C": 58, "D": 14, "E": 22})
     ins.freeze_panes = "A5"
-    print_setup(ins, "4:4", "A1:E22")
+    print_setup(ins, "4:4", f"A1:E{17 + len(from_app) + len(ran_flags)}")
 
     # ---------- Roth ----------
     put(roth, "A1", "Roth IRA: closed form and a month-by-month check", font=f_title)
@@ -450,22 +476,27 @@ def build_workbook(spend: pd.DataFrame, voo: pd.Series, app: dict) -> bytes:
     for i, (spent, amt, bought, close) in enumerate(rows_data, start=2):
         put(shadow, f"A{i}", spent, date_fmt)
         put(shadow, f"B{i}", amt, money)
+        put(shadow, f"G{i}", f"=SUM($B$2:B{i})", money)
+        if bought is None:  # after the last close: no price, no shares, no worth
+            put(shadow, f"C{i}", "no close yet", font=f_note, align=Alignment(horizontal="left"))
+            continue
         put(shadow, f"C{i}", bought, date_fmt)
         put(shadow, f"D{i}", close, money)
         put(shadow, f"E{i}", f"=B{i}/D{i}", "0.000000")
         put(shadow, f"F{i}", f"=E{i}*VOO_Latest", money)
-        put(shadow, f"G{i}", f"=SUM($B$2:B{i})", money)
         put(shadow, f"H{i}", f"=SUM($E$2:E{i})*D{i}", money)
+    unpriced_sum = f"=SUM(B{n_priced + 2}:B{last})" if n_priced + 1 < last else "=0"
     for i, (lab, f, fmt) in enumerate([
             ("Total spent", f"=SUM(B2:B{last})", money), ("Latest VOO close", "=VOO_Latest", money),
-            ("Price date", "=VOO_Date", date_fmt), ("Worth now", f"=SUM(F2:F{last})", money),
-            ("Gain or loss", "=K4-K1", money)], start=1):
+            ("Price date", "=VOO_Date", date_fmt), ("Worth now", f"=SUM(F2:F{last_priced})", money),
+            ("Gain or loss", "=K4-(K1-K6)", money), ("Not priced yet (no close)", unpriced_sum, money)],
+            start=1):
         put(shadow, f"J{i}", lab, font=f_bold)
         put(shadow, f"K{i}", f, fmt)
     widths(shadow, {"A": 13, "B": 13, "C": 13, "D": 13, "E": 13, "F": 15, "G": 22, "H": 21, "I": 3,
                     "J": 26, "K": 18, "L": 14, "M": 14})
     shadow.freeze_panes = "A2"
-    if rows_data:
+    if n_priced:
         # under the summary cells, left of column N: about 520px wide
         shadow.add_chart(shadow_chart(13.4, 8.2), "J7")
     print_setup(shadow, "1:1", f"A1:M{max(last, 24)}")
@@ -474,52 +505,75 @@ def build_workbook(spend: pd.DataFrame, voo: pd.Series, app: dict) -> bytes:
     put(chk, "A1", "Checks: the app's number against this workbook's own formulas", font=f_title)
     put(chk, "A2", "A check passes when the difference is within the tolerance on the Inputs sheet.", font=f_note)
     for j, h in enumerate(["Check", "What it proves", "Compared against", "Value A", "Value B", "Tolerance",
-                           "Difference", "Result"], 1):
+                           "Difference", "Result", "If not run, why"], 1):
         chk.cell(3, j, h)
-    bar(chk, 3, 1, 8)
+    bar(chk, 3, 1, 9)
     head_align(chk, 3, (4, 5, 6, 7), "right")
     head_align(chk, 3, (8,), "center")
+    # (name, what it proves, compared against, value A, value B, the Ran flag or None, why it could be skipped)
     checks_rows = [
         ("Wants spent: total",
-         "The app's wants total equals the sum of the purchase amounts listed on the Shadow sheet.",
-         "App vs SUM of purchases", "=App_WantsTotal", f"=SUM(Shadow!B2:B{last})"),
+         "The app's wants total equals the sum of every purchase amount listed on the Shadow sheet, priced or not.",
+         "App vs SUM of purchases", "=App_WantsTotal", f"=SUM(Shadow!B2:B{last})",
+         "App_WantsTotal_Ran", "needs wants spending"),
         ("Shadow: value in VOO",
-         "The app's shadow value equals each purchase's amount divided by its VOO close, times the latest close, added up here.",
-         "App vs VOO recompute", "=App_Shadow", f"=SUM(Shadow!F2:F{last})"),
+         "The app's shadow value equals each purchase's amount divided by its VOO close, times the latest close, "
+         "added up here. Purchases dated after the last close have no price yet and are left out, as in the app.",
+         "App vs VOO recompute", "=App_Shadow", f"=SUM(Shadow!F2:F{last_priced})",
+         "App_Shadow_Ran", "needs wants spending"),
         ("Roth: app vs FV()",
          "The app's Roth balance at retirement equals Excel's FV() on the Roth sheet (cell H5).",
-         "App vs FV()", "=App_RothFV", "=Roth!$H$5"),
+         "App vs FV()", "=App_RothFV", "=Roth!$H$5", "App_RothFV_Ran", "the app's Roth balance was not given"),
         ("Roth: month-by-month loop",
          f"The {n_months}-month schedule on the Roth sheet ends at the same balance as the closed-form FV().",
-         f"FV() vs {n_months}-month loop", "=Roth!$H$5", f"=Roth!$D${end}"),
+         f"FV() vs {n_months}-month loop", "=Roth!$H$5", f"=Roth!$D${end}", None, ""),
         ("Roth: wants redirected",
          "The app's Roth balance if the average wants spending went into a Roth from the starting to the retirement age equals FV() on that monthly amount.",
-         "App vs FV() on wants", "=App_Redirect", "=FV(Rate/12,(RetireAge-StartAge)*12,-WantsMonthly,0,0)"),
+         "App vs FV() on wants", "=App_Redirect", "=FV(Rate/12,(RetireAge-StartAge)*12,-WantsMonthly,0,0)",
+         "App_Redirect_Ran", "needs wants spending"),
     ]
-    for i, (nm, why, vs, a_f, b_f) in enumerate(checks_rows, start=4):
+    for i, (nm, why, vs, a_f, b_f, ran, reason) in enumerate(checks_rows, start=4):
         put(chk, f"A{i}", nm, font=f_bold, align=wrap)
         put(chk, f"B{i}", why, align=wrap)
         put(chk, f"C{i}", vs, align=wrap)
-        put(chk, f"D{i}", a_f, money, align=Alignment(vertical="top"))
-        put(chk, f"E{i}", b_f, money, align=Alignment(vertical="top"))
-        put(chk, f"F{i}", "=Tolerance", tol_fmt, align=Alignment(vertical="top"))
-        put(chk, f"G{i}", f"=ROUND(D{i}-E{i},6)", money, align=Alignment(vertical="top"))
-        put(chk, f"H{i}", f'=IFERROR(IF(ABS(G{i})<=F{i},"PASS","MISMATCH"),"MISMATCH")', font=f_bold,
-            align=Alignment(horizontal="center", vertical="top"))
-        chk.row_dimensions[i].height = 42
-    widths(chk, {"A": 28, "B": 58, "C": 24, "D": 18, "E": 18, "F": 12, "G": 14, "H": 13})
-    chk.freeze_panes = "A4"
-    print_setup(chk, "3:3", f"A1:H{3 + len(checks_rows)}")
+        top_r = Alignment(horizontal="right", vertical="top")
+        if ran:  # a check the app did not run reads n/a and NOT RUN, never PASS
+            skip = f"{ran}=0"
+            put(chk, f"D{i}", f'=IF({skip},"n/a",{a_f[1:]})', money, align=top_r)
+            put(chk, f"E{i}", f'=IF({skip},"n/a",{b_f[1:]})', money, align=top_r)
+            put(chk, f"G{i}", f'=IF({skip},"n/a",ROUND(D{i}-E{i},6))', money, align=top_r)
+            put(chk, f"H{i}", f'=IF({skip},"NOT RUN",IFERROR(IF(ABS(G{i})<=F{i},"PASS","MISMATCH"),"MISMATCH"))',
+                font=f_bold, align=Alignment(horizontal="center", vertical="top"))
+        else:
+            put(chk, f"D{i}", a_f, money, align=top_r)
+            put(chk, f"E{i}", b_f, money, align=top_r)
+            put(chk, f"G{i}", f"=ROUND(D{i}-E{i},6)", money, align=top_r)
+            put(chk, f"H{i}", f'=IFERROR(IF(ABS(G{i})<=F{i},"PASS","MISMATCH"),"MISMATCH")', font=f_bold,
+                align=Alignment(horizontal="center", vertical="top"))
+        put(chk, f"F{i}", "=Tolerance", tol_fmt, align=top_r)
+        put(chk, f"I{i}", reason, font=f_note, align=wrap)
+        chk.row_dimensions[i].height = 56 if i == 5 else 42
     n_checks = len(checks_rows)
     c_last = 3 + n_checks
+    # the reasons of the checks that say NOT RUN, joined; the Summary banner quotes this cell
+    parts = "&".join(f'IF(H{r}="NOT RUN",I{r}&", ","")' for r in range(4, c_last + 1))
+    put(chk, f"A{c_last + 2}", "Checks not run", font=f_bold)
+    put(chk, f"B{c_last + 2}", f'=IF(COUNTIF(H4:H{c_last},"NOT RUN")=0,"",LEFT({parts},LEN({parts})-2))', align=wrap)
+    widths(chk, {"A": 28, "B": 58, "C": 24, "D": 18, "E": 18, "F": 12, "G": 14, "H": 13, "I": 26})
+    chk.freeze_panes = "A4"
+    print_setup(chk, "3:3", f"A1:I{c_last + 2}")
 
     # ---------- Summary ----------
     put(sums, "A1", "Spend Shadow cross-check (FIN 440)", font=f_title)
-    put(sums, "A2", f'="Workbook v2, built {today:%Y-%m-%d}. VOO prices as of "&TEXT(VOO_Date,"yyyy-mm-dd")&"."',
+    put(sums, "A2", f'="Built from Spend Shadow on {today:%Y-%m-%d}. VOO prices as of "&TEXT(VOO_Date,"yyyy-mm-dd")&"."',
         font=f_note)
     rng = f"Checks!$H$4:$H${c_last}"
     sums.merge_cells("A4:G4")
-    put(sums, "A4", f'=IF(COUNTIF({rng},"PASS")=ROWS({rng}),"ALL "&ROWS({rng})&" CHECKS PASS","MISMATCH: see Checks")',
+    put(sums, "A4",
+        f'=IF(COUNTIF({rng},"PASS")=ROWS({rng}),"ALL "&ROWS({rng})&" CHECKS PASS",'
+        f'IF(AND(COUNTIF({rng},"PASS")>0,COUNTIF({rng},"PASS")+COUNTIF({rng},"NOT RUN")=ROWS({rng})),'
+        f'"ALL "&COUNTIF({rng},"PASS")&" CHECKS RUN PASS ("&COUNTIF({rng},"NOT RUN")&" not run: "&Checks!$B${c_last + 2}&")",'
+        f'"MISMATCH: see Checks"))',
         font=Font(name="Arial", size=14, color="FFFFFF", bold=True), fill=fill_teal,
         align=Alignment(horizontal="center", vertical="center"))
     sums.row_dimensions[4].height = 30
@@ -534,22 +588,22 @@ def build_workbook(spend: pd.DataFrame, voo: pd.Series, app: dict) -> bytes:
         put(sums, f"A{r}", f"=Checks!A{src}", font=f_bold, align=wrap)
         put(sums, f"B{r}", f"=Checks!B{src}", align=wrap)
         put(sums, f"C{r}", f"=Checks!C{src}", align=wrap)
-        put(sums, f"D{r}", f"=Checks!D{src}", money, align=Alignment(vertical="top"))
-        put(sums, f"E{r}", f"=Checks!E{src}", money, align=Alignment(vertical="top"))
-        put(sums, f"F{r}", f"=Checks!G{src}", money, align=Alignment(vertical="top"))
+        put(sums, f"D{r}", f"=Checks!D{src}", money, align=Alignment(horizontal="right", vertical="top"))
+        put(sums, f"E{r}", f"=Checks!E{src}", money, align=Alignment(horizontal="right", vertical="top"))
+        put(sums, f"F{r}", f"=Checks!G{src}", money, align=Alignment(horizontal="right", vertical="top"))
         put(sums, f"G{r}", f"=Checks!H{src}", font=f_bold, align=Alignment(horizontal="center", vertical="top"))
-        sums.row_dimensions[r].height = 32
+        sums.row_dimensions[r].height = 56 if k == 1 else 32
     widths(sums, {"A": 28, "B": 62, "C": 24, "D": 16, "E": 16, "F": 14, "G": 13})
     # both charts below the table, side by side, about 1230px wide in all (column B ends near 640px)
     chart_row = 7 + n_checks + 1
     sums.add_chart(roth_chart(16.5, 9.0), f"A{chart_row}")
-    if rows_data:
+    if n_priced:
         sums.add_chart(shadow_chart(15.0, 9.0), f"C{chart_row}")
         # the end values, under the right-hand chart (a data label would sit on the lines). The chart ends on
-        # the last purchase date; the Shadow check above values the same shares at the latest close.
+        # the last priced purchase; the Shadow check above values the same shares at the latest close.
         put(sums, f"C{chart_row + 18}",
-            f'="On the last purchase date ("&TEXT(Shadow!A{last},"mmm d, yyyy")&"): money put in "'
-            f'&TEXT(Shadow!G{last},"$#,##0.00")&", worth "&TEXT(Shadow!H{last},"$#,##0.00")'
+            f'="On the last purchase date ("&TEXT(Shadow!A{last_priced},"mmm d, yyyy")&"): money put in "'
+            f'&TEXT(Shadow!G{last_priced},"$#,##0.00")&", worth "&TEXT(Shadow!H{last_priced},"$#,##0.00")'
             f'&". At the latest close: "&TEXT(Shadow!$K$4,"$#,##0.00")&" (Shadow check above)."',
             font=f_note, align=Alignment(wrap_text=True, vertical="top"))
         sums.merge_cells(f"C{chart_row + 18}:G{chart_row + 18}")
@@ -557,25 +611,28 @@ def build_workbook(spend: pd.DataFrame, voo: pd.Series, app: dict) -> bytes:
     print_setup(sums, "6:6", f"A1:G{chart_row + 19}")
     green = dict(fill=PatternFill("solid", bgColor="C6EFCE", fgColor="C6EFCE"), font=Font(color="006100", bold=True))
     red = dict(fill=PatternFill("solid", bgColor="FFC7CE", fgColor="FFC7CE"), font=Font(color="9C0006", bold=True))
+    grey_cf = dict(fill=PatternFill("solid", bgColor="D9D9D9", fgColor="D9D9D9"), font=Font(color="595959", bold=True))
     for ws, ref in ((chk, f"H4:H{c_last}"), (sums, f"G7:G{6 + n_checks}")):
         ws.conditional_formatting.add(ref, CellIsRule(operator="equal", formula=['"PASS"'], **green))
         ws.conditional_formatting.add(ref, CellIsRule(operator="equal", formula=['"MISMATCH"'], **red))
+        ws.conditional_formatting.add(ref, CellIsRule(operator="equal", formula=['"NOT RUN"'], **grey_cf))
 
     # ---------- About ----------
     put(about, "A1", "About this workbook", font=f_title)
     lines = [
         "What it is: a cross-check of the Spend Shadow app (FIN 440). Each number the app shows is recomputed here with live Excel formulas.",
-        f"How to read it: open Summary. If the banner says ALL {n_checks} CHECKS PASS, every app number matches this workbook within half a cent.",
+        f"How to read it: open Summary. If the banner says ALL {n_checks} CHECKS PASS, every app number matches this workbook within half a cent. "
+        "A check the app could not run reads NOT RUN (grey) and is never counted as a pass; the banner then says how many ran and why the rest did not.",
         "Recalculating: Excel recalculates when the file opens. Press F9 to force it, or change a cell on Inputs and watch the checks react.",
         "Where the numbers come from: the shaded From the app block on Inputs holds the app's own results. Everything else is a formula, or a date, amount or closing price copied from your file.",
-        f"App version: Spend Shadow, workbook v2, built {today:%Y-%m-%d}.",
+        f"Built from Spend Shadow on {today:%Y-%m-%d}. VOO prices as of {latest_date:%Y-%m-%d}.",
         '="Prices: "&PriceSource&", latest close "&TEXT(VOO_Date,"yyyy-mm-dd")&"."',
         "Education only, not financial advice.",
         "Contains only dates and amounts from your file, never descriptions.",
     ]
     for i, t in enumerate(lines, start=3):
         put(about, f"A{i}", t, align=Alignment(wrap_text=True, vertical="top"))
-        about.row_dimensions[i].height = 30
+        about.row_dimensions[i].height = 30 if len(t) < 200 else 44
     widths(about, {"A": 110})
     print_setup(about)
 
