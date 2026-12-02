@@ -28,7 +28,7 @@ def test_start_after_today_raises_without_a_download(monkeypatch):
     monkeypatch.setattr(yfinance, "Ticker", _NoCallTicker)
     with pytest.raises(RuntimeError, match="Every purchase is dated after today") as err:
         _fetch("VOO", pd.Timestamp("2030-01-15"))
-    assert "Dec 01, 2026" in str(err.value)
+    assert f"{pd.Timestamp.today().normalize():%b %d, %Y}" in str(err.value)
     assert "no price for VOO yet" in str(err.value)
 
 
