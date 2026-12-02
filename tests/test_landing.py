@@ -153,6 +153,14 @@ def test_alt_script_only_touches_the_landing_images_and_stops_observing_when_don
     assert "window.__ssAlt" in js                                        # the window guard stays
 
 
+def test_alt_script_guard_is_its_own_watcher_so_an_old_timeout_cannot_clear_a_newer_one():
+    js = state.ALT_FROM_CAPTION_JS
+    assert "window.__ssAlt = watcher" in js                              # the guard is this watcher
+    assert "window.__ssAlt = true" not in js                             # never a bare flag
+    assert "if (window.__ssAlt === watcher) window.__ssAlt = null;" in js  # reset only when still current
+    assert js.index("watcher.disconnect()") < js.index("window.__ssAlt === watcher")  # always disconnects
+
+
 def test_playsinline_script_does_not_stack_observers_on_a_revisit(monkeypatch, tmp_path):
     clip = tmp_path / "landing-demo.mp4"
     clip.write_bytes(b"\x00\x00\x00\x18ftypmp42")
@@ -403,7 +411,7 @@ def test_shared_amounts_are_rounded_not_truncated_on_the_way_in(fake_prices):
     assert at.number_input(key="play_lump").value == 1235 and at.number_input(key="play_monthly").value == 50
 
 
-SET_FROM_HOME = "Set from the amount you typed on Home. Switch back to Percent of wants anytime."
+SET_FROM_HOME = "Set from the amount you typed. Switch back to Percent of wants anytime."
 
 
 def _has_set_from_home(at):

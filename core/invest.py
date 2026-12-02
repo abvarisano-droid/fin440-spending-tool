@@ -54,7 +54,7 @@ DEFAULT_MONTHLY = 100
 MAX_ONCE = 10_000_000   # the one shared ceiling for every one-time amount box (Home, Playground, Roth)
 MAX_MONTHLY = 10_000.0  # and for every monthly amount box
 SET_MODE_KEY = "amount_set_mode"   # True while "Exact $ per month" was set by an amount typed on Home
-SET_MODE_NOTE = "Set from the amount you typed on Home. Switch back to Percent of wants anytime."
+SET_MODE_NOTE = "Set from the amount you typed. Switch back to Percent of wants anytime."
 
 
 def amounts(fallback_once: float = DEFAULT_ONCE, fallback_monthly: float = DEFAULT_MONTHLY,
@@ -107,7 +107,7 @@ def _write_back(widget_key: str, shared_key: str) -> None:
 
 
 def set_mode_note(where=st) -> None:
-    """Say so when "Exact $ per month" was switched on by an amount typed on Home."""
+    """Say so when "Exact $ per month" was switched on by an amount typed on Home, the Playground or the Roth page."""
     ss = st.session_state
     if ss.get(SET_MODE_KEY) and ss.get(MODE_KEY) == DOLLARS:
         where.caption(SET_MODE_NOTE)
