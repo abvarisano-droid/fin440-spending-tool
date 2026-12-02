@@ -53,6 +53,7 @@ with ui.section("shadow_controls"):
                               help="100% = every want dollar is invested instead.")
     else:
         dollars = invest.dollars_input(i2, "shadow", suggest_monthly(discretionary_monthly(tx)).monthly)
+    invest.set_mode_note()
 
 ticker = clean_ticker(raw_ticker)
 if ticker is None:

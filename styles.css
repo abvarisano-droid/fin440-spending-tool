@@ -2050,12 +2050,13 @@ button[data-variant="segmented_control"]:focus-visible {
   box-shadow: var(--ss-hi), var(--ss-depth-3);
 }
 
-/* A small pill inside the frame's top-left corner, so the demo never reads as the live card. */
+/* A small pill inside the frame's bottom-right corner (the demo's own title sits top-left), so the
+   demo never reads as the live card and covers no key content. */
 .st-key-home_media::before {
   content: "Preview: an example, not your numbers";
   position: absolute;
-  top: 16px;
-  left: 16px;
+  bottom: 14px;
+  right: 14px;
   z-index: 2;
   padding: 3px 10px;
   border-radius: 999px;
@@ -2507,8 +2508,8 @@ button[data-variant="segmented_control"]:focus-visible {
   }
 
   .st-key-home_media::before {
-    top: 12px;
-    left: 12px;
+    bottom: 10px;
+    right: 10px;
     padding: 2px 8px;
     font-size: 10.5px;
   }

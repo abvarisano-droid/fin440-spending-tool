@@ -145,6 +145,14 @@ def test_hero_draws_the_poster_after_the_video_for_reduced_motion(monkeypatch, t
     assert any("stImageCaption" in h.proto.body and h.proto.unsafe_allow_javascript for h in at.get("html"))
 
 
+def test_alt_script_only_touches_the_landing_images_and_stops_observing_when_done():
+    js = state.ALT_FROM_CAPTION_JS
+    assert "st-key-home_media" in js and "st-key-guide_step_" in js      # scoped to our own images
+    assert "querySelectorAll('[data-testid=\"stImage\"]')" not in js     # never every image on the page
+    assert "disconnect()" in js                                          # stops once the alts are set
+    assert "window.__ssAlt" in js                                        # the window guard stays
+
+
 def test_playsinline_script_does_not_stack_observers_on_a_revisit(monkeypatch, tmp_path):
     clip = tmp_path / "landing-demo.mp4"
     clip.write_bytes(b"\x00\x00\x00\x18ftypmp42")
@@ -166,6 +174,14 @@ def test_stylesheet_labels_the_demo_as_a_preview_and_keeps_the_delta_on_one_line
     assert "Preview: an example, not your numbers" in css
     phone = css[css.index("@media (max-width: 640px)"):]
     assert 'stMetricDelta"]' in phone and "white-space: nowrap" in phone
+
+
+def test_preview_pill_sits_at_the_bottom_so_it_covers_no_title():
+    css = (Path(__file__).resolve().parent.parent / "styles.css").read_text(encoding="utf-8")
+    for start in (css.index(".st-key-home_media::before"),
+                  css.index(".st-key-home_media::before", css.index("@media (max-width: 640px)"))):
+        rule = css[start:css.index("}", start)]
+        assert "bottom:" in rule and "top:" not in rule, rule
 
 
 def test_hero_shows_no_video_and_no_big_tutorial_when_the_files_are_missing(monkeypatch, tmp_path):
@@ -353,6 +369,75 @@ def test_upload_lede_matches_where_the_file_really_lives():
     assert "kept in this session's memory on the server" in text
     assert "never saved" in text
     assert "downloads fund prices from Yahoo Finance" in text
+
+
+def test_one_shared_maximum_for_the_amount_inputs():
+    assert invest.MAX_ONCE == 10_000_000 and invest.MAX_MONTHLY == 10_000
+    root = Path(__file__).resolve().parent.parent
+    for page in ("home", "playground", "roth"):
+        src = (root / "app_pages" / f"{page}.py").read_text(encoding="utf-8")
+        assert "1_000_000" not in src and "10_000_000" not in src, page    # no private caps left
+
+
+def test_five_million_typed_on_roth_survives_a_visit_to_home_and_back(fake_prices):
+    at = _app()
+    at.switch_page("app_pages/roth.py").run()
+    at.number_input(key="roth_start").set_value(5_000_000).run()
+    assert at.session_state["amount_once"] == 5_000_000
+    at.switch_page(HOME).run()
+    assert at.number_input(key="home_once").value == 5_000_000
+    at.switch_page("app_pages/playground.py").run()
+    assert at.number_input(key="play_lump").value == 5_000_000
+    at.switch_page("app_pages/roth.py").run()
+    assert not at.exception and at.number_input(key="roth_start").value == 5_000_000
+    assert at.session_state["amount_once"] == 5_000_000
+
+
+def test_shared_amounts_are_rounded_not_truncated_on_the_way_in(fake_prices):
+    at = _app()
+    at.session_state["amount_once"], at.session_state["amount_monthly"] = 1234.6, 49.6
+    at.session_state["amount_touched"] = True
+    at.run()
+    assert at.number_input(key="home_once").value == 1235 and at.number_input(key="home_monthly").value == 50
+    at.switch_page("app_pages/playground.py").run()
+    assert at.number_input(key="play_lump").value == 1235 and at.number_input(key="play_monthly").value == 50
+
+
+SET_FROM_HOME = "Set from the amount you typed on Home. Switch back to Percent of wants anytime."
+
+
+def _has_set_from_home(at):
+    return any(c.value == SET_FROM_HOME for c in at.caption)
+
+
+def test_shadow_and_roth_say_when_exact_dollars_came_from_home(fake_prices):
+    at = _home_with_sample()
+    at.number_input(key="home_monthly").set_value(40).run()
+    at.switch_page("app_pages/shadow.py").run()
+    assert at.radio(key="shadow_invest_mode").value == invest.DOLLARS and _has_set_from_home(at)
+    at.switch_page("app_pages/roth.py").run()
+    assert at.radio(key="roth_invest_mode").value == invest.DOLLARS and _has_set_from_home(at)
+
+
+def test_no_set_from_home_note_without_a_typed_monthly(fake_prices):
+    at = _home_with_sample()
+    for page in ("app_pages/shadow.py", "app_pages/roth.py"):
+        at.switch_page(page).run()
+        assert not _has_set_from_home(at), page
+    at.switch_page(HOME).run()                      # the one-time amount alone never switches the mode
+    at.number_input(key="home_once").set_value(3000).run()
+    at.switch_page("app_pages/shadow.py").run()
+    assert not _has_set_from_home(at)
+
+
+def test_set_from_home_note_goes_away_when_the_visitor_picks_the_mode(fake_prices):
+    at = _home_with_sample()
+    at.number_input(key="home_monthly").set_value(40).run()
+    at.switch_page("app_pages/shadow.py").run()
+    at.radio(key="shadow_invest_mode").set_value(invest.PERCENT).run()
+    assert not _has_set_from_home(at)
+    at.switch_page("app_pages/roth.py").run()
+    assert not _has_set_from_home(at)
 
 
 def test_every_page_still_renders_through_the_new_navigation(fake_prices):

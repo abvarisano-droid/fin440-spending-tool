@@ -116,12 +116,12 @@ def amount_card() -> None:
         st.subheader("Just enter an amount")
         once, monthly, suggested = invest.amounts(use_suggestion=True)
         # the shared amount fills the boxes on every run (widget state alone is dropped between pages)
-        st.session_state["home_once"] = int(min(once, 1_000_000))
+        st.session_state["home_once"] = int(min(round(once), invest.MAX_ONCE))
         st.session_state["home_monthly"] = int(min(round(monthly), invest.MAX_MONTHLY))
         shown = (st.session_state["home_once"], st.session_state["home_monthly"])
         edited = dict(on_change=invest.write_back_amounts, args=("home_once", "home_monthly", shown[1]))
         c1, c2 = st.columns(2)
-        once_in = c1.number_input("Put in once ($)", 0, 1_000_000, step=100, key="home_once", **edited)
+        once_in = c1.number_input("Put in once ($)", 0, invest.MAX_ONCE, step=100, key="home_once", **edited)
         monthly_in = c2.number_input("Plus each month ($)", 0, int(invest.MAX_MONTHLY), step=25,
                                      key="home_monthly", **edited)
         if suggested:

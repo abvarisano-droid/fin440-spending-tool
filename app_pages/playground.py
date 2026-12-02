@@ -24,12 +24,12 @@ with etf_tab:
         # a typed amount (Home, Roth or here) or the loaded file's suggestion fills the boxes; the
         # shared value is re-applied every run because widget state is dropped between pages
         once_now, monthly_now, suggested = invest.amounts(use_suggestion=True)
-        st.session_state["play_lump"] = int(min(once_now, 1_000_000))
+        st.session_state["play_lump"] = int(min(round(once_now), invest.MAX_ONCE))
         st.session_state["play_monthly"] = int(min(round(monthly_now), invest.MAX_MONTHLY))
         edited = dict(on_change=invest.write_back_amounts,
                       args=("play_lump", "play_monthly", st.session_state["play_monthly"]))
-        lump = c1.number_input("Put in once ($)", 0, 1_000_000, step=100, key="play_lump", **edited)
-        monthly = c2.number_input("Plus each month ($)", 0, 10_000, step=25, key="play_monthly", **edited)
+        lump = c1.number_input("Put in once ($)", 0, invest.MAX_ONCE, step=100, key="play_lump", **edited)
+        monthly = c2.number_input("Plus each month ($)", 0, int(invest.MAX_MONTHLY), step=25, key="play_monthly", **edited)
         if suggested:
             c2.caption("Suggested from your file")
         period = c3.segmented_control("Starting", list(pg.PERIODS), default="5 years", key="play_period",

@@ -24,20 +24,31 @@ GUIDE_DIR = ROOT / "assets" / "guide"   # step-1.png .. step-5.png for the How t
 TUTORIAL_VIDEO = ROOT / "assets" / "tutorial.mp4"   # the long narrated walkthrough (How to use)
 
 # st.image renders alt="0" (the image index) and the caption as a sibling the CSS hides, so this script
-# copies each caption into its img alt. One observer per tab, however often a page is visited.
+# copies each caption into its img alt, for the Home demo still and the How to use screenshots only.
+# One observer per tab at a time (window.__ssAlt); it disconnects once every one of those images has
+# its alt (or after 10 s) and the next visit to the page arms it again.
 ALT_FROM_CAPTION_JS = """<script>
 (function () {
+  var SCOPE = '.st-key-home_media, [class*="st-key-guide_step_"]';
   function fix() {
-    document.querySelectorAll('[data-testid="stImage"]').forEach(function (box) {
+    var boxes = document.querySelectorAll(SCOPE.split(',').map(function (s) {
+      return s.trim() + ' [data-testid="stImage"]';
+    }).join(', '));
+    var pending = false;
+    boxes.forEach(function (box) {
       var cap = box.querySelector('[data-testid="stImageCaption"]'), img = box.querySelector('img');
       var text = cap && cap.textContent.trim();
-      if (img && text && img.alt !== text) img.alt = text;
+      if (!img || !text) { pending = true; return; }
+      if (img.alt !== text) img.alt = text;
     });
+    return boxes.length > 0 && !pending;
   }
-  fix();
-  if (window.__ssAlt) return;
+  if (fix() || window.__ssAlt) return;
   window.__ssAlt = true;
-  new MutationObserver(fix).observe(document.body, {childList: true, subtree: true});
+  var watcher = new MutationObserver(function () { if (fix()) stop(); });
+  function stop() { watcher.disconnect(); window.__ssAlt = false; }
+  watcher.observe(document.body, {childList: true, subtree: true});
+  setTimeout(stop, 10000);
 })();
 </script>"""
 
@@ -59,7 +70,8 @@ def set_transactions(df: pd.DataFrame, source_name: str, is_sample: bool | None 
 
 def clear_transactions() -> None:
     # invest_mode / invest_dollars: the shared choice from core/invest.py, refilled for the new data
-    for k in (TX_KEY, SOURCE_KEY, SAMPLE_FLAG, "invest_mode", "invest_dollars", WANTS_MAP_KEY):
+    for k in (TX_KEY, SOURCE_KEY, SAMPLE_FLAG, "invest_mode", "invest_dollars", "amount_set_mode",
+              WANTS_MAP_KEY):
         st.session_state.pop(k, None)
 
 

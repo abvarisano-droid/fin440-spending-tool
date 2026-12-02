@@ -51,7 +51,10 @@ MONTHLY_KEY = "amount_monthly"
 TOUCHED_KEY = "amount_touched"
 DEFAULT_ONCE = 1_000
 DEFAULT_MONTHLY = 100
-MAX_MONTHLY = 10_000.0
+MAX_ONCE = 10_000_000   # the one shared ceiling for every one-time amount box (Home, Playground, Roth)
+MAX_MONTHLY = 10_000.0  # and for every monthly amount box
+SET_MODE_KEY = "amount_set_mode"   # True while "Exact $ per month" was set by an amount typed on Home
+SET_MODE_NOTE = "Set from the amount you typed on Home. Switch back to Percent of wants anytime."
 
 
 def amounts(fallback_once: float = DEFAULT_ONCE, fallback_monthly: float = DEFAULT_MONTHLY,
@@ -80,6 +83,7 @@ def remember(once: float, monthly: float, monthly_before: float | None = None) -
     if monthly >= 1 and monthly != monthly_before:
         ss[MODE_KEY] = DOLLARS
         ss[DOLLARS_KEY] = min(float(monthly), MAX_MONTHLY)
+        ss[SET_MODE_KEY] = True
 
 
 def write_back_amounts(once_key: str, monthly_key: str, monthly_before: float) -> None:
@@ -99,6 +103,14 @@ def _typed_monthly() -> float | None:
 
 def _write_back(widget_key: str, shared_key: str) -> None:
     st.session_state[shared_key] = st.session_state[widget_key]
+    st.session_state.pop(SET_MODE_KEY, None)  # the visitor chose this themselves, so the note no longer applies
+
+
+def set_mode_note(where=st) -> None:
+    """Say so when "Exact $ per month" was switched on by an amount typed on Home."""
+    ss = st.session_state
+    if ss.get(SET_MODE_KEY) and ss.get(MODE_KEY) == DOLLARS:
+        where.caption(SET_MODE_NOTE)
 
 
 def mode_radio(where, page: str, help: str | None = None) -> str:
@@ -115,12 +127,12 @@ def dollars_input(where, page: str, default: float) -> float:
     wkey = f"{page}_invest_dollars"
     st.session_state.setdefault(DOLLARS_KEY, _typed_monthly() or float(default))
     st.session_state[wkey] = st.session_state[DOLLARS_KEY]
-    return where.number_input("Per month ($)", 1.0, 10_000.0, step=25.0, format="%.0f", key=wkey,
+    return where.number_input("Per month ($)", 1.0, MAX_MONTHLY, step=25.0, format="%.0f", key=wkey,
                               help="The same amount every month. It carries over between the Shadow "
                                    "and Roth pages.",
                               on_change=_write_back, args=(wkey, DOLLARS_KEY))
 
 
 def clear() -> None:
-    for k in (MODE_KEY, DOLLARS_KEY):
+    for k in (MODE_KEY, DOLLARS_KEY, SET_MODE_KEY):
         st.session_state.pop(k, None)
