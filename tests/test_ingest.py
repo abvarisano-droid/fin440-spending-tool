@@ -1,4 +1,5 @@
 import io
+import math
 
 import pandas as pd
 import pytest
@@ -163,7 +164,10 @@ def test_strict_caps_examples_at_three():
 
 
 def test_lenient_never_raises():
-    assert _num("-5,00", "12.50") == [-500.0, 12.5]  # falls back to the dot convention
+    # in a mixed column the lenient fallback is dot style, where "5,00" is not valid thousands
+    # grouping, so it is unreadable instead of being misread as 500
+    got = _num("-5,00", "12.50")
+    assert math.isnan(got[0]) and got[1] == 12.5
     assert _num("1,234", "2,500") == [1234.0, 2500.0]
 
 
