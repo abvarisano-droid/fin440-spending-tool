@@ -8,15 +8,27 @@ updated: 2026-12-02
 
 Group: Ashton (project lead), Taylor and Jonathan. The deck was built for the Nov 30 presentation.
 Taylor and Jonathan should be able to answer every block below without the app open, since
-questions can go to anyone. Load the sample (Upload, then "Use sample data") and follow along.
+questions can go to anyone. Load the sample (Home or Upload, then "Use sample data") and follow along.
 Spending and Roth figures below come from the fictional sample and never change. Market figures
 move daily; each one says when it was priced.
 
 `[ASHTON: walk this sheet with Taylor and Jonathan, and fix any line that is not how you would say it]`
 
-The app has **6 pages**, in the top navigation: Upload, Spending breakdown, Shadow portfolio, Roth
-calculator, Playground, Proof. (The Risk & CAPM page and the Timing test were removed on Nov 19. Their
-engines and tests are still in the repo.)
+The app has **8 pages**, in three menus of the top navigation: Start (Home, How to use, Upload), Your money
+(Spending breakdown, Shadow portfolio, Roth calculator) and Explore (Playground, Proof). (The Risk & CAPM
+page and the Timing test were removed on Nov 19. Their engines and tests are still in the repo.)
+
+## Home and How to use
+- **Home is the first page.** It needs no file: type "Put in once" and "Plus each month", pick Funds or Roth,
+  and see two numbers, what you put in and what it is worth (Funds: the last 5 years of real prices; Roth: age
+  21 to 65 at an assumed 7%, within the $7,500 IRA limit). It uses the same engines as the Playground and the
+  Roth page, so the numbers match theirs.
+- **The typed amount follows you.** It pre-fills the Playground, the Roth page's "Enter my own" and, as
+  "Exact $ per month", the Shadow and Roth pages. With a file loaded, the monthly box starts at the suggestion
+  ("Suggested from your file") until you type your own, and a typed number is never overwritten.
+- **How to use** has five steps, the bank files that work, a short FAQ and the tutorial video.
+- *Q: Is my file saved?* No. It is kept in the session's memory on the server and never saved. Only fund
+  tickers and dates go to Yahoo Finance, and fonts load from Google Fonts.
 
 ## Upload
 - **Purchases 260** = the sample's rows that are spending. Card payments, transfers and anything marked
@@ -48,8 +60,8 @@ engines and tests are still in the repo.)
   keyword rules scored only 0.33 to 0.55 on data they were not built from, so real statements will have
   some Other rows. That is not real-world accuracy, it is a synthetic set.
 - *Q: What goes out of the browser?* Only a ticker and a start date, to Yahoo Finance, for fund prices.
-  The app does not download a Treasury bill rate. The file stays in the browser session and is never
-  written to disk.
+  The app does not download a Treasury bill rate. The file is kept in the session's memory on the server
+  and is never saved or written to disk. (Fonts load from Google Fonts in the viewer's browser.)
 
 ## Spending breakdown
 - **Total $6,963.81** = every purchase in the file. Refunds and deposits are left out, not

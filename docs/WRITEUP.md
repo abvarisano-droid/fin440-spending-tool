@@ -6,7 +6,7 @@ updated: 2026-12-02
 
 # Spend Shadow: FIN 440 project write-up
 
-**Live app:** https://fin440-spending-to-uaoynqbehwjlulmegnfrpf.streamlit.app/ (click "Use sample data" on the first page)
+**Live app:** https://fin440-spending-to-uaoynqbehwjlulmegnfrpf.streamlit.app/ (type an amount on the first page, or press "Use sample data" there)
 
 *Draft for the group, 2026-12-02. Spending and Roth figures come from the fictional sample file and
 the app's own code, and never change. Market figures use Yahoo Finance prices and move daily.
@@ -20,14 +20,21 @@ Spend Shadow is a web app that turns a bank or card statement into an investment
 CSV export (or use the fictional sample) and it answers one question several ways: **what is your
 spending really costing you as an investor?**
 
-Six pages, in the order of the top navigation:
+Eight pages, in the order of the top navigation (three menus: Start, Your money, Explore):
+0. **Home** and **How to use:** Home is the landing page. It leads with one promise and an amount card
+   ("Just enter an amount"): type a one-time amount and a monthly amount, pick Funds (the Playground's
+   engine and prices, the last 5 years) or a Roth (the Roth page's engine at an assumed 7%, with the 2026 IRA
+   limit), and see what you put in against what it is worth. No file is needed, and the typed amount follows you
+   to the Playground, the Roth page and the Shadow page. With a file loaded, the monthly box starts at the
+   suggested amount ("Suggested from your file") until you type your own. How to use has five steps, which
+   bank files work, a short FAQ and the tutorial video.
 1. **Upload:** reads any bank or card CSV and auto-detects the date, merchant and amount columns
    (single amount column, or separate debit and credit). It finds the real header row when an export
    puts a summary block above the table (Bank of America checking; it says "Skipped N lines above
    the header."), and keeps the first row of an export with no header (Wells Fargo style). Old Mac
    line endings (a bare carriage return) read as normal line ends. A file where a quoted cell near the top of the file spans
-   lines is read as before, without the header search. Before anything is loaded it plays a narrated
-   tutorial video (AI voice-over with subtitles). Rows it cannot read are skipped and listed, not guessed.
+   lines is read as before, without the header search. (The narrated tutorial video, with an AI voice-over and
+   subtitles, now lives on How to use.) Rows it cannot read are skipped and listed, not guessed.
    If every row is unreadable, the page says so and names the first bad rows instead of a generic message.
 2. **Spending breakdown:** totals, the discretionary (wants) share, by-category and by-month charts, top
    merchants. You can **split** a category (move some merchants into a new one, flagged want or need),
@@ -96,7 +103,7 @@ How the numbers are built, in plain steps:
 ## What changed from the original plan
 - **Plaid and email or Shop Pay scraping became CSV upload.** Plaid needs API keys, a developer
   account and bank logins, and reading email needs inbox access. A CSV export works with any bank
-  or card, needs no credentials, and keeps the data in the browser session. Another person can
+  or card, needs no credentials, and keeps the data in the session's memory on the server, never saved. Another person can
   still run it on their own real data, which was the goal.
 - **The scope grew from "spending and a Roth calculator" into an investments lab.** We added
   a diversification comparison, Monte Carlo uncertainty and a Proof page. Each addition ties back
@@ -258,7 +265,7 @@ What each check does, and what it does not.
 
 Points you can use:
 - **For a person:** it turns "spend less" into a number with a risk range attached, using their
-  own data. The data stays in their browser session.
+  own data. The file is kept in the session's memory on the server and never saved.
 - **For the class:** it applies index investing, holding-period and money-weighted returns,
   stock-bond diversification and TVM under uncertainty to real prices and real spending.
 - **For an employer:** it shows tested, audited and documented financial software, with privacy

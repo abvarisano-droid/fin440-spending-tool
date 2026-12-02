@@ -22,8 +22,8 @@
 
 ## What leaves the machine
 
-Uploads live only in the browser session (`st.session_state`); the app never writes them to
-disk or logs them. Outbound requests: a ticker symbol and a start date (your earliest purchase
+Uploads live only in the session's memory on the server (`st.session_state`) and are never saved; the
+app never writes them to disk or logs them. Outbound requests: a ticker symbol and a start date (your earliest purchase
 date) to Yahoo Finance through yfinance, and the page fonts from Google Fonts in the viewer's
 browser. No transaction rows, merchants or amounts are sent anywhere.
 
