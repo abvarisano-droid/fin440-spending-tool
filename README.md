@@ -8,7 +8,7 @@ had bought an index fund instead, and what redirecting some of it into a Roth IR
 ```
 pip install -r requirements.txt
 streamlit run streamlit_app.py
-python -m pytest            # 506 tests on main as of 2026-12-02 (more once the finish PRs merge): math, ingest, categoriser, edits, Proof and headless page tests (some need network for Yahoo prices)
+python -m pytest            # 506 tests on main as of 2026-12-02 (more once the finish PRs merge; [ASHTON: recheck the test count after all merges]): math, ingest, categoriser, edits, Proof and headless page tests (some need network for Yahoo prices)
 ```
 
 ## Pages

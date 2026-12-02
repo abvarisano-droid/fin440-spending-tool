@@ -166,9 +166,11 @@ engines and tests are still in the repo.)
   Claude sessions audited. Grok also audited some of Claude's phases.
 - **Claude covered the designer role while Grok was out** (HANDOFF from Nov 18, "covering the designer
   role"), so most of the final look is Claude's design, in the style of Ashton's site.
-- **December:** an agent team (a lead, a project manager agent and worker agents, plus a read-only
-  strategist used for plans and audits) did the QA fixes, the ingest robustness work, the
-  categorisation work and this finish (strict parser follow-up, bank loading, the Playground XIRR fix).
+- **December (after the Nov 30 presentation, before final submission):** an agent team (a lead, a project
+  manager agent and worker agents, plus a read-only strategist used for plans and audits) did the QA
+  fixes, the ingest robustness work, the categorisation work and this finish (strict parser follow-up,
+  bank loading, the Playground XIRR fix). None of this was in the app presented on Nov 30
+  (`[ASHTON: confirm what was in the Nov 30 demo]`). Say it that way if asked.
 - **People made every scope and ship decision:** what to build, what to cut (Risk & CAPM, Timing), which
   findings to fix and which to document.
 - Rules, handoffs and audit results are all in the repo (`AGENTS.md`, `HANDOFF.md`, `PLAN.md`).

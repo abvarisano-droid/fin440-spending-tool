@@ -98,9 +98,10 @@ How the numbers are built, in plain steps:
 - **The Roth default is ages 21 to 65.** It is editable, so 60 is one click away.
 - **Later additions** (HANDOFF.md has each date): an exact-dollars-per-month option and category
   split, rename and ignore (Nov 20, from Dr. Van Alfen's check-in and Taylor's suggestions); the
-  Playground and the Want untick (Nov 30); the cancel-a-subscription helper (Nov 30); the bank-category
-  fallback in categorisation, the skipped-rows report and strict amount parsing (December), and, in
-  this finish, a stricter amount parser with a differential check against the old one, loading of Bank
+  Playground and the Want untick (Nov 30); the cancel-a-subscription helper (Nov 30; `[ASHTON: confirm
+  whether it was in the Nov 30 demo]`); then, after the Nov 30 presentation and before final submission,
+  the bank-category fallback in categorisation, the skipped-rows report and strict amount parsing
+  (December), and, in this finish, a stricter amount parser with a differential check against the old one, loading of Bank
   of America and headerless Wells Fargo exports, and a Playground XIRR that says "can't compute".
 
 ## 4. How AI was used
@@ -121,11 +122,21 @@ design v2, the v3 and v4 "Liquid Glass" redesigns, the v5 color pass, `DESIGN.md
 role was then covered by Claude again. So the look of the final app is mostly Claude's, following the
 site style Ashton chose.
 
-**December: an agent team.** A lead agent, a project-manager agent and worker agents, plus a read-only
-strategist agent used for plans and audits, did the QA fixes, the ingest robustness work (decimal commas,
-day-first dates, skipped-rows report, strict amount parsing), the categorisation work, and this finish
-(PRs #1 to #9 on GitHub, then the later fixes and this docs pass). The Dec 1 overnight audit and the QA
-pass are logged in `HANDOFF.md` (Dec 1).
+**December: an agent team, after the Nov 30 presentation.** The class presentation was on Nov 30. The
+December work below came after it and was done before this final submission, so it was not in the
+app we presented (`[ASHTON: confirm what was in the Nov 30 demo]`). By HANDOFF, the Playground
+and the Want untick were on main on Nov 30 (commit abc8ae9, "Playground live, deck updated") and the deck's
+demo path includes the Playground, but the sources do not show the time of day, so confirm it against the
+demo. A lead agent, a project-manager agent and worker agents, plus a read-only strategist agent used for
+plans and audits, then did, on Dec 1 and Dec 2 (git log of main, PRs #1 to #10):
+- QA fixes and an overnight audit (Dec 1, PR #1; logged in `HANDOFF.md`).
+- Ingest robustness: decimal commas, day-first dates, skipped-rows report (Dec 1, PR #3) and strict amount
+  parsing (Dec 1, PR #9).
+- Categorisation fixes and an evaluation on synthetic sets (Dec 1, PRs #2 and #4).
+- Wording and phone fixes from QA (Dec 1, PRs #6, #7 and #8).
+- Not yet on main when this was written, so it is part of this finish: a stricter amount parser with a
+  differential check, loading of Bank of America and headerless Wells Fargo exports, the Playground XIRR
+  "can't compute" fix, and this docs pass.
 
 **What the humans decided.** Ashton and the group made the scope and ship calls: the class topics, what
 to add (the exact-dollar option, category edits, the Playground, the Want untick), what to remove (the
@@ -142,7 +153,8 @@ what ships. The AI wrote code, tests and drafts; it did not decide what the proj
 - The Excel workbook showed `#NAME?` until a function-prefix bug was fixed.
 - Several Proof checks compared an engine with itself, which is circular; they were replaced with
   independent recomputes.
-- In December: a blank Description cell crashed the load, rows with an unreadable date or amount were
+- Found after the Nov 30 presentation and fixed in December, before final submission (not in the
+  presented app): a blank Description cell crashed the load, rows with an unreadable date or amount were
   dropped silently, and amounts like `-12,50` read as 1250. All three are fixed, and skipped rows are
   now listed.
 
