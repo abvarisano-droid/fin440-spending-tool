@@ -8,7 +8,7 @@ had bought an index fund instead, and what redirecting some of it into a Roth IR
 ```
 pip install -r requirements.txt
 streamlit run streamlit_app.py
-python -m pytest            # 763 passed, 1 skipped on 2026-12-02 (the skipped one needs the old-parser worktree, absent here) [ASHTON: recheck the count on the final commit]: math, ingest, categoriser, edits, Proof and headless page tests (some need network for Yahoo prices)
+python -m pytest            # 773 passed, 0 failed on 2026-12-02 (with the old-parser worktree present; without it, 772 passed and 1 skipped) [ASHTON: recheck the count on the final commit]: math, ingest, categoriser, edits, Proof and headless page tests (some need network for Yahoo prices)
 ```
 
 ## Pages

@@ -119,7 +119,12 @@ How the numbers are built, in plain steps:
   the bank-category fallback in categorisation, the skipped-rows report and strict amount parsing
   (December), and, on Dec 2 (PRs #11 to #13, merged before final submission), a Playground XIRR that
   says "can't compute", a stricter amount parser with a differential check against the old one, and
-  loading of Bank of America and headerless Wells Fargo exports.
+  loading of Bank of America and headerless Wells Fargo exports; and, on Dec 2 (PRs #15 to #19, merged
+  before final submission): final polish (escaped merchant name, Proof table hidden on phones), no file
+  needed (an amount typed for funds or a Roth works, and every page runs without data), a Proof workbook
+  redesign (Summary first, live PASS checks, named inputs, charts), a landing page with a demo video, an
+  amount card and a How to use page, and small landing fixes (a neutral "set from the amount you typed"
+  note, a script guard fix).
 
 ## 4. How AI was used
 Three stages, all logged in `HANDOFF.md` with dates.
@@ -210,12 +215,11 @@ what ships. The AI wrote code, tests and drafts; it did not decide what the proj
   fund turns it into depends on today's prices, so this write-up gives no fund figures for it.
   `[ASHTON: optional, add one Playground race result on submission day, with its date]`
 - **Proof:** 8 of 8 checks pass on the sample.
-- **Tests:** 763 passed, 1 skipped, 0 failed (full run on 2026-12-02). The one skipped test is the differential tool's command-line test, which runs only where the
-  old-parser scratch worktree (`.wt/old-ingest`) exists. `[ASHTON: recheck the test count on the final commit]`
+- **Tests:** 773 passed, 0 failed (full run on 2026-12-02 on commit fb71dea, with the old-parser scratch worktree `.wt/old-ingest` present). Without that worktree, the differential tool's command-line test skips, giving 772 passed, 1 skipped. `[ASHTON: recheck the test count on the final commit]`
 
 ## 6. How we know it's valid
 What each check does, and what it does not.
-1. **Tests (763 passed, 1 skipped on 2026-12-02).** Expected values come from outside the code where possible:
+1. **Tests (773 passed, 0 failed on 2026-12-02).** Expected values come from outside the code where possible:
    Excel `FV`, hand formulas, brute-force loops. Roth $705,070.79 equals Excel's FV to the cent.
    `tests/test_sample_totals.py` pins the sample to the cent (260 purchases, $6,963.81 spent, $3,684.72
    wants, every category total, first and last date), and any change that moves those numbers also
@@ -249,7 +253,7 @@ What each check does, and what it does not.
    Shadow (shares, value and running totals per purchase, with a chart), Checks and About. The app's
    values sit beside the formulas and each PASS is a formula, never typed. The earlier version was
    recalculated in desktop Excel on Nov 18 and Nov 19 with 0 error cells and every difference
-   cell 0 (HANDOFF); the redesign is rechecked on the final commit. `[ASHTON: redo the recalculation on the final commit before you say this is current]`
+   cell 0 (HANDOFF). The redesigned workbook was recalculated in desktop Excel on 2026-12-02 on commit fb71dea: 0 error cells on all six sheets, the Summary banner reads ALL 5 CHECKS PASS, and every difference cell is 0. `[ASHTON: redo the recalculation on the final commit before you say this is current]`
 4. **Independent audits.** Separate read-only agent sessions audited each phase, ran final audits on
    Nov 18 and 19 (math, data leaks, design, deck), and an overnight audit on Dec 1 (68 of 68 hand checks pass, no
    wrong displayed numbers, only the sample CSV tracked in git). These are AI reviews. For the December
