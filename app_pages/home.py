@@ -186,10 +186,13 @@ with st.container(key="home_below"):
     # The short how-to: a muted, captioned clip, else a still, else nothing. A caption becomes the img alt text
     # (CSS hides it).
     if state.DEMO_VIDEO.exists():
-        with st.container(key="home_media"):
-            st.video(str(state.DEMO_VIDEO), muted=True)    # no loop, no autoplay here: the script plays it at 50%
-            if state.LANDING_POSTER.exists():    # the still, shown by CSS only under reduced motion
-                st.image(str(state.LANDING_POSTER), caption="Still from the demo")
+        with st.container(key="home_media_col"):    # one left grid child: the frame, then its caption under it
+            with st.container(key="home_media"):
+                st.video(str(state.DEMO_VIDEO), muted=True)    # no loop, no autoplay here: the script plays it at 50%
+                if state.LANDING_POSTER.exists():    # the still, shown by CSS only under reduced motion
+                    st.image(str(state.LANDING_POSTER), caption="Still from the demo")
+            with st.container(key="home_media_note"):
+                st.caption("Preview: an example, not your numbers")
     elif state.LANDING_POSTER.exists():
         with st.container(key="home_media"):
             st.image(str(state.LANDING_POSTER), caption="Still from the demo")

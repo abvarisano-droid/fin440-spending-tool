@@ -98,6 +98,7 @@ def test_landing_recorder_fails_loudly_over_four_megabytes():
 def test_landing_recorder_owns_its_server_and_always_stops_it():
     src = _landing_src()
     assert "subprocess.Popen" in src and "--server.port" in src and "8545" in src and "headless" in src
+    assert '"--server.address", "localhost"' in src
     assert "finally:" in src
     tail = src[src.index("finally:"):]
     assert "terminate()" in tail and "wait(timeout=20)" in tail and "kill()" in tail

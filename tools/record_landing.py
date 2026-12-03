@@ -291,6 +291,7 @@ def main():
     proc = None
     try:
         proc = subprocess.Popen([py, "-m", "streamlit", "run", "streamlit_app.py", "--server.headless", "true",
+                                 "--server.address", "localhost",
                                  "--server.port", str(PORT), "--browser.gatherUsageStats", "false"],
                                 cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         wait_for_server(proc)

@@ -226,19 +226,79 @@ def test_playsinline_script_gives_the_demo_video_an_accessible_name(monkeypatch,
     assert "How Spend Shadow works: a short video, under a minute, muted until you tap it" in body and "aria-label" in body
 
 
-def test_stylesheet_labels_the_demo_as_a_preview_and_keeps_the_delta_on_one_line():
+PREVIEW_CAPTION = "Preview: an example, not your numbers"
+
+
+def test_stylesheet_keeps_the_delta_on_one_line_on_a_phone():
     css = (Path(__file__).resolve().parent.parent / "styles.css").read_text(encoding="utf-8")
-    assert "Preview: an example, not your numbers" in css
     phone = css[css.index("@media (max-width: 640px)"):]
     assert 'stMetricDelta"]' in phone and "white-space: nowrap" in phone
 
 
-def test_preview_pill_sits_at_the_bottom_so_it_covers_no_title():
+def test_preview_label_is_no_overlay_on_the_video_frame():
     css = (Path(__file__).resolve().parent.parent / "styles.css").read_text(encoding="utf-8")
-    for start in (css.index(".st-key-home_media::before"),
-                  css.index(".st-key-home_media::before", css.index("@media (max-width: 640px)"))):
-        rule = css[start:css.index("}", start)]
-        assert "bottom:" in rule and "top:" not in rule, rule
+    assert "Preview" not in css
+    assert not re.search(r"home_media[^{]*::(before|after)", css)
+
+
+def test_home_shows_the_preview_sentence_as_a_caption_under_the_video(monkeypatch, tmp_path):
+    clip = tmp_path / "landing-demo.mp4"
+    clip.write_bytes(b"\x00\x00\x00\x18ftypmp42")
+    monkeypatch.setattr(state, "DEMO_VIDEO", clip)
+    at = _app()
+    assert not at.exception
+    assert PREVIEW_CAPTION in [c.value for c in at.caption]
+
+
+def _path_to_caption(block, text, path=()):
+    key = getattr(block, "key", None)
+    here = path + ((key,) if key else ())
+    for child in getattr(block, "children", {}).values():
+        if getattr(child, "value", None) == text and getattr(child, "type", "") == "caption":
+            return here
+        found = _path_to_caption(child, text, here)
+        if found is not None:
+            return found
+    return None
+
+
+def test_preview_caption_sits_beside_the_frame_not_inside_it(monkeypatch, tmp_path):
+    clip = tmp_path / "landing-demo.mp4"
+    clip.write_bytes(b"\x00\x00\x00\x18ftypmp42")
+    monkeypatch.setattr(state, "DEMO_VIDEO", clip)
+    at = _app()
+    path = _path_to_caption(at.main, PREVIEW_CAPTION)
+    assert path is not None
+    assert "home_media_col" in path and "home_below" in path
+    assert "home_media" not in path    # a sibling after the frame, not a child of the 16:9 box
+
+
+def test_home_media_children_are_not_flexed_or_padded_so_the_clip_fills_the_frame():
+    css = (Path(__file__).resolve().parent.parent / "styles.css").read_text(encoding="utf-8")
+    assert ".st-key-home_media > [data-testid=\"stElementContainer\"]:has" not in css    # no caption carve-out inside the frame
+    start = css.index('.st-key-home_media > [data-testid="stElementContainer"] {')
+    rule = css[start:css.index("}", start)]
+    assert "flex" not in rule and "height: 100%" in rule
+
+
+def test_preview_caption_is_small_and_muted_under_the_frame():
+    css = (Path(__file__).resolve().parent.parent / "styles.css").read_text(encoding="utf-8")
+    start = css.index('.st-key-home_media_note [data-testid="stCaptionContainer"] {')
+    rule = css[start:css.index("}", start)]
+    assert "var(--ss-muted)" in rule and "font-size: 0.85rem" in rule
+
+
+def test_home_has_no_preview_caption_without_the_video(monkeypatch, tmp_path):
+    monkeypatch.setattr(state, "DEMO_VIDEO", tmp_path / "none.mp4")
+    monkeypatch.setattr(state, "LANDING_POSTER", tmp_path / "none.png")
+    assert PREVIEW_CAPTION not in [c.value for c in _app().caption]
+
+
+def test_step_links_are_a_44px_flex_row_at_every_width():
+    css = (Path(__file__).resolve().parent.parent / "styles.css").read_text(encoding="utf-8")
+    start = css.index('\n[class*="st-key-home_step_"] a {')    # at line start: a top-level rule, not inside @media
+    rule = css[start:css.index("}", start)]
+    assert "display: flex" in rule and "align-items: center" in rule and "min-height: 44px" in rule
 
 
 def test_hero_shows_no_video_and_no_big_tutorial_when_the_files_are_missing(monkeypatch, tmp_path):
