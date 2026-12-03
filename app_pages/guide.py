@@ -12,7 +12,7 @@ STEPS = [
     ("Pick a start", "Type an amount on Home to see it in funds or a Roth, or load your own bank file.",
      ("app_pages/home.py", "Go to Home", ":material/home:")),
     ("Load a bank file", "Upload a CSV from your bank or card, check the columns the app guessed, then press "
-     "Load transactions. Or press Use sample data to try a fictional statement.",
+     "Load transactions. Or press Use the sample statement to try a fictional one.",
      ("app_pages/upload.py", "Go to Upload", ":material/upload:")),
     ("Read the spending", "See totals, categories, months and top merchants. Fix a category, split a merchant "
      "or ignore a purchase, and every page follows.",

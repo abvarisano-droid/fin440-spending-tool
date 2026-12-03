@@ -1930,19 +1930,18 @@ button[data-variant="segmented_control"]:focus-visible {
   }
 }
 
-/* Hero: one column by default (phones, tablets, and the case where no demo exists). */
+/* Split door: one column by default (phones and tablets): copy, then the amount card. Below the
+   fold, the demo and the three steps. */
 .st-key-home_hero {
   gap: 1rem;
 }
 
-/* The right column: the demo frame, then the three steps as a plain row (no card around them). */
-.st-key-home_side {
+.st-key-home_below {
   gap: 16px;
 }
 
 /* Glass cards for the Home and How to use blocks. Same shape as every other card. */
 .st-key-home_amount,
-.st-key-home_file,
 .st-key-guide_steps,
 .st-key-guide_files,
 .st-key-guide_faq,
@@ -1959,7 +1958,6 @@ button[data-variant="segmented_control"]:focus-visible {
 }
 
 .st-key-home_amount::after,
-.st-key-home_file::after,
 .st-key-guide_video::after {
   content: "";
   position: absolute;
@@ -2029,9 +2027,17 @@ button[data-variant="segmented_control"]:focus-visible {
   max-width: 62ch;
 }
 
+/* The Upload button (the one cyan fill) and the sample button side by side; they stack on a phone. */
 .st-key-home_cta {
   flex-wrap: wrap;
+  align-items: center;
   gap: 10px;
+}
+
+.st-key-home_loaded {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
 }
 
 /* The demo frame: a fixed 16 by 10 box, so the first paint never jumps. The glass frame is a
@@ -2110,29 +2116,40 @@ button[data-variant="segmented_control"]:focus-visible {
   display: none;
 }
 
-/* Cards that carry a button row: the row wraps and sits at the bottom. */
-.st-key-home_file_actions {
-  flex-wrap: wrap;
-  gap: 10px;
-  align-items: center;
+/* The three steps: a numbered column of paper tiles, each with its link. The numeral leads in the serif. */
+.st-key-home_steps {
+  gap: 12px;
 }
 
-/* How it works: three tiles in a plain row, no card shell. The numeral leads each tile in the serif. */
-.st-key-home_steps [data-testid="stHorizontalBlock"] {
-  gap: 14px;
-}
-
-.st-key-home_steps [data-testid="stColumn"] {
+[class*="st-key-home_step_"] {
   box-sizing: border-box;
-  padding: 16px 18px 18px;
+  gap: 0.35rem;
+  padding: 14px 18px 16px;
   border: 1px solid var(--ss-edge);
   border-radius: var(--ss-r-tile);
   background: var(--ss-glass-tile);
   box-shadow: var(--ss-hi), var(--ss-depth-1);
 }
 
-.st-key-home_steps [data-testid="stColumn"] [data-testid="stVerticalBlock"] {
-  gap: 0.35rem;
+/* The step links read as plain text links, not pills; the tap target stays 44px tall. */
+.st-key-home_steps [data-testid="stPageLink-NavLink"] {
+  min-height: 44px;
+  padding: 0;
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none;
+}
+
+/* The result area (spinner, then the tiles, caption and link) keeps one height, so the card does not
+   grow when the prices arrive. */
+/* Each view of the result area (spinner, then the tiles, caption and link) keeps its own loaded height, so the
+   card does not grow when the prices arrive. Measured loaded: Funds 368px, Roth 205px (phone 398px, 233px). */
+.st-key-home_amount_result_funds {
+  min-height: 23rem;
+}
+
+.st-key-home_amount_result_roth {
+  min-height: 13rem;
 }
 
 .st-key-home_steps [data-testid="stMarkdownContainer"] strong {
@@ -2142,7 +2159,7 @@ button[data-variant="segmented_control"]:focus-visible {
   letter-spacing: -0.01em;
 }
 
-.st-key-home_steps [data-testid="stMarkdownContainer"] p::first-letter {
+.st-key-home_steps [data-testid="stMarkdownContainer"]:not(a *) p::first-letter {
   color: var(--ss-teal);
   font-family: var(--ss-serif);
   font-size: 1.55rem;
@@ -2172,6 +2189,7 @@ button[data-variant="segmented_control"]:focus-visible {
   min-height: 44px;
 }
 
+.st-key-home_copy [data-testid="stCaptionContainer"] [aria-label="lock icon"],
 .st-key-home_trust [data-testid="stCaptionContainer"] [aria-label="lock icon"] {
   color: var(--ss-teal);
   margin-right: 0.3em;
@@ -2320,109 +2338,83 @@ button[data-variant="segmented_control"]:focus-visible {
 }
 
 /* Entrance: Home's pieces rise in on navigation only. The hero block itself does not rise (its
-   three children do), and nothing here replays on a rerun because Streamlit keeps these nodes
+   two children do), and nothing here replays on a rerun because Streamlit keeps these nodes
    mounted. The amount card is a fragment: its KPI values reveal once when they mount. */
 [data-testid="stMainBlockContainer"] > [data-testid="stVerticalBlock"] > *:has(.st-key-home_hero) {
   animation: none;
 }
 
+/* Motion: 420 ms rise of 8 px, 30 ms stagger capped at 150 ms, the shared ease. Off under reduced motion. */
 .st-key-home_hero > *:nth-child(1) {
   animation: ss-rise 420ms var(--ss-ease) both;
 }
 
 .st-key-home_hero > *:nth-child(2) {
-  animation: ss-rise 420ms var(--ss-ease) 60ms both;
+  animation: ss-rise 420ms var(--ss-ease) 30ms both;
 }
 
-.st-key-home_hero > *:nth-child(3) {
-  animation: ss-fade-scale 520ms var(--ss-ease) 120ms both;
+[class*="st-key-home_step_"] {
+  animation: ss-rise 420ms var(--ss-ease) 90ms both;
 }
 
-.st-key-home_steps [data-testid="stColumn"] {
-  animation: ss-rise 360ms var(--ss-ease) both;
-}
-
-.st-key-home_steps [data-testid="stColumn"]:nth-child(2) {
-  animation-delay: 60ms;
-}
-
-.st-key-home_steps [data-testid="stColumn"]:nth-child(3) {
+.st-key-home_step_2 {
   animation-delay: 120ms;
+}
+
+.st-key-home_step_3 {
+  animation-delay: 150ms;
 }
 
 .st-key-home_amount_kpis [data-testid="stMetricValue"] {
   animation: ss-value-in 360ms var(--ss-ease) both;
 }
 
-/* Two columns, 1000px and up: copy over the amount card on the left, the demo spanning both rows
-   on the right (about 5:7). Only when a demo exists; otherwise the hero stays one column. */
+/* The split door, 1000px and up: the copy block on the left, the amount card on the right, equal
+   halves, both above the fold at 1280. Below the fold the demo takes 7fr and the steps 5fr. Every
+   :has() selector sits in its own rule, so a browser that drops one keeps the rest. */
 @media (min-width: 1000px) {
-  .st-key-home_hero:has(.st-key-home_media) {
+  .st-key-home_hero {
     display: grid;
-    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
-    grid-template-rows: auto 1fr;
-    column-gap: 28px;
-    row-gap: 16px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 32px;
     align-items: start;
   }
 
-  .st-key-home_hero:has(.st-key-home_media) > *:nth-child(1) {
-    grid-column: 1;
-    grid-row: 1;
-  }
-
-  .st-key-home_hero:has(.st-key-home_media) > *:nth-child(2) {
-    grid-column: 1;
-    grid-row: 2;
-  }
-
-  .st-key-home_hero:has(.st-key-home_media) > *:nth-child(3) {
-    grid-column: 2;
-    grid-row: 1 / span 2;
-    align-self: start;
-  }
-
-  [data-testid="stMainBlockContainer"]:has(.st-key-home_media) {
+  [data-testid="stMainBlockContainer"]:has(.st-key-home_hero) {
     padding-top: 5.5rem;
   }
 
-  .st-key-home_hero:has(.st-key-home_media) {
-    row-gap: 16px;
+  .st-key-home_below:has(.st-key-home_media) {
+    display: grid;
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    column-gap: 28px;
+    align-items: start;
   }
 
-  .st-key-home_hero:has(.st-key-home_media) .st-key-home_copy {
-    gap: 0.6rem;
+  .st-key-home_hero .st-key-home_copy [data-testid="stMarkdownContainer"] p {
+    font-size: 16px;
   }
 
-  .st-key-home_hero:has(.st-key-home_media) .st-key-home_copy [data-testid="stMarkdownContainer"] p {
-    font-size: 15px;
-    line-height: 1.5;
-  }
-
-  .st-key-home_hero:has(.st-key-home_media) .st-key-home_copy h1 {
-    font-size: 2.25rem !important;
-  }
-
-  .st-key-home_hero:has(.st-key-home_media) .st-key-home_amount {
+  .st-key-home_hero .st-key-home_amount {
     gap: 0.4rem;
     padding: 14px 20px 12px !important;
   }
 
-  .st-key-home_hero:has(.st-key-home_media) .st-key-home_amount h3 {
+  .st-key-home_hero .st-key-home_amount h3 {
     padding-bottom: 4px !important;
   }
 
-  .st-key-home_hero:has(.st-key-home_media) [class*="_kpis"] [data-testid="stMetric"] {
+  .st-key-home_hero [class*="_kpis"] [data-testid="stMetric"] {
     min-height: 0;
     padding: 10px 14px 8px !important;
   }
 
-  .st-key-home_hero:has(.st-key-home_media) [class*="_kpis"] [data-testid="stMetricValue"] {
+  .st-key-home_hero [class*="_kpis"] [data-testid="stMetricValue"] {
     margin-top: 2px;
     font-size: 1.75rem !important;
   }
 
-  .st-key-home_hero:has(.st-key-home_media) [class*="_kpis"] [data-testid="stMetricDelta"] {
+  .st-key-home_hero [class*="_kpis"] [data-testid="stMetricDelta"] {
     margin-top: 4px;
   }
 }
@@ -2430,14 +2422,12 @@ button[data-variant="segmented_control"]:focus-visible {
 /* Hover lift on fine pointers, like the other cards. */
 @media (hover: hover) and (pointer: fine) {
   .st-key-home_amount:hover,
-  .st-key-home_file:hover,
   .st-key-guide_video:hover {
     transform: translateY(-3px);
     box-shadow: var(--ss-hi), var(--ss-depth-3);
   }
 
   .st-key-home_amount:hover::after,
-  .st-key-home_file:hover::after,
   .st-key-guide_video:hover::after {
     opacity: 1;
   }
@@ -2466,6 +2456,14 @@ button[data-variant="segmented_control"]:focus-visible {
 /* Phone: single column in DOM order (copy, amount, media). The amount card sits right under the
    hero copy and is built to fit most of the first screen. */
 @media (max-width: 640px) {
+  .st-key-home_amount_result_funds {
+    min-height: 25rem;
+  }
+
+  .st-key-home_amount_result_roth {
+    min-height: 14.75rem;
+  }
+
   .st-key-home_hero {
     gap: 1rem;
   }
@@ -2484,7 +2482,6 @@ button[data-variant="segmented_control"]:focus-visible {
   }
 
   .st-key-home_amount,
-  .st-key-home_file,
   .st-key-guide_steps,
   .st-key-guide_files,
   .st-key-guide_faq,
@@ -2514,15 +2511,15 @@ button[data-variant="segmented_control"]:focus-visible {
     font-size: 10.5px;
   }
 
-  .st-key-home_hero:has(.st-key-home_media) [class*="_kpis"] [data-testid="stMetricDelta"] {
+  .st-key-home_hero [class*="_kpis"] [data-testid="stMetricDelta"] {
     gap: 2px;
     padding: 3px 8px !important;
     white-space: nowrap;
     font-size: 0.72rem;
   }
 
-  .st-key-home_hero:has(.st-key-home_media) [class*="_kpis"] [data-testid="stMetricDelta"] div,
-  .st-key-home_hero:has(.st-key-home_media) [class*="_kpis"] [data-testid="stMetricDelta"] p {
+  .st-key-home_hero [class*="_kpis"] [data-testid="stMetricDelta"] div,
+  .st-key-home_hero [class*="_kpis"] [data-testid="stMetricDelta"] p {
     white-space: nowrap !important;
     font-size: 0.72rem !important;
   }
@@ -2545,29 +2542,23 @@ button[data-variant="segmented_control"]:focus-visible {
     width: auto !important;
   }
 
-  .st-key-home_file_actions {
+  /* Order is copy, Upload, the sample link, then the card; each tap target is full width and 44px. */
+  .st-key-home_cta {
     flex-direction: column;
     align-items: stretch;
+    flex-wrap: nowrap;
   }
 
-  .st-key-home_file_actions > *,
-  .st-key-home_file_actions [data-testid="stPageLink"],
-  .st-key-home_file_actions [data-testid="stPageLink-NavLink"] {
+  .st-key-home_cta > *,
+  .st-key-home_cta [data-testid="stElementContainer"],
+  .st-key-home_cta button {
     width: 100% !important;
     max-width: none !important;
   }
 
-  .st-key-home_cta [data-testid="stPageLink"] {
-    flex: 1 1 0;
-  }
-
-  .st-key-home_steps [data-testid="stHorizontalBlock"] {
-    gap: 10px;
-  }
-
-  .st-key-home_steps [data-testid="stColumn"] {
-    flex: 1 1 100% !important;
-    min-width: 100% !important;
+  .st-key-home_step_1,
+  .st-key-home_step_2,
+  .st-key-home_step_3 {
     padding: 14px 16px 16px;
   }
 
@@ -2578,13 +2569,12 @@ button[data-variant="segmented_control"]:focus-visible {
 
 @media (prefers-reduced-motion: reduce) {
   .st-key-home_hero > *,
-  .st-key-home_steps [data-testid="stColumn"],
+  [class*="st-key-home_step_"],
   .st-key-home_amount_kpis [data-testid="stMetricValue"] {
     animation: none !important;
   }
 
   .st-key-home_amount:hover,
-  .st-key-home_file:hover,
   .st-key-guide_video:hover {
     transform: none !important;
   }
@@ -2603,13 +2593,12 @@ button[data-variant="segmented_control"]:focus-visible {
 
 @media (prefers-reduced-transparency: reduce) {
   .st-key-home_amount,
-  .st-key-home_file,
   .st-key-home_media,
   .st-key-guide_steps,
   .st-key-guide_files,
   .st-key-guide_faq,
   .st-key-guide_video,
-  .st-key-home_steps [data-testid="stColumn"],
+  [class*="st-key-home_step_"],
   .st-key-home_trust {
     background: #ffffff !important;
   }
@@ -2617,14 +2606,13 @@ button[data-variant="segmented_control"]:focus-visible {
 
 @media (prefers-contrast: more) {
   .st-key-home_amount,
-  .st-key-home_file,
   .st-key-home_media,
   .st-key-home_trust,
   .st-key-guide_steps,
   .st-key-guide_files,
   .st-key-guide_faq,
   .st-key-guide_video,
-  .st-key-home_steps [data-testid="stColumn"] {
+  [class*="st-key-home_step_"] {
     border-color: #4f5752 !important;
   }
 }

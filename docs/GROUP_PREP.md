@@ -8,7 +8,7 @@ updated: 2026-12-02
 
 Group: Ashton (project lead), Taylor and Jonathan. The deck was built for the Nov 30 presentation.
 Taylor and Jonathan should be able to answer every block below without the app open, since
-questions can go to anyone. Load the sample (Home or Upload, then "Use sample data") and follow along.
+questions can go to anyone. Load the sample (Home or Upload, then "Use the sample statement") and follow along.
 Spending and Roth figures below come from the fictional sample and never change. Market figures
 move daily; each one says when it was priced.
 
