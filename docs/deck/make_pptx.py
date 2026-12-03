@@ -93,17 +93,19 @@ card(s, 8.4, 4.0, 4.3, 1.9, f"{R['odds']:.0%}", "of 5,000 realistic market paths
 
 # 3 what we built
 s = slide("An investments lab built on your own bank statement", "What we built", notes=(
-    "Seven pages. Upload any bank CSV, or the fictional sample. Each lab page ties to a course chapter, "
-    "shown on the page itself. Proof is the page that shows the math is right."))
-pages = [("Upload", "any bank or card CSV, columns auto-detected", ""),
-         ("Spending breakdown", "categories, needs vs. wants", "Ch 1, 12"),
-         ("Shadow portfolio", "every purchase as if it bought a fund that day; 4 portfolios compared", "Ch 2, 5, 7"),
-         ("Risk & CAPM", "volatility, Sharpe, drawdown, beta, alpha, the SML", "Ch 2, 5, 6, 7, 9"),
-         ("Timing test", "your dates vs. 1,000 random ones", "Ch 11, 12"),
-         ("Roth calculator", "TVM with the IRA cap, plus Monte Carlo uncertainty", "Ch 5"),
-         ("Proof", "10 live independent checks + an Excel workbook of formulas", "validation")]
+    "Eight pages: Home, How to use, Upload, Spending, Shadow, Roth, Playground and Proof. Upload any bank CSV, "
+    "or the fictional sample. Each lab page ties to a course chapter, shown on the page itself. Proof is the "
+    "page that shows the math is right."))
+pages = [("Home", "upload your bank file, use the sample statement, or try it with practice money", ""),
+         ("How to use", "five short steps from file to result", ""),
+         ("Upload", "any bank or card CSV, columns auto-detected, or the sample", "data plumbing"),
+         ("Spending", "categories, needs vs. wants", "Ch 1, 12"),
+         ("Shadow", "every want as if it bought a fund that day; 4 portfolios compared", "Ch 2, 5, 7"),
+         ("Roth", "TVM with the IRA cap, plus Monte Carlo uncertainty", "Ch 5"),
+         ("Playground", "practice money across up to four funds, no file needed", "Ch 2, 5"),
+         ("Proof", "8 live independent checks + an Excel workbook of formulas", "validation")]
 for i, (name, desc, ch) in enumerate(pages):
-    y = 1.85 + i * 0.68
+    y = 1.85 + i * 0.6
     text(s, 0.6, y, 3.4, 0.6, name, size=19, color=PINE, font=SERIF)
     text(s, 4.0, y + 0.04, 6.9, 0.6, desc, size=16)
     text(s, 11.0, y + 0.06, 2.1, 0.6, ch, size=13, color=MUTED, align=PP_ALIGN.RIGHT)
@@ -141,37 +143,41 @@ s.shapes.add_picture(f"{OUT}/spending.png", Inches(4.6), Inches(1.75), height=In
 chapters(s, "Ch 1 (saving vs. consumption), Ch 12 (impulse spending, mental accounting)")
 
 # 6 shadow + diversification
-s = slide("Same purchases, four portfolios: diversification is a smaller swing", "Output: shadow portfolio", notes=(
-    "Every purchase buys fractional shares at the first close on or after its date. Over this six-month "
-    "window the market was choppy, so every portfolio is slightly under what was spent; QQQ swings most, "
-    f"BND least. Prices as of {N['asof']}; they move daily."))
+s = slide("Same wants, four portfolios: compare the swing, not just the end", "Output: shadow portfolio (wants only)", notes=(
+    "Like the app's Shadow page, this invests only the wants (dining, coffee, entertainment, shopping, "
+    f"subscriptions, travel): ${N['wants_total']:,.2f} across {N['wants_n']} purchases, not all spending. Each one buys "
+    "fractional shares at the first close on or after its date. Over a short window which fund wins is mostly "
+    f"luck; compare how far each line swings, not only where it ends. Prices as of {N['asof']}; they move daily."))
 s.shapes.add_picture(f"{OUT}/compare.png", Inches(0.6), Inches(1.7), width=Inches(8.6))
 for i, (n, (v, r)) in enumerate(P.items()):
     card(s, 9.5, 1.7 + i * 1.25, 3.3, 1.15, f"${v:,.0f}", f"{n}  ({pct(r)})", color={0: ORANGE, 1: BLUE, 2: MUTED, 3: PINE}[i])
 chapters(s, "Ch 2 (asset classes, indexes), Ch 5 (holding-period returns), Ch 7 (stock-bond diversification)")
 
-# 7 CAPM
-v, q, sf = T["100% VOO"], T["100% QQQ"], T["60/40 VOO/BND"]
-s = slide("CAPM holds over 5 years, and breaks over 6 months", "Output: risk and CAPM", notes=(
+# 7 CAPM (page removed from the app Nov 19)
+v, sf = T["100% VOO"], T["60/40 VOO/BND"]
+s = slide("Built, tested, then removed: Risk & CAPM", "Output: risk and CAPM (removed Nov 19)", notes=(
+    "We built a Risk & CAPM page and tested it, then removed it from the app on Nov 19 to keep the app focused "
+    "on spending, the shadow portfolio and the Roth. The engine is kept and these charts come from it. "
     f"Left: 5 years. The SML runs from the T-bill ({N['rf']:.2%}) through SPY ({N['mk5']:.1%}). VOO sits on it "
-    f"(beta {v['beta']:.2f}). QQQ took more market risk (beta {q['beta']:.2f}) but landed below the line: alpha "
-    f"{q['alpha_annual']:+.1%}/yr. The 60/40 mix cut volatility from {v['ann_vol']:.1%} to {sf['ann_vol']:.1%}. "
-    f"Right: over our 6-month window SPY returned {N['mkw']:.1%}, less than T-bills, so the line slopes DOWN: "
-    "a negative realized risk premium. CAPM is about expected returns; short windows can do this. "
+    f"(beta {v['beta']:.2f}). The 60/40 mix cut volatility from {v['ann_vol']:.1%} to {sf['ann_vol']:.1%}. "
+    f"Right: over our 6-month window SPY returned {N['mkw']:.1%}, versus a T-bill of {N['rf']:.1%}. "
+    "CAPM is about expected returns; short windows can sit off the line. "
     "Beta is estimated by regression; we cite it as Ch 9."))
 s.shapes.add_picture(f"{OUT}/sml.png", Inches(0.6), Inches(1.6), width=Inches(9.0))
 bullets(s, 9.85, 1.75, 3.3, 5, [
     f"VOO: beta {v['beta']:.2f}, Sharpe {v['sharpe']:.2f}",
-    f"QQQ: beta {q['beta']:.2f}, alpha {q['alpha_annual']:+.1%}/yr",
     f"60/40: vol {v['ann_vol']:.0%} to {sf['ann_vol']:.0%}",
-    f"6 months: market {N['mkw']:.1%} < T-bill {N['rf']:.1%}, so the SML slopes down",
+    f"6 months: market {N['mkw']:.1%} vs. T-bill {N['rf']:.1%}",
+    "Page removed from the app Nov 19; analysis kept here",
 ], size=15)
 chapters(s, "Ch 5 (std. dev., Sharpe), Ch 6 (risk-free asset), Ch 7 (systematic risk), Ch 9 (CAPM, beta, alpha, SML)")
 
-# 8 timing
-s = slide("Your purchase timing looks exactly like luck", "Output: timing test", notes=(
-    "We moved every purchase to a random trading day, 1,000 times. The real dates beat 37% of the random ones, "
-    f"p = {TT['p_value_two_sided']:.2f}: squarely inside the luck band, what weak-form efficiency predicts. "
+# 8 timing (page removed from the app Nov 19)
+s = slide("Built, tested, then removed: the timing test", "Output: timing test (removed Nov 19)", notes=(
+    "We built a market-timing test and removed it from the app on Nov 19 to keep the app focused on spending, "
+    "the shadow portfolio and the Roth. The idea: move every purchase to a random trading day, 1,000 times. "
+    f"The real dates beat {TT['percentile']:.0%} of the random ones, "
+    f"p = {TT['p_value_two_sided']:.2f}; weak-form efficiency predicts results inside the luck band. "
     f"All 1,000 landed between ${TT['lo']:,.0f} and ${TT['hi']:,.0f}, so for small steady purchases timing barely "
     f"matters. Lump sum on day one would be ${TT['lump_sum_value']:,.0f}: that is market drift, not skill."))
 s.shapes.add_picture(f"{OUT}/timing.png", Inches(0.6), Inches(1.6), width=Inches(8.8))
@@ -198,7 +204,7 @@ s = slide("How AI was used: build, design, audit, never grade your own work", "P
     "Three agents with separate jobs and separate files. Claude Code wrote the logic, engines and tests; Grok "
     "designed the look; each audited the other's phases, so nobody graded their own work. Everything was "
     "coordinated in writing in the repo. People made every scope and ship decision."))
-cols = [("Builder", "Claude Code", "App logic, math engines, 92 tests"),
+cols = [("Builder", "Claude Code", "App logic, math engines, 773 tests"),
         ("Designer", "Grok", "Colors, type, layout, chart styling"),
         ("Auditor", "the other agent", "Reviews every phase; reports, never fixes")]
 for i, (role, who, what) in enumerate(cols):
@@ -215,8 +221,8 @@ s = slide("How we know the output is valid", "Proof", notes=(
     "'The AI did it' is not evidence. Four layers: hand-worked tests with expected values from outside the "
     "code; an independent audit every phase; a Proof page that re-checks key numbers live on your own data; "
     "and an Excel workbook of real formulas we recalculated in Excel itself."))
-card(s, 0.6, 1.9, 2.9, 1.7, "92", "tests with hand-worked expected values (Excel FV, loops, numpy)")
-card(s, 3.7, 1.9, 2.9, 1.7, "10 / 10", "live checks pass on the Proof page")
+card(s, 0.6, 1.9, 2.9, 1.7, "773", "tests with hand-worked expected values (Excel FV, loops, numpy)")
+card(s, 3.7, 1.9, 2.9, 1.7, "8 / 8", "live checks pass on the Proof page")
 card(s, 6.8, 1.9, 2.9, 1.7, "0.00", "difference, Excel formulas vs. the app")
 card(s, 9.9, 1.9, 2.9, 1.7, "3", "fresh checkers in the final audit: math, data leaks, design")
 bullets(s, 0.6, 4.0, 12.2, 2.8, [
@@ -269,11 +275,11 @@ bullets(s, 8.1, 2.5, 4.7, 4.2, ["No fees, taxes or spreads.", "Free price data (
 
 # 15 demo
 s = slide("Try it", "Live demo", notes=(
-    "Open in a full-width window. Click 'Use sample data', then walk: Spending, Shadow, Risk & CAPM (switch to "
-    "5 years), Timing, Roth (uncertain returns), Proof (10 of 10, download the workbook)."))
+    "Open in a full-width window. Click 'Use the sample statement', then walk: Spending, Shadow, Roth (uncertain returns), Playground, "
+    "Proof (8 of 8, download the workbook)."))
 text(s, 0.6, 2.2, 12.2, 1.0, URL, size=24, color=BLUE)
-text(s, 0.6, 3.4, 12.2, 2.5, ["Click \"Use sample data\" on the first page.",
-                               "Then: Spending, Shadow, Risk & CAPM, Timing test, Roth, Proof.",
+text(s, 0.6, 3.4, 12.2, 2.5, ["Click \"Use the sample statement\" on the first page, or \"Upload your bank file\".",
+                               "Then: Spending, Shadow, Roth, Playground, Proof.",
                                ("Questions?", {"size": 30, "color": PINE, "font": SERIF})], size=20, spacing=14)
 
 prs.save(f"{OUT}/Spend_Shadow_FIN440.pptx")

@@ -16,7 +16,8 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-from core import categorize, ingest, lab, montecarlo, risk, tvm
+from core import categorize, ingest, invest, lab, montecarlo, risk, tvm
+from core.edits import unticked, want_categories
 from core.portfolios import PRESETS
 from core.prices import fetch_history, fetch_many, fetch_risk_free
 from core.state import SAMPLE_CSV, spending_only
@@ -25,7 +26,7 @@ from core.timing import timing_test
 # ---- tokens (DESIGN.md) ----
 PAPER, INK, MUTED, GRID = "#F4EFE6", "#1C1915", "#6E675C", "#E6DDD0"
 PINE, ORANGE, BLUE, GREEN, SAGE, TINT, BRICK = "#1E4A3A", "#B45309", "#2C4A6E", "#1E6B45", "#A8B894", "#EDE6D9", "#A33B32"
-PCOL = {"100% VOO": ORANGE, "60/40 VOO/BND": BLUE, "100% BND": MUTED, "100% QQQ": PINE, "SPY (market)": INK}
+PCOL = {"100% VOO": ORANGE, "60/40 VOO/BND": BLUE, "100% BND": MUTED, "100% SCHD": PINE, "SPY (market)": INK}
 plt.rcParams.update({"font.family": "Arial", "axes.facecolor": PAPER, "figure.facecolor": PAPER,
                      "axes.edgecolor": GRID, "axes.labelcolor": MUTED, "xtick.color": MUTED, "ytick.color": MUTED,
                      "axes.grid": True, "grid.color": GRID, "axes.spines.top": False, "axes.spines.right": False,
@@ -39,9 +40,13 @@ N = {}
 N["total"] = s["amount"].sum(); N["monthly"] = N["total"] / months
 N["disc"] = s.loc[s["discretionary"], "amount"].sum()
 rf = fetch_risk_free(); N["rf"] = rf["effective_annual"]; N["rf_d"] = rf["discount_yield"]; N["asof"] = f"{rf['as_of']:%b %d, %Y}"
+# the Shadow page invests WANTS only (default: every want, 100%), so build the same series here
+wants = s[s["category"].isin(want_categories(s)) & ~unticked(s)]
+buys = invest.scale_purchases(wants, 1.0)
+N["wants_total"] = buys["amount"].sum(); N["wants_n"] = len(buys)
 tick = lab.tickers_for(list(PRESETS), ("SPY",))
-p = fetch_many(tick, s["date"].min())
-ports = lab.preset_portfolios(s, p, list(PRESETS))
+p = fetch_many(tick, buys["date"].min())
+ports = lab.preset_portfolios(buys, p, list(PRESETS))
 N["ports"] = {n: (r.value, r.simple_return) for n, r in ports.items()}
 
 def money(ax):
@@ -89,7 +94,9 @@ axes[0].set_ylabel("Annual return")
 fig.tight_layout(); fig.savefig(f"{OUT}/sml.png", dpi=200); plt.close(fig)
 
 # 4 timing
-tt = timing_test(s, p["VOO"])
+# the timing test (page removed from the app Nov 19) still runs on all spending, so price VOO from the first purchase
+voo_all = fetch_many(["VOO"], s["date"].min())["VOO"]
+tt = timing_test(s, voo_all)
 N["tt"] = {k: tt[k] for k in ("actual_value", "median_shuffled", "percentile", "p_value_two_sided", "lump_sum_value")}
 N["tt"]["lo"], N["tt"]["hi"] = float(tt["shuffled_values"].min()), float(tt["shuffled_values"].max())
 fig, ax = plt.subplots(figsize=(11, 4.4))
