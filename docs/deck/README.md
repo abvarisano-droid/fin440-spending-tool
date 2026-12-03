@@ -18,7 +18,7 @@ python docs/deck/make_pptx.py    # Spend_Shadow_FIN440.pptx
 Prices move daily, so dollar figures will drift slightly from the Nov 18, 2026 snapshot in the deck.
 The scripts were updated Dec 2 to match the current app: the Shadow slide invests wants only (as the
 Shadow page does), the fourth portfolio is 100% SCHD (the app's `PRESETS`, was QQQ), the Proof slide
-says 8 live checks and 786 tests (full run on 2026-12-03, commit 92cbca6), and the Risk & CAPM and
+says 8 live checks and 816 tests (full run on 2026-12-03, commit c9e4bdb), and the Risk & CAPM and
 Timing test slides are marked as built, tested and removed from the app on Nov 19. The Google Slides
 v3 deck and its Nov 18 figures (QQQ, all-spending base, 92 tests, 10 live checks) are older than this
 build until it is regenerated.

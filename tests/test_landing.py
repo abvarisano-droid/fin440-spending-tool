@@ -135,7 +135,10 @@ def test_how_to_use_renders_steps_files_faq_and_links():
     assert {"Home", "Upload", "Playground", "Proof"} <= set(_labels(at, "page_link"))
 
 
-def test_how_to_use_hosts_the_long_tutorial_and_upload_no_longer_does():
+def test_how_to_use_hosts_the_one_howto_video_and_upload_no_longer_does(monkeypatch, tmp_path):
+    clip = tmp_path / "landing-howto.mp4"
+    clip.write_bytes(b"\x00\x00\x00\x18ftypmp42")
+    monkeypatch.setattr(state, "TUTORIAL_VIDEO", clip)
     at = _app()
     at.switch_page(GUIDE).run()
     assert len(at.get("video")) == 1
@@ -146,6 +149,7 @@ def test_how_to_use_hosts_the_long_tutorial_and_upload_no_longer_does():
 def test_guide_shows_a_screenshot_only_when_the_file_exists(monkeypatch, tmp_path):
     (tmp_path / "step-1.png").write_bytes(PNG_1X1)
     monkeypatch.setattr(state, "GUIDE_DIR", tmp_path)
+    monkeypatch.setattr(state, "TUTORIAL_VIDEO", tmp_path / "none.mp4")    # the real clip and its poster are not under test here
     at = _app()
     at.switch_page(GUIDE).run()
     assert not at.exception
@@ -219,22 +223,82 @@ def test_playsinline_script_gives_the_demo_video_an_accessible_name(monkeypatch,
     clip.write_bytes(b"\x00\x00\x00\x18ftypmp42")
     monkeypatch.setattr(state, "DEMO_VIDEO", clip)
     body = next(h.proto.body for h in _app().get("html") if "playsInline" in h.proto.body)
-    assert "Demo: entering an amount and watching it grow" in body and "aria-label" in body
+    assert "How Spend Shadow works: a short video, under a minute, muted until you tap it" in body and "aria-label" in body
 
 
-def test_stylesheet_labels_the_demo_as_a_preview_and_keeps_the_delta_on_one_line():
+PREVIEW_CAPTION = "Preview: an example, not your numbers"
+
+
+def test_stylesheet_keeps_the_delta_on_one_line_on_a_phone():
     css = (Path(__file__).resolve().parent.parent / "styles.css").read_text(encoding="utf-8")
-    assert "Preview: an example, not your numbers" in css
     phone = css[css.index("@media (max-width: 640px)"):]
     assert 'stMetricDelta"]' in phone and "white-space: nowrap" in phone
 
 
-def test_preview_pill_sits_at_the_bottom_so_it_covers_no_title():
+def test_preview_label_is_no_overlay_on_the_video_frame():
     css = (Path(__file__).resolve().parent.parent / "styles.css").read_text(encoding="utf-8")
-    for start in (css.index(".st-key-home_media::before"),
-                  css.index(".st-key-home_media::before", css.index("@media (max-width: 640px)"))):
-        rule = css[start:css.index("}", start)]
-        assert "bottom:" in rule and "top:" not in rule, rule
+    assert "Preview" not in css
+    assert not re.search(r"home_media[^{]*::(before|after)", css)
+
+
+def test_home_shows_the_preview_sentence_as_a_caption_under_the_video(monkeypatch, tmp_path):
+    clip = tmp_path / "landing-demo.mp4"
+    clip.write_bytes(b"\x00\x00\x00\x18ftypmp42")
+    monkeypatch.setattr(state, "DEMO_VIDEO", clip)
+    at = _app()
+    assert not at.exception
+    assert PREVIEW_CAPTION in [c.value for c in at.caption]
+
+
+def _path_to_caption(block, text, path=()):
+    key = getattr(block, "key", None)
+    here = path + ((key,) if key else ())
+    for child in getattr(block, "children", {}).values():
+        if getattr(child, "value", None) == text and getattr(child, "type", "") == "caption":
+            return here
+        found = _path_to_caption(child, text, here)
+        if found is not None:
+            return found
+    return None
+
+
+def test_preview_caption_sits_beside_the_frame_not_inside_it(monkeypatch, tmp_path):
+    clip = tmp_path / "landing-demo.mp4"
+    clip.write_bytes(b"\x00\x00\x00\x18ftypmp42")
+    monkeypatch.setattr(state, "DEMO_VIDEO", clip)
+    at = _app()
+    path = _path_to_caption(at.main, PREVIEW_CAPTION)
+    assert path is not None
+    assert "home_media_col" in path and "home_below" in path
+    assert "home_media" not in path    # a sibling after the frame, not a child of the 16:9 box
+
+
+def test_home_media_children_are_not_flexed_or_padded_so_the_clip_fills_the_frame():
+    css = (Path(__file__).resolve().parent.parent / "styles.css").read_text(encoding="utf-8")
+    assert ".st-key-home_media > [data-testid=\"stElementContainer\"]:has" not in css    # no caption carve-out inside the frame
+    start = css.index('.st-key-home_media > [data-testid="stElementContainer"] {')
+    rule = css[start:css.index("}", start)]
+    assert "flex" not in rule and "height: 100%" in rule
+
+
+def test_preview_caption_is_small_and_muted_under_the_frame():
+    css = (Path(__file__).resolve().parent.parent / "styles.css").read_text(encoding="utf-8")
+    start = css.index('.st-key-home_media_note [data-testid="stCaptionContainer"] {')
+    rule = css[start:css.index("}", start)]
+    assert "var(--ss-muted)" in rule and "font-size: 0.85rem" in rule
+
+
+def test_home_has_no_preview_caption_without_the_video(monkeypatch, tmp_path):
+    monkeypatch.setattr(state, "DEMO_VIDEO", tmp_path / "none.mp4")
+    monkeypatch.setattr(state, "LANDING_POSTER", tmp_path / "none.png")
+    assert PREVIEW_CAPTION not in [c.value for c in _app().caption]
+
+
+def test_step_links_are_a_44px_flex_row_at_every_width():
+    css = (Path(__file__).resolve().parent.parent / "styles.css").read_text(encoding="utf-8")
+    start = css.index('\n[class*="st-key-home_step_"] a {')    # at line start: a top-level rule, not inside @media
+    rule = css[start:css.index("}", start)]
+    assert "display: flex" in rule and "align-items: center" in rule and "min-height: 44px" in rule
 
 
 def test_hero_shows_no_video_and_no_big_tutorial_when_the_files_are_missing(monkeypatch, tmp_path):
@@ -547,6 +611,48 @@ def test_playsinline_script_sets_the_poster_from_the_still_before_the_reduced_mo
     assert "!v.getAttribute('poster')" in js or "!v.poster" in js    # only when it has none yet
     assert js.index("setAttribute('poster'") < js.index("if (still ||")    # before the reduced-motion return
     assert js.index("setAttribute('poster'") < js.index("v.dataset.inline) return")    # and the revisit return
+
+
+def test_home_demo_frame_is_16_by_9_so_the_720p_clip_is_not_cropped():
+    css = (ROOT / "styles.css").read_text(encoding="utf-8")
+    rule = css[css.index(".st-key-home_media {"):]
+    rule = rule[:rule.index("}")]
+    assert "aspect-ratio: 16 / 9;" in rule and "16 / 10" not in rule
+    assert "16:9" in (ROOT / "DESIGN.md").read_text(encoding="utf-8")
+
+
+def test_guide_player_gets_the_poster_image_and_a_script_that_sets_it_without_autoplay(monkeypatch, tmp_path):
+    clip = tmp_path / "landing-howto.mp4"
+    clip.write_bytes(b"\x00\x00\x00\x18ftypmp42")
+    (tmp_path / "poster.png").write_bytes(PNG_1X1)
+    monkeypatch.setattr(state, "TUTORIAL_VIDEO", clip)
+    monkeypatch.setattr(state, "LANDING_POSTER", tmp_path / "poster.png")
+    at = _app()
+    at.switch_page(GUIDE).run()
+    assert not at.exception and not at.error
+    assert len(at.get("video")) == 1 and not at.get("video")[0].proto.autoplay
+    stills = [i for i in at.get("image") if i.proto.imgs[0].caption == "Still from the demo"]
+    assert len(stills) == 1       # the poster, hidden by CSS; the script hands its src to the player
+    scripts = [h.proto for h in at.get("html") if "setAttribute('poster'" in h.proto.body and "guide_video" in h.proto.body]
+    assert len(scripts) == 1 and scripts[0].unsafe_allow_javascript
+    body = scripts[0].body
+    assert "setAttribute('poster'" in body and "querySelector('img')" in body and "playsinline" in body
+    assert ".play()" not in body and "autoplay" not in body.lower()
+    css = (ROOT / "styles.css").read_text(encoding="utf-8")
+    assert re.search(r"\.st-key-guide_video[^{]*\[data-testid=\"stImage\"\][^{]*\{[^}]*display:\s*none", css)
+
+
+def test_guide_has_no_poster_image_or_script_when_the_poster_is_missing(monkeypatch, tmp_path):
+    clip = tmp_path / "landing-howto.mp4"
+    clip.write_bytes(b"\x00\x00\x00\x18ftypmp42")
+    monkeypatch.setattr(state, "TUTORIAL_VIDEO", clip)
+    monkeypatch.setattr(state, "LANDING_POSTER", tmp_path / "none.png")
+    at = _app()
+    at.switch_page(GUIDE).run()
+    assert not at.exception and not at.error
+    assert len(at.get("video")) == 1
+    assert not [i for i in at.get("image") if i.proto.imgs[0].caption == "Still from the demo"]
+    assert not [h for h in at.get("html") if "setAttribute('poster'" in h.proto.body and "guide_video" in h.proto.body]
 
 
 def test_amount_result_area_reserves_height_so_the_card_does_not_jump_while_prices_load():

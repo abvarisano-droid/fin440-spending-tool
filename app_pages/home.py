@@ -30,7 +30,7 @@ PLAYSINLINE_JS = """<script>
     if (v.dataset.inline) return;
     v.dataset.inline = '1';
     v.setAttribute('playsinline', '');
-    v.setAttribute('aria-label', 'Demo: entering an amount and watching it grow');
+    v.setAttribute('aria-label', 'How Spend Shadow works: a short video, under a minute, muted until you tap it');
     v.playsInline = true; v.muted = true; v.loop = false;
     if (still || !('IntersectionObserver' in window)) return;    // reduced motion: the still, no autoplay
     var io = new IntersectionObserver(function (entries) {
@@ -183,13 +183,16 @@ with st.container(key="home_hero"):
     amount_card()
 
 with st.container(key="home_below"):
-    # The demo: a short muted clip, else a still, else nothing (never the long tutorial). A caption becomes the
-    # img alt text (CSS hides it).
+    # The short how-to: a muted, captioned clip, else a still, else nothing. A caption becomes the img alt text
+    # (CSS hides it).
     if state.DEMO_VIDEO.exists():
-        with st.container(key="home_media"):
-            st.video(str(state.DEMO_VIDEO), muted=True)    # no loop, no autoplay here: the script plays it at 50%
-            if state.LANDING_POSTER.exists():    # the still, shown by CSS only under reduced motion
-                st.image(str(state.LANDING_POSTER), caption="Still from the demo")
+        with st.container(key="home_media_col"):    # one left grid child: the frame, then its caption under it
+            with st.container(key="home_media"):
+                st.video(str(state.DEMO_VIDEO), muted=True)    # no loop, no autoplay here: the script plays it at 50%
+                if state.LANDING_POSTER.exists():    # the still, shown by CSS only under reduced motion
+                    st.image(str(state.LANDING_POSTER), caption="Still from the demo")
+            with st.container(key="home_media_note"):
+                st.caption("Preview: an example, not your numbers")
     elif state.LANDING_POSTER.exists():
         with st.container(key="home_media"):
             st.image(str(state.LANDING_POSTER), caption="Still from the demo")
@@ -205,6 +208,6 @@ with st.container(key="home_trust"):
 with st.container(key="home_disclaimer"):
     st.caption(DISCLAIMER)
 if state.DEMO_VIDEO.exists():
-    st.html(PLAYSINLINE_JS, unsafe_allow_javascript=True)    # outside the 16:10 frame, so it takes no room in it
+    st.html(PLAYSINLINE_JS, unsafe_allow_javascript=True)    # outside the 16:9 frame, so it takes no room in it
 if state.LANDING_POSTER.exists():
     st.html(state.ALT_FROM_CAPTION_JS, unsafe_allow_javascript=True)

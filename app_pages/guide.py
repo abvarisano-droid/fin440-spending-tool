@@ -68,12 +68,37 @@ with ui.section("guide_faq", "Questions"):
         st.write("The Excel workbook on Proof marks a check NOT RUN when the app had nothing to check, for "
                  "example when a file has no wants spending. It never shows PASS for a check that did not run.")
 
+# st.video has no poster argument, so a small script copies the poster still (drawn below, hidden by CSS) onto the
+# player and sets playsinline. It never plays the clip: on this page you press play.
+GUIDE_POSTER_JS = """<script>
+(function () {
+  function fix() {
+    var v = document.querySelector('.st-key-guide_video video');
+    if (!v) return;
+    if (!v.getAttribute('poster')) {
+      var img = v.closest('.st-key-guide_video').querySelector('img');
+      if (img && img.src) v.setAttribute('poster', img.src);
+    }
+    v.setAttribute('playsinline', '');
+    v.playsInline = true;
+  }
+  fix();
+  if (window.__ssGuidePoster) return;
+  window.__ssGuidePoster = true;
+  new MutationObserver(fix).observe(document.body, {childList: true, subtree: true});
+})();
+</script>"""
+
 if state.TUTORIAL_VIDEO.exists():
-    with ui.section("guide_video", "Watch it, in under two minutes"):
-        st.video(str(state.TUTORIAL_VIDEO), autoplay=True, muted=True)
-        st.caption(":material/volume_up: It starts muted, so turn on the sound in the player to hear the "
-                   "walkthrough. Six steps on a fictional statement: upload, check the columns, Spending, "
-                   "the Shadow portfolio, the Roth (funded from your spending) and Proof.")
+    with ui.section("guide_video", "Watch it, in under a minute"):
+        st.video(str(state.TUTORIAL_VIDEO), muted=True)    # no autoplay, no loop: press play
+        if state.LANDING_POSTER.exists():    # the still for the player's poster; CSS keeps it out of sight
+            st.image(str(state.LANDING_POSTER), caption="Still from the demo")
+        st.caption(":material/volume_up: Under a minute on a fictional statement, the practice money card and Proof. "
+                   "It plays muted with captions; turn on the sound in the player to hear it.")
+
+if state.TUTORIAL_VIDEO.exists() and state.LANDING_POSTER.exists():
+    st.html(GUIDE_POSTER_JS, unsafe_allow_javascript=True)
 
 with st.container(key="guide_links"):
     st.caption("Jump to a page")

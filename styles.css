@@ -2040,13 +2040,13 @@ button[data-variant="segmented_control"]:focus-visible {
   gap: 6px 12px;
 }
 
-/* The demo frame: a fixed 16 by 10 box, so the first paint never jumps. The glass frame is a
-   padded white ring around the video or still. */
+/* The demo frame: a fixed 16 by 9 box (the clip is 1280 x 720), so the first paint never jumps. The
+   glass frame is a padded white ring around the video or still. */
 .st-key-home_media {
   box-sizing: border-box;
   position: relative;
   width: 100%;
-  aspect-ratio: 16 / 10;
+  aspect-ratio: 16 / 9;
   padding: 8px;
   gap: 0;
   overflow: hidden;
@@ -2056,30 +2056,26 @@ button[data-variant="segmented_control"]:focus-visible {
   box-shadow: var(--ss-hi), var(--ss-depth-3);
 }
 
-/* A small pill inside the frame's bottom-right corner (the demo's own title sits top-left), so the
-   demo never reads as the live card and covers no key content. */
-.st-key-home_media::before {
-  content: "Preview: an example, not your numbers";
-  position: absolute;
-  bottom: 14px;
-  right: 14px;
-  z-index: 2;
-  padding: 3px 10px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.88);
-  border: 1px solid var(--ss-edge);
-  color: #2b3430;
-  font-size: 11.5px;
-  font-weight: 600;
-  line-height: 1.4;
-  letter-spacing: 0.01em;
-  pointer-events: none;
-}
-
 .st-key-home_media > [data-testid="stElementContainer"] {
   width: 100%;
   height: 100%;
   min-height: 0;
+}
+
+/* The frame and its caption stack as one column, so the grid sees a single left child. */
+.st-key-home_media_col {
+  gap: 8px;
+}
+
+/* The example-not-your-numbers caption sits under the frame, like the caption under the How to use video. */
+.st-key-home_media_note {
+  padding: 0 6px;
+}
+
+.st-key-home_media_note [data-testid="stCaptionContainer"] {
+  color: var(--ss-muted);
+  font-size: 0.85rem;
+  text-align: center;
 }
 
 .st-key-home_media [data-testid="stVideo"],
@@ -2138,6 +2134,13 @@ button[data-variant="segmented_control"]:focus-visible {
   border: none !important;
   background: transparent !important;
   box-shadow: none;
+}
+
+/* At every width the link is a flex row, so the 44px tap target is the whole row. */
+[class*="st-key-home_step_"] a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
 }
 
 /* The result area (spinner, then the tiles, caption and link) keeps one height, so the card does not
@@ -2286,6 +2289,11 @@ button[data-variant="segmented_control"]:focus-visible {
   background: #ffffff;
   border: 1px solid var(--ss-edge);
   box-shadow: 0 1px 2px rgba(26, 29, 27, 0.06), 0 18px 40px -26px rgba(40, 46, 42, 0.4);
+}
+
+/* The poster still is drawn only so a script can hand its src to the player as its poster. */
+.st-key-guide_video [data-testid="stElementContainer"]:has([data-testid="stImage"]) {
+  display: none;
 }
 
 .st-key-guide_links {
@@ -2502,13 +2510,6 @@ button[data-variant="segmented_control"]:focus-visible {
   .st-key-home_media {
     padding: 6px;
     border-radius: 22px;
-  }
-
-  .st-key-home_media::before {
-    bottom: 10px;
-    right: 10px;
-    padding: 2px 8px;
-    font-size: 10.5px;
   }
 
   .st-key-home_hero [class*="_kpis"] [data-testid="stMetricDelta"] {
