@@ -218,7 +218,7 @@ def _all_text(at):
 def test_upload_says_only_fund_prices_come_from_yahoo():
     at = _open_upload()
     text = _all_text(at)
-    assert "downloads fund prices from Yahoo Finance" in text
+    assert "only downloads fund prices" in text and "go to Yahoo Finance" in text
     assert "Treasury" not in text
 
 

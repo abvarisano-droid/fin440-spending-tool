@@ -47,7 +47,7 @@ Your file is kept in `st.session_state`, which is the session's memory on the se
 saved (a new session starts empty). The app never writes it to disk or logs it (yfinance keeps only a ticker-metadata cache on disk; see DEPLOY.md for the
 crash-log caveat). The only outbound requests are to Yahoo Finance, for fund prices: they carry a ticker
 and a start date (on the Shadow page, your earliest purchase date; on the Playground, a date counted back
-from today). Nothing from your file is sent. Streamlit's own usage telemetry is turned off in
+from today). No amounts, merchants or other rows from your file are sent. Streamlit's own usage telemetry is turned off in
 `.streamlit/config.toml` (`gatherUsageStats = false`), and uploads are capped at 10 MB (`maxUploadSize`).
 The browser also loads the app's fonts from Google Fonts; that request carries no data from your file.
 The Proof workbook is built in memory and never saved on the server. The cancel-a-subscription email is a

@@ -422,7 +422,7 @@ def test_upload_lede_matches_where_the_file_really_lives():
     assert "Load a bank file if you have one, or enter an amount on Home." in text
     assert "kept in this session's memory on the server" in text
     assert "never saved" in text
-    assert "downloads fund prices from Yahoo Finance" in text
+    assert "only downloads fund prices" in text and "go to Yahoo Finance" in text
 
 
 def _text_files():
@@ -524,6 +524,50 @@ def test_every_page_still_renders_through_the_new_navigation(fake_prices):
         at.switch_page(page).run()
         assert not at.exception, (page, at.exception)
         assert not at.error, (page, [e.value for e in at.error])
+
+
+def test_no_file_says_nothing_from_your_file_is_sent_in_app_or_docs():
+    files = _text_files() + sorted((ROOT / "docs").glob("*.md"))
+    for f in files:
+        assert "nothing from your file is sent" not in f.read_text(encoding="utf-8").lower(), f.name
+
+
+def test_upload_lede_and_readme_name_exactly_what_goes_to_yahoo():
+    up = (ROOT / "app_pages" / "upload.py").read_text(encoding="utf-8")
+    assert ("The app only downloads fund prices. Only fund tickers and a start date (your earliest purchase date) "
+            "go to Yahoo Finance; no amounts or merchants are sent.") in up
+    assert "No amounts, merchants or other rows from your file are sent." in (ROOT / "README.md").read_text(
+        encoding="utf-8")
+
+
+def test_playsinline_script_sets_the_poster_from_the_still_before_the_reduced_motion_return():
+    src = (ROOT / "app_pages" / "home.py").read_text(encoding="utf-8")
+    js = src[src.index('PLAYSINLINE_JS = """'):src.index("</script>")]
+    assert "setAttribute('poster'" in js and ".st-key-home_media" in js and "querySelector('img')" in js
+    assert "!v.getAttribute('poster')" in js or "!v.poster" in js    # only when it has none yet
+    assert js.index("setAttribute('poster'") < js.index("if (still ||")    # before the reduced-motion return
+    assert js.index("setAttribute('poster'") < js.index("v.dataset.inline) return")    # and the revisit return
+
+
+def test_amount_result_area_reserves_height_so_the_card_does_not_jump_while_prices_load():
+    css = (ROOT / "styles.css").read_text(encoding="utf-8")
+    src = (ROOT / "app_pages" / "home.py").read_text(encoding="utf-8")
+    phone_at = css.rindex("@media (max-width: 640px)")
+    for view in ("funds", "roth"):    # each view reserves its own loaded height, desktop and phone
+        sel = rf"\.st-key-home_amount_result_{view}\s*\{{([^}}]*)\}}"
+        base = re.search(sel, css[:phone_at])
+        assert base and "min-height" in base.group(1), f"{view}: no desktop min-height"
+        phone = re.search(sel, css[phone_at:])
+        assert phone and "min-height" in phone.group(1), f"{view}: no phone min-height"
+        assert f'key="home_amount_result_{view}"' in src
+
+
+def test_all_three_step_links_are_plain_text_links_with_a_44px_tap_height():
+    css = (ROOT / "styles.css").read_text(encoding="utf-8")
+    rule = re.search(r"\.st-key-home_steps \[data-testid=\"stPageLink-NavLink\"\]\s*\{([^}]*)\}", css)
+    assert rule, "step links need their own scoped rule"
+    body = rule.group(1)
+    assert "border: none" in body and "min-height: 44px" in body
 
 
 def test_step_drop_cap_never_matches_the_page_link_label():

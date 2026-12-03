@@ -22,7 +22,12 @@ PLAYSINLINE_JS = """<script>
   var still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   function fix() {
     var v = document.querySelector('.st-key-home_media video');
-    if (!v || v.dataset.inline) return;
+    if (!v) return;
+    if (!v.getAttribute('poster')) {     // the still shows before the clip plays, with motion allowed too
+      var img = v.closest('.st-key-home_media').querySelector('img');
+      if (img && img.src) v.setAttribute('poster', img.src);
+    }
+    if (v.dataset.inline) return;
     v.dataset.inline = '1';
     v.setAttribute('playsinline', '');
     v.setAttribute('aria-label', 'Demo: entering an amount and watching it grow');
@@ -139,10 +144,13 @@ def amount_card() -> None:
         if suggested:
             st.caption("Suggested from your file")
         into = st.segmented_control("Into", ["Funds", "Roth"], default="Funds", key="home_into")
+        # CSS reserves each view's loaded height, so loading prices moves nothing
         if into == "Roth":
-            _roth_result(float(once_in), float(monthly_in))
+            with st.container(key="home_amount_result_roth"):
+                _roth_result(float(once_in), float(monthly_in))
         else:
-            _funds_result(float(once_in), float(monthly_in))
+            with st.container(key="home_amount_result_funds"):
+                _funds_result(float(once_in), float(monthly_in))
 
 
 STEPS = [("1. Load or type", "Load a bank file, or just type an amount you'd put in.",

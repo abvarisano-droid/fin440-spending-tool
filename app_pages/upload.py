@@ -12,7 +12,7 @@ ui.page_header(
         "Load a bank file if you have one, or enter an amount on Home. You can upload a bank or card CSV, "
         "or press Use the sample statement below (fictional, no file needed). A CSV is a plain spreadsheet export from your bank's site, one row per transaction. "
         "Your file is kept in this session's memory on the server and is never saved. "
-        "The app only downloads fund prices from Yahoo Finance; nothing from your file is sent. Only purchases count as spending; refunds, "
+        "The app only downloads fund prices. Only fund tickers and a start date (your earliest purchase date) go to Yahoo Finance; no amounts or merchants are sent. Only purchases count as spending; refunds, "
         "deposits and other money coming in are left out, not subtracted."
     ),
 )
