@@ -204,7 +204,7 @@ s = slide("How AI was used: build, design, audit, never grade your own work", "P
     "Three agents with separate jobs and separate files. Claude Code wrote the logic, engines and tests; Grok "
     "designed the look; each audited the other's phases, so nobody graded their own work. Everything was "
     "coordinated in writing in the repo. People made every scope and ship decision."))
-cols = [("Builder", "Claude Code", "App logic, math engines, 816 tests"),
+cols = [("Builder", "Claude Code", "App logic, math engines, 822 tests"),
         ("Designer", "Grok", "Colors, type, layout, chart styling"),
         ("Auditor", "the other agent", "Reviews every phase; reports, never fixes")]
 for i, (role, who, what) in enumerate(cols):
@@ -221,7 +221,7 @@ s = slide("How we know the output is valid", "Proof", notes=(
     "'The AI did it' is not evidence. Four layers: hand-worked tests with expected values from outside the "
     "code; an independent audit every phase; a Proof page that re-checks key numbers live on your own data; "
     "and an Excel workbook of real formulas we recalculated in Excel itself."))
-card(s, 0.6, 1.9, 2.9, 1.7, "816", "automated tests; key ones use hand-worked expected values (Excel FV, loops, numpy)")
+card(s, 0.6, 1.9, 2.9, 1.7, "822", "automated tests; key ones use hand-worked expected values (Excel FV, loops, numpy)")
 card(s, 3.7, 1.9, 2.9, 1.7, "8 / 8", "live checks pass on the Proof page")
 card(s, 6.8, 1.9, 2.9, 1.7, "0.00", "difference, Excel formulas vs. the app")
 card(s, 9.9, 1.9, 2.9, 1.7, "3", "fresh checkers in the final audit: math, data leaks, design")
