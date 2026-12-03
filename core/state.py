@@ -44,9 +44,12 @@ ALT_FROM_CAPTION_JS = """<script>
     return boxes.length > 0 && !pending;
   }
   if (fix() || window.__ssAlt) return;
-  window.__ssAlt = true;
   var watcher = new MutationObserver(function () { if (fix()) stop(); });
-  function stop() { watcher.disconnect(); window.__ssAlt = false; }
+  window.__ssAlt = watcher;
+  function stop() {
+    watcher.disconnect();
+    if (window.__ssAlt === watcher) window.__ssAlt = null;
+  }
   watcher.observe(document.body, {childList: true, subtree: true});
   setTimeout(stop, 10000);
 })();
