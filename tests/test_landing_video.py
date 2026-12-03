@@ -1,5 +1,6 @@
-"""The 40 second landing video (PR V): constants, honest narration, recorder guards, and the pages
+"""The under-a-minute landing video (PR V): constants, honest narration, recorder guards, and the pages
 rendering with or without the media files. Source checks only for the recorder (it needs a browser)."""
+import ast
 import re
 import sys
 from pathlib import Path
@@ -30,7 +31,7 @@ def _words(lines):
 def test_state_points_at_the_landing_howto_files():
     assert state.DEMO_VIDEO == ROOT / "assets" / "landing-howto.mp4"
     assert state.LANDING_POSTER == ROOT / "assets" / "landing-howto-poster.png"
-    assert state.TUTORIAL_VIDEO == state.DEMO_VIDEO      # one 40 s video replaces the 2 minute tutorial
+    assert state.TUTORIAL_VIDEO == state.DEMO_VIDEO      # one short video replaces the 2 minute tutorial
 
 
 # --- narration --------------------------------------------------------------------------------------
@@ -49,7 +50,7 @@ def test_loaded_line_tells_the_truth_and_uses_the_new_sample_label():
     assert "Use the sample statement" in text
 
 
-def test_landing_lines_are_a_40_second_script():
+def test_landing_lines_are_a_short_script():
     lines = narration.LANDING_LINES
     assert 5 <= len(lines) <= 7
     assert 85 <= _words(lines) <= 120, _words(lines)
@@ -116,6 +117,72 @@ def test_landing_recorder_writes_the_expected_files_at_720p_with_aac_and_crf_30(
     assert "1280" in src and "720" in src and '"aac"' in src and "30" in src
     assert "tempfile" in src
     assert "uv run --with playwright --with edge-tts --with imageio-ffmpeg python tools/record_landing.py" in src
+
+
+def _const(src, name):
+    return ast.literal_eval(re.search(rf"^{name}\s*=\s*([^\n#]+)", src, re.M).group(1).strip())
+
+
+def test_no_forty_second_wording_is_left_in_the_recorder_or_narration():
+    for name in ("record_landing.py", "narration.py"):
+        text = (ROOT / "tools" / name).read_text(encoding="utf-8")
+        assert not re.search(r"40[ -]?s(econd)?s?\b", text, re.I), name
+    assert "How it works, in under a minute" in _landing_src()
+
+
+def test_title_card_script_survives_a_missing_document_element():
+    # init scripts can run before <html> exists (documentElement is null); the card must wait for it
+    src = _landing_src()
+    card = src[src.index("INIT_CARD = "):src.index("# On-screen captions")]
+    assert "MutationObserver" in card and "document.documentElement" in card
+
+
+def test_recording_starts_on_the_welcome_title_card_and_never_on_black():
+    src = _landing_src()
+    assert "Welcome to Spend Shadow" in src and "How it works, in under a minute" in src
+    rec = src[src.index("def record("):src.index("def shrink(")]
+    # the card is installed before any navigation, and the trim start waits until it is on screen
+    assert rec.index("add_init_script(INIT_CARD)") < rec.index("page.goto(URL)")
+    assert rec.index('wait_for_selector("#tut-card"') < rec.index("skip = ")
+    assert rec.index("skip = ") < rec.index("DROP_CARD")
+    # the card is held on screen, and the dead loading time behind it is cut out after the hold
+    assert "CARD_HOLD" in rec and "cuts.append(" in rec
+    # nothing black precedes it: the shared to_mp4 fade from black is switched off for this video
+    assert "fade_in=0" in src
+    assert "fade_in" in (ROOT / "tools" / "record_tutorial.py").read_text(encoding="utf-8")
+
+
+def test_poster_is_a_frame_inside_the_title_card():
+    src = _landing_src()
+    at, hold = _const(src, "POSTER_AT"), _const(src, "CARD_HOLD")
+    assert hold >= 1.0
+    assert 0.3 <= at <= hold - 0.3, (at, hold)
+    assert "POSTER_AT" in src[src.index("def make_poster("):src.index("def project_python(")]
+
+
+def test_landing_captions_are_big_dark_and_at_most_two_lines():
+    src = _landing_src()
+    css = src[src.index("LANDING_CAPTION_CSS"):]
+    css = css[:css.index('"""', css.index('"""') + 3)]
+    size = int(re.search(r"font:\s*\d+\s+(\d+)px", css).group(1))
+    assert size >= 44, size                      # 6% of 720 px per line, readable at about 340 px wide
+    alpha = float(re.search(r"background:\s*rgba\(\s*\d+,\s*\d+,\s*\d+,\s*(\.?\d*\.?\d+)\)", css).group(1))
+    assert alpha >= 0.9                          # a near-opaque dark pill
+    assert "-webkit-line-clamp: 2" in css
+    assert "text-align: center" in css and "bottom:" in css
+    assert "rt.OVERLAY_JS = LANDING_OVERLAY_JS" in src      # the Director uses it; the old tutorial keeps its own
+
+
+def test_landing_caption_text_is_short_enough_for_two_big_lines():
+    src = _landing_src()
+    start = src.index("CAPTIONS = {") + len("CAPTIONS = ")
+    caps = ast.literal_eval(src[start:src.index("\n}", start) + 2])
+    assert set(caps) == set(narration.LANDING_LINES)
+    for key, text in caps.items():
+        assert len(text) <= 90, (key, len(text))
+        for phrase in BANNED:
+            assert phrase not in text.lower(), (key, phrase)
+    assert "CAPTIONS[key]" in src
 
 
 # --- pages render without the media, and the guide shows the one video -------------------------------

@@ -2040,13 +2040,13 @@ button[data-variant="segmented_control"]:focus-visible {
   gap: 6px 12px;
 }
 
-/* The demo frame: a fixed 16 by 10 box, so the first paint never jumps. The glass frame is a
-   padded white ring around the video or still. */
+/* The demo frame: a fixed 16 by 9 box (the clip is 1280 x 720), so the first paint never jumps. The
+   glass frame is a padded white ring around the video or still. */
 .st-key-home_media {
   box-sizing: border-box;
   position: relative;
   width: 100%;
-  aspect-ratio: 16 / 10;
+  aspect-ratio: 16 / 9;
   padding: 8px;
   gap: 0;
   overflow: hidden;
@@ -2286,6 +2286,11 @@ button[data-variant="segmented_control"]:focus-visible {
   background: #ffffff;
   border: 1px solid var(--ss-edge);
   box-shadow: 0 1px 2px rgba(26, 29, 27, 0.06), 0 18px 40px -26px rgba(40, 46, 42, 0.4);
+}
+
+/* The poster still is drawn only so a script can hand its src to the player as its poster. */
+.st-key-guide_video [data-testid="stElementContainer"]:has([data-testid="stImage"]) {
+  display: none;
 }
 
 .st-key-guide_links {

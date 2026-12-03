@@ -3,7 +3,7 @@
 Dev tool only. Uses edge-tts (Microsoft neural voices); only these lines of text are sent to the
 voice service, never any transaction data. Voice picked by Ashton on 2026-11-19: Andrew.
     python tools/narration.py <out_dir>             # the tutorial script: one mp3 per line, prints durations
-    python tools/narration.py --landing <out_dir>  # the ~40 second landing script (LANDING_LINES)
+    python tools/narration.py --landing <out_dir>  # the under-a-minute landing script (LANDING_LINES)
 """
 import asyncio
 import os
@@ -36,7 +36,7 @@ LINES = {
     "outro": "That's it. Upload your statement, or try the sample, and see what your spending could become.",
 }
 
-# The ~40 second landing video (tools/record_landing.py): Home, the sample statement, Spending, the practice
+# The under-a-minute landing video (tools/record_landing.py): Home, the sample statement, Spending, the practice
 # money card, Proof, an end card. Plain and warm; it never claims "nothing is sent" (tickers go to Yahoo).
 LANDING_LINES = {
     "welcome": "Welcome to Spend Shadow. Let's see what your spending could have grown into.",

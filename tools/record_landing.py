@@ -1,4 +1,5 @@
-"""Record the ~40 second landing video: Home, the sample statement, Spending, the practice money card, Proof.
+"""Record the under-a-minute landing video: a title card, Home, the sample statement, Spending, the practice
+money card, Proof.
 
 Dev tool only (not part of the app). It reuses the Director from tools/record_tutorial.py (captions, spotlight,
 cursor, jump cuts over page loads) and the voice from tools/narration.py (LANDING_LINES, Andrew, edge-tts).
@@ -11,9 +12,10 @@ Streamlit server on port 8545 as a child process and always stops it again, even
 <repo>/.venv, or at <main checkout>/.venv when run from a worktree under .wt/.)
 
 Writes assets/landing-howto.mp4 (1280x720 H.264 crf 30 with an AAC narration track, captions burned in; the site
-plays it muted and a tap unmutes) and assets/landing-howto-poster.png (a still from the first seconds, Home's
-split door). The mp4 must stay under 4 MB: the script raises the crf if it has to, and fails loudly if it
-still does not fit.
+plays it muted and a tap unmutes) and assets/landing-howto-poster.png (a frame from inside the opening title
+card, so the poster and the first frame of the clip match). The clip opens on that card from its very first
+frame: no fade from black, no blank page. The mp4 must stay under 4 MB: the script raises the crf if it has to,
+and fails loudly if it still does not fit.
 """
 import os
 import shutil
@@ -37,20 +39,49 @@ OUT = os.path.join(ROOT, "assets", "landing-howto.mp4")
 POSTER = os.path.join(ROOT, "assets", "landing-howto-poster.png")
 VIEW = dict(width=1280, height=720)    # CSS pixels, and the size of the finished video
 MAX_BYTES = 4_000_000                  # the site's budget for this file
-POSTER_AT = 2.0                        # seconds into the finished video: Home, after the fade-in
+CARD_HOLD = 1.6                        # seconds the title card is held at the start of the finished video
+POSTER_AT = 0.5                        # seconds into the finished video: a frame inside the title card
 SHRINK_CRFS = (32, 34, 36)             # tried in turn if crf 30 comes out over MAX_BYTES
 
-# The tutorial's start-up card says "under two minutes"; this one says what this video is. It shows once per
-# browser tab (sessionStorage), so a later page.goto does not cover the app again.
-INIT_CARD = """if (!sessionStorage.getItem('ss-card-done')) document.addEventListener('DOMContentLoaded', () => {
+# The opening title card (the app's light background, like the poster). It is added the moment the document
+# exists, before the app draws anything, so the first recorded frame is the card and never a blank page. It shows
+# once per browser tab (sessionStorage), so a later page.goto does not cover the app again.
+INIT_CARD = """if (!sessionStorage.getItem('ss-card-done')) {
   const d = document.createElement('div'); d.id = 'tut-card';
   d.style.cssText = 'position:fixed;inset:0;z-index:100001;display:flex;flex-direction:column;align-items:center;'
     + 'justify-content:center;gap:16px;color:#1A1D1B;transition:opacity .7s;'
     + 'background:radial-gradient(1200px 600px at 50% 40%,#FFFFFF 0%,#EAF4F8 55%,#DCEBF2 100%)';
-  d.innerHTML = '<h1 style="font:400 64px/1.05 Georgia,serif;margin:0">Spend Shadow</h1>'
+  d.innerHTML = '<h1 style="font:400 64px/1.05 Georgia,serif;margin:0">Welcome to Spend Shadow</h1>'
     + '<i style="width:64px;height:3px;background:#0A716C;border-radius:3px"></i>'
-    + '<p style="font:400 24px/1.4 Segoe UI,Arial,sans-serif;color:#4F5752;margin:0">How it works, in about 40 seconds</p>';
-  document.body.appendChild(d); });"""
+    + '<p style="font:400 28px/1.4 Segoe UI,Arial,sans-serif;color:#4F5752;margin:0">How it works, in under a minute</p>';
+  const add = () => { if (!document.documentElement) return false; document.documentElement.appendChild(d); return true; };
+  if (!add()) { const mo = new MutationObserver(() => { if (add()) mo.disconnect(); }); mo.observe(document, {childList: true}); }
+}"""
+
+# On-screen captions for a phone: the clip is shown about 340 px wide, so the text is scaled up 3.8x. 44 px is
+# 6% of the 720 px frame per line; light text on a near-opaque dark pill, two lines at most, centered at the bottom.
+LANDING_CAPTION_CSS = """
+  #tut-cap { bottom: 36px; max-width: 1180px; padding: 14px 30px; border-radius: 26px;
+    background: rgba(10,20,32,.96); color: #fff; font: 600 44px/1.2 Geist, "Segoe UI", Arial, sans-serif;
+    text-align: center; backdrop-filter: none; display: -webkit-box; -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical; overflow: hidden; }
+"""
+
+LANDING_OVERLAY_JS = ("() => { (" + rt.OVERLAY_JS.strip() + ")(); "
+                      "if (document.getElementById('landing-cap-css')) return; "
+                      "const s = document.createElement('style'); s.id = 'landing-cap-css'; "
+                      "s.textContent = `" + LANDING_CAPTION_CSS + "`; document.head.appendChild(s); }")
+
+# The on-screen text, shorter than the spoken lines so each fits in two big lines (90 characters at most).
+CAPTIONS = {
+    "welcome": "Welcome to Spend Shadow. See what your spending could have grown into.",
+    "upload": "Upload your bank file, or use the fictional sample statement.",
+    "spending": "Every purchase is sorted into a category, so you see what went to wants.",
+    "practice": "Try it with practice money. Type an amount for each month.",
+    "grow": "And see what it would have been worth today, with real fund prices.",
+    "proof": "Proof rechecks the key numbers a second way. All 8 of 8 checks pass.",
+    "outro": "Upload your CSV, or use the sample. Held only for this session, never saved.",
+}
 
 DROP_CARD = """() => { sessionStorage.setItem('ss-card-done', '1'); const c = document.getElementById('tut-card');
   if (!c) return; c.style.opacity = 0; setTimeout(() => c.remove(), 700); }"""
@@ -65,7 +96,7 @@ class LandingDirector(Director):
         path, dur = self.clips[key]
         self.cues.append((time.monotonic() - self.t0, path))
         self.page.evaluate("(t) => { const c = document.getElementById('tut-cap'); c.textContent = t; "
-                           "c.classList.add('on'); }", narration.LANDING_LINES[key])
+                           "c.classList.add('on'); }", CAPTIONS[key])
         self._end = time.monotonic() + dur + rt.PAD
 
     def click_button(self, selector):
@@ -106,19 +137,26 @@ class LandingDirector(Director):
 
 
 def record(browser, video_dir, clips):
+    rt.OVERLAY_JS = LANDING_OVERLAY_JS    # the Director redraws the overlay after each load; use the big captions
     ctx = browser.new_context(viewport=VIEW, record_video_dir=video_dir, record_video_size=VIEW)
     ctx.add_init_script(INIT_CARD)
     t0 = time.monotonic()
     page = ctx.new_page()
     d = LandingDirector(page, clips, t0)
     page.goto(URL)
+    page.wait_for_selector("#tut-card", timeout=30000)
+    page.wait_for_timeout(400)         # the card has painted; the blank page before it is trimmed off
+    skip = time.monotonic() - t0       # the finished video starts here, on the title card
     page.wait_for_selector(".st-key-home_upload button", timeout=90000)
     page.wait_for_selector(".st-key-home_amount_kpis", timeout=90000)    # the card has its first prices
     page.evaluate(rt.OVERLAY_JS)
-    page.wait_for_timeout(1200)
+    ready = time.monotonic() - t0
+    if ready < skip + CARD_HOLD:       # the app was quick: keep showing the card for the full hold
+        page.wait_for_timeout(int((skip + CARD_HOLD - ready) * 1000))
+    else:                              # the app was slow: cut the card's dead waiting out after the hold
+        d.cuts.append((skip + CARD_HOLD, ready))
     page.evaluate(DROP_CARD)
     page.wait_for_timeout(900)
-    skip = time.monotonic() - t0      # everything before this is loading; trimmed off later
 
     # 1. Home, the split door
     d.line("welcome")
@@ -207,7 +245,7 @@ def fit_under_budget(path, tmp):
 
 
 def make_poster(mp4, png):
-    """One frame of the finished video, so the still matches what a visitor sees."""
+    """One frame from inside the opening title card (POSTER_AT < CARD_HOLD), so the still matches the first frame."""
     import imageio_ffmpeg
     subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(), "-y", "-ss", str(POSTER_AT), "-i", mp4,
                     "-frames:v", "1", png], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -264,7 +302,7 @@ def main():
                 webm, cues, cuts, skip, total = record(browser, tmp, clips)
             finally:
                 browser.close()
-        length = rt.to_mp4(webm, OUT, cues, cuts, skip, total)
+        length = rt.to_mp4(webm, OUT, cues, cuts, skip, total, fade_in=0)    # open on the card, not from black
         crf = fit_under_budget(OUT, tmp)
         make_poster(OUT, POSTER)
         print("saved", OUT, f"{os.path.getsize(OUT) / 1e6:.2f} MB, {length:.0f} s, crf {crf}, {len(cuts)} cuts")

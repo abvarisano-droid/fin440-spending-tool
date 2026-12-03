@@ -205,6 +205,6 @@ with st.container(key="home_trust"):
 with st.container(key="home_disclaimer"):
     st.caption(DISCLAIMER)
 if state.DEMO_VIDEO.exists():
-    st.html(PLAYSINLINE_JS, unsafe_allow_javascript=True)    # outside the 16:10 frame, so it takes no room in it
+    st.html(PLAYSINLINE_JS, unsafe_allow_javascript=True)    # outside the 16:9 frame, so it takes no room in it
 if state.LANDING_POSTER.exists():
     st.html(state.ALT_FROM_CAPTION_JS, unsafe_allow_javascript=True)

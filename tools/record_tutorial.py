@@ -343,8 +343,9 @@ def tutorial(browser, video_dir, clips):
     return path, d.cues, d.cuts, skip, total
 
 
-def to_mp4(src, dst, cues, cuts, skip, total):
-    """Trim the loading, jump-cut the page loads, add fades, and lay each voice line at its cue."""
+def to_mp4(src, dst, cues, cuts, skip, total, fade_in=0.8):
+    """Trim the loading, jump-cut the page loads, add fades, and lay each voice line at its cue.
+    fade_in is the seconds of fade from black at the start; 0 starts on the first frame as it is."""
     import imageio_ffmpeg
     ff = imageio_ffmpeg.get_ffmpeg_exe()
     os.makedirs(os.path.dirname(dst), exist_ok=True)
@@ -364,7 +365,8 @@ def to_mp4(src, dst, cues, cuts, skip, total):
         args += ["-i", path]
     parts = [f"[0:v]trim=start={a:.3f}:end={b:.3f},setpts=PTS-STARTPTS[v{k}]" for k, (a, b) in enumerate(keep)]
     parts.append("".join(f"[v{k}]" for k in range(len(keep))) + f"concat=n={len(keep)}:v=1:a=0[vc]")
-    parts.append(f"[vc]scale={OUT_W}:{OUT_H}:flags=lanczos,fade=t=in:st=0:d=0.8:color=black,fade=t=out:st={length - 1.0:.2f}:d=1.0,"
+    fade = f"fade=t=in:st=0:d={fade_in}:color=black," if fade_in else ""
+    parts.append(f"[vc]scale={OUT_W}:{OUT_H}:flags=lanczos,{fade}fade=t=out:st={length - 1.0:.2f}:d=1.0,"
                  f"fps=30,format=yuv420p[vout]")
     for i, (at, _) in enumerate(cues, start=1):
         ms = int(remap(at) * 1000)
