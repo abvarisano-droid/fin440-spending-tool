@@ -702,7 +702,7 @@ def test_no_data_proof_runs_the_checks_that_need_no_file():
     assert list(table["Check"]) == [
         "Roth: app vs Excel FV(7%/12, 528, -200)",
         "Roth: app's month-by-month balance vs the annuity formula",
-        "Monte Carlo: mean of 5,000 runs vs closed form",
+        "Monte Carlo: mean of 5,000 runs vs closed form (passes within 3 standard errors, about $26,000)",
     ]
     info = " ".join(i.value for i in at.info)
     for name in ("spending", "shadow", "redirected", "Excel workbook"):

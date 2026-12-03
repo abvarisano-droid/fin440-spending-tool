@@ -672,7 +672,8 @@ def run_free_checks() -> list[Check]:
               "Excel's published answer, rounded to the cent."),
         Check("Roth: app's month-by-month balance vs the annuity formula", app_fv, closed, 0.005,
               "Closed form PMT x ((1+r)^n - 1) / r, typed out here, not the app's TVM code."),
-        Check("Monte Carlo: mean of 5,000 runs vs closed form", mc["mean_final"], app_fv, 3 * se,
+        Check(f"Monte Carlo: mean of 5,000 runs vs closed form (passes within 3 standard errors, "
+              f"about ${round(3 * se, -3):,.0f})", mc["mean_final"], app_fv, 3 * se,
               f"Same average return, so the mean should land within 3 standard errors "
               f"(3 x ${se:,.0f}) of the formula. It uses a fixed seed (0) so the check is "
               f"deterministic and repeatable. Even with normal outcomes about 1 seed in 370 "
