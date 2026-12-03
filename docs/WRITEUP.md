@@ -152,7 +152,7 @@ app we presented (`[ASHTON: confirm what was in the Nov 30 demo]`). By HANDOFF, 
 and the Want untick were on main on Nov 30 (commit abc8ae9, "Playground live, deck updated") and the deck's
 demo path includes the Playground, but the sources do not show the time of day, so confirm it against the
 demo. A lead agent, a project-manager agent and worker agents, plus a read-only strategist agent used for
-plans and audits, then did, on Dec 1 and Dec 2 (git log of main, PRs #1 to #13):
+plans and audits, then did, on Dec 1 and Dec 2 (git log of main, PRs #1 to #19):
 - QA fixes and an overnight audit (Dec 1, PR #1; logged in `HANDOFF.md`).
 - Ingest robustness: decimal commas, day-first dates, skipped-rows report (Dec 1, PR #3) and strict amount
   parsing (Dec 1, PR #9).
@@ -301,4 +301,3 @@ Points you can use:
 - **Narrow phones.** The Proof table and KPI tiles were adjusted for a 320px screen in PR #6, but this
   was checked only by structure tests and CSS, not on a real 320px device.
 - **The phone Menu drawer stays open after you pick a page.** That is Streamlit's behaviour.
-- **The tutorial video predates the Playground page.** It was kept, and it covers the other five pages.
