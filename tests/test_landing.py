@@ -160,6 +160,14 @@ def test_guide_shows_a_screenshot_only_when_the_file_exists(monkeypatch, tmp_pat
     assert any("stImageCaption" in h.proto.body and h.proto.unsafe_allow_javascript for h in at.get("html"))
 
 
+@pytest.mark.parametrize("n", [1, 2, 3, 4, 5])
+def test_guide_step_screenshots_are_1280_by_800_pngs(n):
+    import struct
+    head = (ROOT / "assets" / "guide" / f"step-{n}.png").read_bytes()[:24]
+    assert head[:8] == b"\x89PNG\r\n\x1a\n" and head[12:16] == b"IHDR"
+    assert struct.unpack(">II", head[16:24]) == (1280, 800)
+
+
 # --- the hero media ---------------------------------------------------------------------------------
 
 def test_demo_video_is_muted_and_plays_once_only_when_half_in_view(monkeypatch, tmp_path):
