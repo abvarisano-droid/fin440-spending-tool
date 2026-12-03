@@ -19,8 +19,12 @@ HOME = "app_pages/home.py"
 GUIDE = "app_pages/guide.py"
 UPLOAD = "app_pages/upload.py"
 
-TRUST_LINE = ("Your file is kept in this session's memory on the server and is never saved. Only fund tickers "
-              "and dates go to Yahoo Finance for prices. Fonts load from Google Fonts.")
+TRUST_LINE = "Your file is held only for this session and never saved."     # beside the Upload button
+PRIVACY_NOTE = ("Your file is kept in this session's memory on the server and is never saved. Only fund tickers "
+                "and dates go to Yahoo Finance for prices. Fonts load from Google Fonts.")     # the footer, in full
+SAMPLE_LABEL = "Use the sample statement"
+CARD_TITLE = "Or try it with practice money"
+ROOT = Path(__file__).resolve().parent.parent
 DISCLAIMER = ("A FIN 440 class project, for learning only. Not financial advice. Past returns don't promise "
               "future ones.")
 PNG_1X1 = base64.b64decode(
@@ -59,6 +63,8 @@ def _home_with_sample():
     at = _app()
     at.button(key="home_sample").click().run()
     assert not at.exception and "transactions" in at.session_state
+    at.switch_page(HOME).run()       # the sample button opens Spending; the tests below start back on Home
+    assert not at.exception
     return at
 
 
@@ -67,16 +73,51 @@ def _home_with_sample():
 def test_home_is_the_default_page_and_renders(fake_prices):
     at = _app()
     assert not at.exception and not at.error, [e.value for e in at.error]
-    assert at.title and "Upload your transactions" not in [t.value for t in at.title]
+    assert [t.value for t in at.title] == ["Welcome to Spend Shadow"]
     assert not [b for b in at.button if b.key == "use_sample"]      # that button lives on Upload now
-    assert "Load my bank file" in _labels(at, "page_link")
-    assert "How to use" in _labels(at, "page_link")
+    assert {"Go to Upload", "Try the Playground", "See the Proof page"} <= set(_labels(at, "page_link"))
 
 
-def test_home_shows_the_trust_line_and_the_disclaimer(fake_prices):
+def test_home_has_exactly_one_primary_button_and_it_uploads(fake_prices):
+    at = _app()
+    primaries = [b.label for b in at.button if b.proto.type == "primary"]
+    assert primaries == ["Upload your bank file"]
+    at.button(key="home_upload").click().run()
+    assert not at.exception
+    assert [t.value for t in at.title] == ["Upload your transactions"]
+
+
+def test_sample_statement_button_loads_the_fictional_sample_and_opens_spending(fake_prices):
+    at = _app()
+    sample = next(b for b in at.button if b.key == "home_sample")
+    assert sample.label == SAMPLE_LABEL and sample.proto.type != "primary"
+    sample.click().run()
+    assert not at.exception and not at.error, [e.value for e in at.error]
+    assert at.session_state["source_name"] == "Sample data (fictional)"
+    assert at.session_state["is_builtin_sample"] is True
+    assert [t.value for t in at.title] == ["Spending breakdown"]
+
+
+def test_home_and_upload_name_the_sample_button_the_same(fake_prices):
+    at = _app()
+    home = [b.label for b in at.button if b.key == "home_sample"]
+    at.switch_page(UPLOAD).run()
+    upload = [b.label for b in at.button if b.key == "use_sample"]
+    assert home == upload == [SAMPLE_LABEL]
+
+
+def test_card_is_titled_practice_money_and_the_old_title_is_gone(fake_prices):
+    at = _app()
+    assert CARD_TITLE in [s.value for s in at.subheader]
+    assert "Just enter an amount" not in [s.value for s in at.subheader]
+
+
+def test_home_shows_the_trust_line_the_privacy_note_and_the_disclaimer(fake_prices):
     text = _text(_app())
     assert TRUST_LINE in text
+    assert PRIVACY_NOTE in text
     assert DISCLAIMER in text
+    assert "nothing is sent" not in text.lower()    # tickers go to Yahoo Finance, so that would be false
 
 
 def test_how_to_use_renders_steps_files_faq_and_links():
@@ -117,7 +158,7 @@ def test_guide_shows_a_screenshot_only_when_the_file_exists(monkeypatch, tmp_pat
 
 # --- the hero media ---------------------------------------------------------------------------------
 
-def test_hero_video_autoplays_muted_and_loops_when_the_file_exists(monkeypatch, tmp_path):
+def test_demo_video_is_muted_and_plays_once_only_when_half_in_view(monkeypatch, tmp_path):
     clip = tmp_path / "landing-demo.mp4"
     clip.write_bytes(b"\x00\x00\x00\x18ftypmp42")
     monkeypatch.setattr(state, "DEMO_VIDEO", clip)
@@ -125,11 +166,15 @@ def test_hero_video_autoplays_muted_and_loops_when_the_file_exists(monkeypatch, 
     assert not at.exception
     video = at.get("video")
     assert len(video) == 1
-    assert video[0].proto.autoplay and video[0].proto.muted and video[0].proto.loop
-    # st.video cannot set playsinline (iPhones would open it full screen), so a small script adds it
+    assert video[0].proto.muted and not video[0].proto.loop and not video[0].proto.autoplay
+    # st.video cannot set playsinline (iPhones would open it full screen) or start at 50% in view,
+    # so a small script does both
     scripts = [h.proto for h in at.get("html") if "playsInline" in h.proto.body]
     assert len(scripts) == 1 and scripts[0].unsafe_allow_javascript
-    assert "home_media" in scripts[0].body and ".play()" in scripts[0].body
+    body = scripts[0].body
+    assert "home_media" in body and ".play()" in body
+    assert "IntersectionObserver" in body and "threshold: 0.5" in body
+    assert "loop = true" not in body and "autoplay = true" not in body
 
 
 def test_hero_draws_the_poster_after_the_video_for_reduced_motion(monkeypatch, tmp_path):
@@ -141,7 +186,7 @@ def test_hero_draws_the_poster_after_the_video_for_reduced_motion(monkeypatch, t
     at = _app()
     assert not at.exception
     assert len(at.get("video")) == 1 and len(at.get("image")) == 1
-    assert at.get("image")[0].proto.imgs[0].caption == "Still from the demo loop"     # the img alt text
+    assert at.get("image")[0].proto.imgs[0].caption == "Still from the demo"     # the img alt text
     assert any("stImageCaption" in h.proto.body and h.proto.unsafe_allow_javascript for h in at.get("html"))
 
 
@@ -340,6 +385,7 @@ def test_typed_amount_survives_loading_a_file_afterwards(fake_prices):
     at = _app()
     at.number_input(key="home_monthly").set_value(40).run()
     at.button(key="home_sample").click().run()                    # new data refills the suggestion...
+    at.switch_page(HOME).run()                                    # (the button opened Spending)
     assert at.number_input(key="home_monthly").value == 40        # ...but never over a typed number
     at.switch_page("app_pages/shadow.py").run()
     assert at.number_input(key="shadow_invest_dollars").value == 40
@@ -376,7 +422,30 @@ def test_upload_lede_matches_where_the_file_really_lives():
     assert "Load a bank file if you have one, or enter an amount on Home." in text
     assert "kept in this session's memory on the server" in text
     assert "never saved" in text
-    assert "downloads fund prices from Yahoo Finance" in text
+    assert "only downloads fund prices" in text and "go to Yahoo Finance" in text
+
+
+def _text_files():
+    """Every app and doc file a visitor or grader can read. tools/narration.py is left out until PR V."""
+    files = sorted((ROOT / "app_pages").glob("*.py")) + sorted((ROOT / "core").glob("*.py"))
+    files += [ROOT / "streamlit_app.py", ROOT / "README.md", ROOT / "DEPLOY.md", ROOT / "docs" / "WRITEUP.md"]
+    return files
+
+
+def test_no_file_says_nothing_is_sent_anywhere():
+    for f in _text_files():
+        assert "nothing is sent anywhere" not in f.read_text(encoding="utf-8").lower(), f.name
+
+
+def test_the_practice_money_path_is_never_called_fake_money():
+    for f in _text_files():
+        assert "fake money" not in f.read_text(encoding="utf-8").lower(), f.name
+
+
+def test_the_old_button_names_are_gone_from_the_app_and_docs():
+    for f in _text_files():
+        text = f.read_text(encoding="utf-8")
+        assert "Use sample data" not in text and "Load my bank file" not in text, f.name
 
 
 def test_one_shared_maximum_for_the_amount_inputs():
@@ -455,3 +524,55 @@ def test_every_page_still_renders_through_the_new_navigation(fake_prices):
         at.switch_page(page).run()
         assert not at.exception, (page, at.exception)
         assert not at.error, (page, [e.value for e in at.error])
+
+
+def test_no_file_says_nothing_from_your_file_is_sent_in_app_or_docs():
+    files = _text_files() + sorted((ROOT / "docs").glob("*.md"))
+    for f in files:
+        assert "nothing from your file is sent" not in f.read_text(encoding="utf-8").lower(), f.name
+
+
+def test_upload_lede_and_readme_name_exactly_what_goes_to_yahoo():
+    up = (ROOT / "app_pages" / "upload.py").read_text(encoding="utf-8")
+    assert ("The app only downloads fund prices. Only fund tickers and a start date (your earliest purchase date) "
+            "go to Yahoo Finance; no amounts or merchants are sent.") in up
+    assert "No amounts, merchants or other rows from your file are sent." in (ROOT / "README.md").read_text(
+        encoding="utf-8")
+
+
+def test_playsinline_script_sets_the_poster_from_the_still_before_the_reduced_motion_return():
+    src = (ROOT / "app_pages" / "home.py").read_text(encoding="utf-8")
+    js = src[src.index('PLAYSINLINE_JS = """'):src.index("</script>")]
+    assert "setAttribute('poster'" in js and ".st-key-home_media" in js and "querySelector('img')" in js
+    assert "!v.getAttribute('poster')" in js or "!v.poster" in js    # only when it has none yet
+    assert js.index("setAttribute('poster'") < js.index("if (still ||")    # before the reduced-motion return
+    assert js.index("setAttribute('poster'") < js.index("v.dataset.inline) return")    # and the revisit return
+
+
+def test_amount_result_area_reserves_height_so_the_card_does_not_jump_while_prices_load():
+    css = (ROOT / "styles.css").read_text(encoding="utf-8")
+    src = (ROOT / "app_pages" / "home.py").read_text(encoding="utf-8")
+    phone_at = css.rindex("@media (max-width: 640px)")
+    for view in ("funds", "roth"):    # each view reserves its own loaded height, desktop and phone
+        sel = rf"\.st-key-home_amount_result_{view}\s*\{{([^}}]*)\}}"
+        base = re.search(sel, css[:phone_at])
+        assert base and "min-height" in base.group(1), f"{view}: no desktop min-height"
+        phone = re.search(sel, css[phone_at:])
+        assert phone and "min-height" in phone.group(1), f"{view}: no phone min-height"
+        assert f'key="home_amount_result_{view}"' in src
+
+
+def test_all_three_step_links_are_plain_text_links_with_a_44px_tap_height():
+    css = (ROOT / "styles.css").read_text(encoding="utf-8")
+    rule = re.search(r"\.st-key-home_steps \[data-testid=\"stPageLink-NavLink\"\]\s*\{([^}]*)\}", css)
+    assert rule, "step links need their own scoped rule"
+    body = rule.group(1)
+    assert "border: none" in body and "min-height: 44px" in body
+
+
+def test_step_drop_cap_never_matches_the_page_link_label():
+    css = (Path(__file__).resolve().parent.parent / "styles.css").read_text(encoding="utf-8")
+    selectors = [s for s in re.findall(r"([^{}]+)::first-letter", css) if "home_step" in s]
+    assert selectors, "the step number styling should exist"
+    for sel in selectors:
+        assert ":not(a *)" in sel, f"{sel.strip()} also matches the st.page_link label"

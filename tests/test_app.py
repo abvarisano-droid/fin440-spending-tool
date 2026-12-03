@@ -218,7 +218,7 @@ def _all_text(at):
 def test_upload_says_only_fund_prices_come_from_yahoo():
     at = _open_upload()
     text = _all_text(at)
-    assert "downloads fund prices from Yahoo Finance" in text
+    assert "only downloads fund prices" in text and "go to Yahoo Finance" in text
     assert "Treasury" not in text
 
 
@@ -248,7 +248,7 @@ def test_no_course_line_under_titles_and_links_on_proof():
 def test_sample_csv_can_be_downloaded():
     at = _open_upload()
     assert not at.exception
-    assert at.get("download_button")   # next to "Use sample data", before anything is loaded
+    assert at.get("download_button")   # next to "Use the sample statement", before anything is loaded
 
 
 def test_playground_works_without_a_file():
@@ -639,7 +639,7 @@ def test_playground_can_pick_the_60_40_mix_and_the_table_lists_it(monkeypatch):
 
 
 # --- every page with no file and no sample: it works or says what to do ----------------------
-NO_DATA_LINE = "No transactions loaded yet. Upload a CSV or press Use sample data on Upload."
+NO_DATA_LINE = "No transactions loaded yet. Upload a CSV or press Use the sample statement on Upload."
 
 
 def _no_data_app():
@@ -709,7 +709,7 @@ def test_no_data_proof_runs_the_checks_that_need_no_file():
         assert name in info
     assert PROOF_NEEDS_FILE in info
     assert _shows_manual_entry(at)
-    assert "Go to Upload to use sample data" in [e.proto.label for e in at.get("page_link")]
+    assert "Go to Upload to use the sample statement" in [e.proto.label for e in at.get("page_link")]
     assert not at.get("download_button")
 
 

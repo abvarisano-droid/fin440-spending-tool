@@ -10,9 +10,9 @@ ui.page_header(
     "Upload your transactions",
     lede=(
         "Load a bank file if you have one, or enter an amount on Home. You can upload a bank or card CSV, "
-        "or press Use sample data below (fictional, no file needed). A CSV is a plain spreadsheet export from your bank's site, one row per transaction. "
+        "or press Use the sample statement below (fictional, no file needed). A CSV is a plain spreadsheet export from your bank's site, one row per transaction. "
         "Your file is kept in this session's memory on the server and is never saved. "
-        "The app only downloads fund prices from Yahoo Finance; nothing from your file is sent. Only purchases count as spending; refunds, "
+        "The app only downloads fund prices. Only fund tickers and a start date (your earliest purchase date) go to Yahoo Finance; no amounts or merchants are sent. Only purchases count as spending; refunds, "
         "deposits and other money coming in are left out, not subtracted."
     ),
 )
@@ -20,7 +20,7 @@ ui.page_header(
 with ui.section("upload_source", border=False):
     uploaded = st.file_uploader("Bank or card CSV", type=["csv"], key="csv_file")
     with st.container(horizontal=True, key="sample_actions"):
-        use_sample = st.button("Use sample data", icon=":material/science:", key="use_sample",
+        use_sample = st.button("Use the sample statement", icon=":material/science:", key="use_sample",
                                type="primary" if uploaded is None else "secondary")
         # the fictional sample as a file: see the expected format, or practice the upload step
         st.download_button("Download the sample CSV", SAMPLE_CSV.read_bytes(), file_name="sample_transactions.csv",

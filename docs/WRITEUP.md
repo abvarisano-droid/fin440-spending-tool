@@ -6,7 +6,7 @@ updated: 2026-12-02
 
 # Spend Shadow: FIN 440 project write-up
 
-**Live app:** https://fin440-spending-to-uaoynqbehwjlulmegnfrpf.streamlit.app/ (type an amount on the first page, or press "Use sample data" there)
+**Live app:** https://fin440-spending-to-uaoynqbehwjlulmegnfrpf.streamlit.app/ (upload a bank file, try it with practice money, or press "Use the sample statement" there)
 
 *Draft for the group, 2026-12-02. Spending and Roth figures come from the fictional sample file and
 the app's own code, and never change. Market figures use Yahoo Finance prices and move daily.
@@ -21,8 +21,10 @@ CSV export (or use the fictional sample) and it answers one question several way
 spending really costing you as an investor?**
 
 Eight pages, in the order of the top navigation (three menus: Start, Your money, Explore):
-0. **Home** and **How to use:** Home is the landing page. It leads with one promise and an amount card
-   ("Just enter an amount"): type a one-time amount and a monthly amount, pick Funds (the Playground's
+0. **Home** and **How to use:** Home is the landing page, a split door. The left side says "Welcome to Spend Shadow" and has the one
+   main button, "Upload your bank file", then "Use the sample statement" (the fictional statement; it opens
+   Spending) and a line saying your file is held only for the session and never saved. The right side is the
+   amount card, "Or try it with practice money": type a one-time amount and a monthly amount, pick Funds (the Playground's
    engine and prices, the last 5 years) or a Roth (the Roth page's engine at an assumed 7%, with the 2026 IRA
    limit), and see what you put in against what it is worth. No file is needed, and the typed amount follows you
    to the Playground, the Roth page and the Shadow page. With a file loaded, the monthly box starts at the
@@ -41,7 +43,7 @@ Eight pages, in the order of the top navigation (three menus: Start, Your money,
    **rename** one, **ignore** a purchase (it leaves every total on every page), or **untick Want** on a
    purchase that was really a need (it still counts as spending, but the Shadow portfolio, the Roth and
    Proof leave it out of wants). A **Cancel a subscription** helper writes a copy-ready cancellation
-   email for any subscription merchant; nothing is sent anywhere.
+   email for any subscription merchant; the app sends no email, you copy the text yourself.
 3. **Shadow portfolio:** what the wants would be worth had each purchase bought an index fund that day,
    with a choice of how much goes in (a percent of wants, or an exact dollar amount each month), one-click
    fund chips, and the same purchases compared across four portfolios.
