@@ -332,7 +332,7 @@ def tutorial(browser, video_dir, clips):
     d.unspot()
     d.chip_off()
     d.caption_off()
-    d.card("Try it now", "Upload your CSV, or click Use sample data", 600)
+    d.card("Try it now", "Upload your CSV, or click Use the sample statement", 600)
     d.line("outro")
     d.wait_out()
     d.hold(500)

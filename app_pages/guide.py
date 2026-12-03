@@ -69,11 +69,10 @@ with ui.section("guide_faq", "Questions"):
                  "example when a file has no wants spending. It never shows PASS for a check that did not run.")
 
 if state.TUTORIAL_VIDEO.exists():
-    with ui.section("guide_video", "Watch it, in under two minutes"):
-        st.video(str(state.TUTORIAL_VIDEO), autoplay=True, muted=True)
-        st.caption(":material/volume_up: It starts muted, so turn on the sound in the player to hear the "
-                   "walkthrough. Six steps on a fictional statement: upload, check the columns, Spending, "
-                   "the Shadow portfolio, the Roth (funded from your spending) and Proof.")
+    with ui.section("guide_video", "Watch it, in under a minute"):
+        st.video(str(state.TUTORIAL_VIDEO), muted=True)    # no autoplay, no loop: press play
+        st.caption(":material/volume_up: Under a minute on a fictional statement, the practice money card and Proof. "
+                   "It plays muted with captions; turn on the sound in the player to hear it.")
 
 with st.container(key="guide_links"):
     st.caption("Jump to a page")

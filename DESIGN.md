@@ -221,6 +221,8 @@ Cards on Home carry the standard glass card: 24px radius (20px phone), 24px 26px
 
 **What the media needs (the Home demo).** `assets/landing-demo.mp4`: H.264, muted loop of 6 to 12 seconds, 1280 x 800 (16:10), 2 MB or less, no audio track needed. It draws at 635 x 397 CSS pixels at 1280 (358 x 224 on a phone), so 1280 x 800 is a 2x source. Zoom the recording on one thing that still reads at that size: the current loop (10.3 s, about 300 KB) is the amount card at 1.6x, typing a monthly amount (250, then 500), picking QQQ and back to VOO, then returning to the first state so the loop is seamless. It was recorded with the Home demo frame hidden, so the video does not contain itself, on typed fictional amounts. `assets/landing-poster.png`: the same frame at 1280 x 800, the first frame of the loop. Keep key content inside the middle 90% (the frame crops by `object-fit: cover`, so a different ratio is cropped, never stretched). The page draws the poster beside the video (builder: `st.image` inside `home_media` when the poster exists too) so reduced motion has a still to show.
 
+**v7 note (media).** The 6 to 12 second loop above is replaced by one narrated 40 second how-to, `assets/landing-howto.mp4` (1280 x 720, H.264 crf 30, AAC, under 4 MB, captions burned in so it reads muted; a tap unmutes), with its still `assets/landing-howto-poster.png` (a frame of Home's split door). It is 16:9, so in the 16:10 `home_media` box `object-fit: cover` trims a little from the sides; the burned-in captions sit near the bottom, so check that they are not cut at 390 and 1280. Home still plays it once at 50% in view, muted, no loop, never under reduced motion. `tools/record_landing.py` makes both files; the older loop and `assets/landing-demo.mp4` are gone.
+
 ### 0b. How to use (`app_pages/guide.py`, v6)
 
 Title and lede from `ui.page_header`. Then, top to bottom:
@@ -231,7 +233,7 @@ Title and lede from `ui.page_header`. Then, top to bottom:
 4. **`guide_video`** (only when `assets/tutorial.mp4` exists): glass card with the tutorial, full card width at 14px radius, white edge, no overflow, the caption under it. Shared hover lift and sheen.
 5. **`guide_links`**: caption "Jump to a page" and a wrapping row of ghost page links (stacked full width on a phone).
 
-**What the guide needs.** `assets/guide/step-1.png` to `step-5.png`: 1280 x 800 (16:10) PNG screenshots of the fictional sample (they draw at 360 x 225 at 1280 and at 326 x 204 on a phone, so 960 x 600 is enough, 1280 x 800 is sharper). `assets/tutorial.mp4` is unchanged.
+**What the guide needs.** `assets/guide/step-1.png` to `step-5.png`: 1280 x 800 (16:10) PNG screenshots of the fictional sample (they draw at 360 x 225 at 1280 and at 326 x 204 on a phone, so 960 x 600 is enough, 1280 x 800 is sharper). v7: `guide_video` now shows the same 40 second `assets/landing-howto.mp4` as Home (muted, no autoplay, the user presses play); `assets/tutorial.mp4` is removed.
 
 ### 1. Upload (`app_pages/upload.py`)
 

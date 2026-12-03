@@ -18,10 +18,10 @@ WANTS_MAP_KEY = "custom_wants"  # {custom category: is a want}, see core/edits.p
 
 # Landing media. Pages read these through the module (state.DEMO_VIDEO) so a test can point them
 # at a temp file. Each is optional: a missing file just means nothing is drawn.
-DEMO_VIDEO = ROOT / "assets" / "landing-demo.mp4"   # short muted loop beside the amount card
-LANDING_POSTER = ROOT / "assets" / "landing-poster.png"   # still shown when there is no video
+DEMO_VIDEO = ROOT / "assets" / "landing-howto.mp4"   # the short how-to on Home: muted, captions burned in, no loop
+LANDING_POSTER = ROOT / "assets" / "landing-howto-poster.png"   # its still (reduced motion, or before it plays)
 GUIDE_DIR = ROOT / "assets" / "guide"   # step-1.png .. step-5.png for the How to use page
-TUTORIAL_VIDEO = ROOT / "assets" / "tutorial.mp4"   # the long narrated walkthrough (How to use)
+TUTORIAL_VIDEO = DEMO_VIDEO   # v7: the same short video on How to use (the 2 minute tutorial is gone)
 
 # st.image renders alt="0" (the image index) and the caption as a sibling the CSS hides, so this script
 # copies each caption into its img alt, for the Home demo still and the How to use screenshots only.

@@ -135,7 +135,10 @@ def test_how_to_use_renders_steps_files_faq_and_links():
     assert {"Home", "Upload", "Playground", "Proof"} <= set(_labels(at, "page_link"))
 
 
-def test_how_to_use_hosts_the_long_tutorial_and_upload_no_longer_does():
+def test_how_to_use_hosts_the_one_howto_video_and_upload_no_longer_does(monkeypatch, tmp_path):
+    clip = tmp_path / "landing-howto.mp4"
+    clip.write_bytes(b"\x00\x00\x00\x18ftypmp42")
+    monkeypatch.setattr(state, "TUTORIAL_VIDEO", clip)
     at = _app()
     at.switch_page(GUIDE).run()
     assert len(at.get("video")) == 1
@@ -219,7 +222,7 @@ def test_playsinline_script_gives_the_demo_video_an_accessible_name(monkeypatch,
     clip.write_bytes(b"\x00\x00\x00\x18ftypmp42")
     monkeypatch.setattr(state, "DEMO_VIDEO", clip)
     body = next(h.proto.body for h in _app().get("html") if "playsInline" in h.proto.body)
-    assert "Demo: entering an amount and watching it grow" in body and "aria-label" in body
+    assert "How Spend Shadow works: a short video, under a minute, muted until you tap it" in body and "aria-label" in body
 
 
 def test_stylesheet_labels_the_demo_as_a_preview_and_keeps_the_delta_on_one_line():

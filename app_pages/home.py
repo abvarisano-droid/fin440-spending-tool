@@ -30,7 +30,7 @@ PLAYSINLINE_JS = """<script>
     if (v.dataset.inline) return;
     v.dataset.inline = '1';
     v.setAttribute('playsinline', '');
-    v.setAttribute('aria-label', 'Demo: entering an amount and watching it grow');
+    v.setAttribute('aria-label', 'How Spend Shadow works: a short video, under a minute, muted until you tap it');
     v.playsInline = true; v.muted = true; v.loop = false;
     if (still || !('IntersectionObserver' in window)) return;    // reduced motion: the still, no autoplay
     var io = new IntersectionObserver(function (entries) {
@@ -183,8 +183,8 @@ with st.container(key="home_hero"):
     amount_card()
 
 with st.container(key="home_below"):
-    # The demo: a short muted clip, else a still, else nothing (never the long tutorial). A caption becomes the
-    # img alt text (CSS hides it).
+    # The short how-to: a muted, captioned clip, else a still, else nothing. A caption becomes the img alt text
+    # (CSS hides it).
     if state.DEMO_VIDEO.exists():
         with st.container(key="home_media"):
             st.video(str(state.DEMO_VIDEO), muted=True)    # no loop, no autoplay here: the script plays it at 50%

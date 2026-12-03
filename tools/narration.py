@@ -2,7 +2,8 @@
 
 Dev tool only. Uses edge-tts (Microsoft neural voices); only these lines of text are sent to the
 voice service, never any transaction data. Voice picked by Ashton on 2026-11-19: Andrew.
-    python tools/narration.py <out_dir>     # writes one mp3 per line and prints durations
+    python tools/narration.py <out_dir>             # the tutorial script: one mp3 per line, prints durations
+    python tools/narration.py --landing <out_dir>  # the ~40 second landing script (LANDING_LINES)
 """
 import asyncio
 import os
@@ -18,8 +19,8 @@ LINES = {
               "Then drop it right here.",
     "columns": "Spend Shadow finds the date, merchant and amount columns for you. "
                "Give them a quick look, and hit Load transactions.",
-    "loaded": "Your file stays in this browser tab. Nothing is saved, and nothing is sent anywhere. "
-              "No file handy? The sample data works just as well.",
+    "loaded": "Your file is held only for this session and never saved. Only fund tickers and dates go to "
+              "Yahoo Finance for prices. No file handy? Use the sample statement, it works just as well.",
     "spending": "First, your spending breakdown. What you spent, your monthly average, "
                 "and how much went to wants, like dining out and shopping. "
                 "You can split or rename a category, or ignore a one-off, like a gift.",
@@ -33,6 +34,19 @@ LINES = {
     "proof": "Finally, Proof. The key numbers are rechecked against independent math, "
              "and you can download the Excel workbook to check them yourself.",
     "outro": "That's it. Upload your statement, or try the sample, and see what your spending could become.",
+}
+
+# The ~40 second landing video (tools/record_landing.py): Home, the sample statement, Spending, the practice
+# money card, Proof, an end card. Plain and warm; it never claims "nothing is sent" (tickers go to Yahoo).
+LANDING_LINES = {
+    "welcome": "Welcome to Spend Shadow. Let's see what your spending could have grown into.",
+    "upload": "Upload your bank file, or use the sample statement, a fictional file we'll use here.",
+    "spending": "Every purchase is sorted into a category, so you see what went to wants.",
+    "practice": "You can also try it with practice money. Type an amount you could put in each month.",
+    "grow": "And see what it would have been worth today, with real fund prices.",
+    "proof": "Then Proof rechecks the key numbers a second way. All eight of eight checks pass.",
+    "outro": "That's it. Upload your CSV, or use the sample statement. "
+             "Your file is held only for this session and never saved.",
 }
 
 
@@ -57,18 +71,26 @@ def duration(path: str) -> float:
     return int(h) * 3600 + int(m) * 60 + float(s)
 
 
-def render(out_dir: str) -> dict[str, tuple[str, float]]:
+def render(out_dir: str, lines: dict[str, str] | None = None) -> dict[str, tuple[str, float]]:
+    """One mp3 per line (the tutorial's LINES unless another script is passed)."""
     os.makedirs(out_dir, exist_ok=True)
     clips = {}
-    for key, text in LINES.items():
+    for key, text in (LINES if lines is None else lines).items():
         path = os.path.join(out_dir, f"{key}.mp3")
         asyncio.run(_speak(text, path))
         clips[key] = (path, duration(path))
     return clips
 
 
+def parse_args(argv: list[str]) -> tuple[str, dict[str, str]]:
+    """(out_dir, script) from the command line: an optional out_dir, and --landing for LANDING_LINES."""
+    rest = [a for a in argv if a != "--landing"]
+    return (rest[0] if rest else "narration"), (LANDING_LINES if "--landing" in argv else LINES)
+
+
 if __name__ == "__main__":
-    clips = render(sys.argv[1] if len(sys.argv) > 1 else "narration")
+    out_dir, script = parse_args(sys.argv[1:])
+    clips = render(out_dir, script)
     for k, (_, d) in clips.items():
         print(f"{k:9} {d:5.1f}s")
     print(f"total    {sum(d for _, d in clips.values()):5.1f}s")
