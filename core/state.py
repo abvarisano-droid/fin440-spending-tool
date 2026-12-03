@@ -79,7 +79,7 @@ def clear_transactions() -> None:
 
 
 def load_sample() -> None:
-    """Load the fictional sample CSV, the same way the Upload page's "Use sample data" does."""
+    """Load the fictional sample CSV, the same way the Upload page's "Use the sample statement" does."""
     from core import ingest
     from core.categorize import categorize
 
@@ -144,7 +144,7 @@ def require_transactions() -> pd.DataFrame:
     """Stop the page with a pointer to Upload if nothing is loaded yet."""
     df = get_transactions()
     if df is None or df.empty:
-        st.info("No transactions loaded yet. Upload a CSV or press Use sample data on Upload.")
+        st.info("No transactions loaded yet. Upload a CSV or press Use the sample statement on Upload.")
         st.page_link("app_pages/upload.py", label="Go to Upload", icon=":material/upload:")
         manual_amount_links()
         st.stop()

@@ -18,7 +18,7 @@
    wheels for 3.12 on Linux.
 5. Leave Secrets empty. The app has no secrets, keys or environment variables.
 6. Click "Deploy". The first build installs `requirements.txt` and takes a few minutes.
-7. Open the app, click "Use sample data" on the Upload page, and check each page loads.
+7. Open the app, click "Use the sample statement" on the Upload page, and check each page loads.
 
 ## What leaves the machine
 

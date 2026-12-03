@@ -14,8 +14,9 @@ FUND_CHOICES = ["VOO", "QQQ", "BND", pg.MIX]    # 60/40 comes last, like the Pla
 ROTH_AGE, ROTH_RETIRE = 21, 65                  # the Roth page's default ages
 ROTH_RATE = pg.TYPICAL                          # 7%, the Roth page's default return (assumed, not promised)
 
-# st.video cannot set playsinline (an iPhone would open the loop full screen), so this small script sets it
-# and keeps the loop muted and playing. It only touches the video inside the Home demo frame.
+# st.video cannot set playsinline (an iPhone would open it full screen) and cannot wait until it is half in
+# view, so this small script sets playsinline and plays the muted clip once when 50% of it is on screen
+# (never under reduced motion, where the CSS shows the still instead). It only touches the Home demo frame.
 PLAYSINLINE_JS = """<script>
 (function () {
   var still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -25,10 +26,16 @@ PLAYSINLINE_JS = """<script>
     v.dataset.inline = '1';
     v.setAttribute('playsinline', '');
     v.setAttribute('aria-label', 'Demo: entering an amount and watching it grow');
-    v.playsInline = true; v.muted = true; v.loop = true;
-    if (still) { v.autoplay = false; v.pause(); return; }   // reduced motion shows the still instead
-    v.autoplay = true;
-    var p = v.play(); if (p && p.catch) p.catch(function () {});
+    v.playsInline = true; v.muted = true; v.loop = false;
+    if (still || !('IntersectionObserver' in window)) return;    // reduced motion: the still, no autoplay
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) {
+        if (!e.isIntersecting) return;
+        io.disconnect();
+        var p = v.play(); if (p && p.catch) p.catch(function () {});
+      });
+    }, {threshold: 0.5});
+    io.observe(v);
   }
   fix();
   if (window.__ssInline) return;      // one observer per tab, however often Home is visited
@@ -37,8 +44,13 @@ PLAYSINLINE_JS = """<script>
 })();
 </script>"""
 
-TRUST_LINE =("Your file is kept in this session's memory on the server and is never saved. Only fund tickers "
-              "and dates go to Yahoo Finance for prices. Fonts load from Google Fonts.")
+SAMPLE_LABEL = "Use the sample statement"
+CARD_TITLE = "Or try it with practice money"
+# Beside the Upload button: short and true. Tickers do go to Yahoo Finance, so it never claims "nothing is sent".
+TRUST_LINE = "Your file is held only for this session and never saved."
+# The footer says the rest, in full.
+PRIVACY_NOTE = ("Your file is kept in this session's memory on the server and is never saved. Only fund tickers "
+                "and dates go to Yahoo Finance for prices. Fonts load from Google Fonts.")
 DISCLAIMER = ("A FIN 440 class project, for learning only. Not financial advice. Past returns don't promise "
               "future ones.")
 
@@ -113,7 +125,7 @@ def _roth_result(once: float, monthly: float) -> None:
 def amount_card() -> None:
     """Only this card reruns when an amount, the target or the fund changes."""
     with ui.section("home_amount"):
-        st.subheader("Just enter an amount")
+        st.subheader(CARD_TITLE)
         once, monthly, suggested = invest.amounts(use_suggestion=True)
         # the shared amount fills the boxes on every run (widget state alone is dropped between pages)
         st.session_state["home_once"] = int(min(round(once), invest.MAX_ONCE))
@@ -133,56 +145,55 @@ def amount_card() -> None:
             _funds_result(float(once_in), float(monthly_in))
 
 
+STEPS = [("1. Load or type", "Load a bank file, or just type an amount you'd put in.",
+          "app_pages/upload.py", "Go to Upload", ":material/upload:"),
+         ("2. See it grow", "Watch it in index funds with real prices, or in a Roth IRA.",
+          "app_pages/playground.py", "Try the Playground", ":material/show_chart:"),
+         ("3. Check the math", "Every number shows its formula, and Proof recomputes the key ones a second way.",
+          "app_pages/proof.py", "See the Proof page", ":material/fact_check:")]
+
+# The split door: the choice and the live card above the fold, the demo beside the three steps below it.
+# On a phone the order is copy, Upload, the sample link, then the card.
 with st.container(key="home_hero"):
     with st.container(key="home_copy"):
-        st.title("See what your money could grow into")
-        st.write("Type an amount or load your bank file. Spend Shadow shows what it would be worth in an "
-                 "index fund or a Roth IRA, and the math to check it.")
-        with st.container(horizontal=True, key="home_cta"):
-            st.page_link("app_pages/upload.py", label="Load my bank file", icon=":material/upload:")
-            st.page_link("app_pages/guide.py", label="How to use", icon=":material/menu_book:")
-    amount_card()
-    # the optional demo: a short muted loop, else a still, else nothing (never the long tutorial)
-    # The right column (1000px and up) holds the demo frame with the three steps under it; on a phone
-    # the order is copy, amount, demo, steps. A caption becomes the img alt text (CSS hides it).
-    with st.container(key="home_side"):
-        if state.DEMO_VIDEO.exists():
-            with st.container(key="home_media"):
-                st.video(str(state.DEMO_VIDEO), autoplay=True, muted=True, loop=True)
-                if state.LANDING_POSTER.exists():    # the still, shown by CSS only under reduced motion
-                    st.image(str(state.LANDING_POSTER), caption="Still from the demo loop")
-        elif state.LANDING_POSTER.exists():
-            with st.container(key="home_media"):
-                st.image(str(state.LANDING_POSTER), caption="Still from the demo loop")
-        with st.container(key="home_steps"):
-            cols = st.columns(3)
-            steps = [("1. Load or type", "Load a bank file, or just type an amount you'd put in."),
-                     ("2. See it grow", "Watch it in index funds with real prices, or in a Roth IRA."),
-                     ("3. Check the math", "Every number shows its formula, and Proof recomputes the key ones "
-                                           "a second way.")]
-            for col, (head, body) in zip(cols, steps):
-                with col:
-                    st.markdown(f"**{head}**")
-                    st.caption(body)
-
-with st.container(key="home_paths"):
-    with ui.section("home_file"):
-        st.subheader("Load my bank file (optional)")
-        st.caption("Your own purchases show what the wants would be worth if invested. Any bank or card CSV works.")
+        st.title("Welcome to Spend Shadow")
+        st.write("See what your spending could have grown into. Load your bank file, or try it with practice "
+                 "money, and check the math behind every number.")
         tx = state.get_transactions()
+        with st.container(horizontal=True, key="home_cta"):
+            if st.button("Upload your bank file", type="primary", icon=":material/upload:", key="home_upload"):
+                st.switch_page("app_pages/upload.py")
+            if tx is None and st.button(SAMPLE_LABEL, icon=":material/science:", key="home_sample"):
+                state.load_sample()
+                st.switch_page("app_pages/spending.py")
+        st.caption(f":material/lock: {TRUST_LINE}")
         if tx is not None:
-            st.caption(f"Loaded: {ingest.cell_preview(st.session_state.get(state.SOURCE_KEY, 'your file'))}")
-        with st.container(horizontal=True, key="home_file_actions"):
-            if tx is None:
-                st.page_link("app_pages/upload.py", label="Go to Upload", icon=":material/upload:")
-                st.button("Use sample data", icon=":material/science:", key="home_sample",
-                          on_click=state.load_sample)
-            else:
+            with st.container(horizontal=True, key="home_loaded"):
+                st.caption(f"Loaded: {ingest.cell_preview(st.session_state.get(state.SOURCE_KEY, 'your file'))}")
                 st.page_link("app_pages/spending.py", label="See spending breakdown", icon=":material/pie_chart:")
                 st.page_link("app_pages/shadow.py", label="See the shadow portfolio", icon=":material/trending_up:")
+    amount_card()
+
+with st.container(key="home_below"):
+    # The demo: a short muted clip, else a still, else nothing (never the long tutorial). A caption becomes the
+    # img alt text (CSS hides it).
+    if state.DEMO_VIDEO.exists():
+        with st.container(key="home_media"):
+            st.video(str(state.DEMO_VIDEO), muted=True)    # no loop, no autoplay here: the script plays it at 50%
+            if state.LANDING_POSTER.exists():    # the still, shown by CSS only under reduced motion
+                st.image(str(state.LANDING_POSTER), caption="Still from the demo")
+    elif state.LANDING_POSTER.exists():
+        with st.container(key="home_media"):
+            st.image(str(state.LANDING_POSTER), caption="Still from the demo")
+    with st.container(key="home_steps"):
+        for i, (head, body, page, label, icon) in enumerate(STEPS, 1):
+            with st.container(key=f"home_step_{i}"):
+                st.markdown(f"**{head}**")
+                st.caption(body)
+                st.page_link(page, label=label, icon=icon)
 
 with st.container(key="home_trust"):
-    st.caption(f":material/lock: {TRUST_LINE}")
+    st.caption(f":material/lock: {PRIVACY_NOTE}")
 with st.container(key="home_disclaimer"):
     st.caption(DISCLAIMER)
 if state.DEMO_VIDEO.exists():
