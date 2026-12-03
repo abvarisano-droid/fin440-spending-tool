@@ -222,7 +222,7 @@ page and the Timing test were removed on Nov 19. Their engines and tests are sti
 ## Class check-ins (history, do not quote as current)
 *These are what we said at the two check-ins and the check-in with Dr. Van Alfen, kept as history. The
 numbers in them (7 pages, 92 tests, 150 tests) are out of date. Today's app: 8 pages (Home, How to use, Upload, Spending breakdown, Shadow portfolio, Roth calculator, Playground, Proof),
-816 tests passed and 0 failed on 2026-12-03 [ASHTON: recheck the count on the final commit] (with the old-parser worktree present; without it, 815 passed and 1 skipped), 8 Proof checks. The Risk & CAPM page and the timing test were removed
+821 tests passed and 0 failed on 2026-12-03 [ASHTON: recheck the count on the final commit] (with the old-parser worktree present; without it, 820 passed and 1 skipped), 8 Proof checks. The Risk & CAPM page and the timing test were removed
 on Nov 19. Quote today's numbers, not these.*
 
 **Game plan check-in**
