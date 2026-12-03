@@ -26,6 +26,11 @@ def show_checks(checks, verdict, after, caption):
                      column_order=["Result", "App", "Check", "Difference", "Independent"],
                      column_config={"Result": st.column_config.TextColumn("Result", width="small"),
                                     "Check": st.column_config.TextColumn("Check", width="large")})
+        mc = next((c for c in checks if c.name.startswith("Monte Carlo")), None)
+        if mc is not None:
+            st.caption(f"The Monte Carlo row is a simulation, so it passes when its gap is within 3 "
+                       f"standard errors (about \\${round(mc.tolerance, -3):,.0f}, computed from the "
+                       f"same run); every other row must match to the cent.")
         # Phones only (CSS hides the table there and this list on desktop): the same rows, the check
         # name first, so it is never cut off.
         with st.container(key="proof_list"):

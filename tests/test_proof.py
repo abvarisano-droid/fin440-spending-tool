@@ -29,7 +29,7 @@ def test_free_checks_are_the_no_file_checks_and_run_checks_reuses_them():
     assert [c.name for c in free] == [
         "Roth: app vs Excel FV(7%/12, 528, -200)",
         "Roth: app's month-by-month balance vs the annuity formula",
-        "Monte Carlo: mean of 5,000 runs vs closed form (passes within 3 standard errors, about $26,000)",
+        "Monte Carlo average vs formula (allowed gap about $26,000)",
     ]
     assert all(c.passed for c in free)
     full = {c.name: c for c in proof.run_checks(_spend(), _spend(), _prices(1))}
