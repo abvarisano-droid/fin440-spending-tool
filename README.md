@@ -8,7 +8,7 @@ had bought an index fund instead, and what redirecting some of it into a Roth IR
 ```
 pip install -r requirements.txt
 streamlit run streamlit_app.py
-python -m pytest            # 773 passed, 0 failed on 2026-12-02 (with the old-parser worktree present; without it, 772 passed and 1 skipped) [ASHTON: recheck the count on the final commit]: math, ingest, categoriser, edits, Proof and headless page tests (some need network for Yahoo prices)
+python -m pytest            # 786 passed, 0 failed on 2026-12-03, commit 92cbca6 (with the old-parser worktree present; without it, 785 passed and 1 skipped) [ASHTON: recheck the count on the final commit]: math, ingest, categoriser, edits, Proof and headless page tests (some need network for Yahoo prices)
 ```
 
 ## Pages
@@ -46,7 +46,7 @@ Deploying: see [DEPLOY.md](DEPLOY.md) (Streamlit Community Cloud, Python 3.12, p
 Your file is kept in `st.session_state`, which is the session's memory on the server, and is never
 saved (a new session starts empty). The app never writes it to disk or logs it (yfinance keeps only a ticker-metadata cache on disk; see DEPLOY.md for the
 crash-log caveat). The only outbound requests are to Yahoo Finance, for fund prices: they carry a ticker
-and a start date (on the Shadow page, your earliest purchase date; on the Playground, a date counted back
+and a start date (on the Shadow and Proof pages, your earliest purchase date; on the Playground, a date counted back
 from today). No amounts, merchants or other rows from your file are sent. Streamlit's own usage telemetry is turned off in
 `.streamlit/config.toml` (`gatherUsageStats = false`), and uploads are capped at 10 MB (`maxUploadSize`).
 The browser also loads the app's fonts from Google Fonts; that request carries no data from your file.
