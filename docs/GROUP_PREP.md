@@ -179,8 +179,9 @@ page and the Timing test were removed on Nov 19. Their engines and tests are sti
 - *Q: Is every number live-checked?* No, and the page says so. XIRR, the BND and SCHD portfolios and the
   Monte Carlo percentiles are not in the live checks. They were recomputed by hand in the final audit.
 - The Excel workbook uses live formulas, with a Summary sheet whose PASS banner is itself a formula
-  over the Checks sheet. The earlier version was recalculated in Excel on Nov 18 and 19 and every
-  difference was 0 (`[ASHTON: redo on the final commit]`).
+  over the Checks sheet. The redesigned workbook was recalculated in desktop Excel on 2026-12-02
+  (commit fb71dea): 0 error cells on all six sheets, the banner reads ALL 5 CHECKS PASS, and every
+  difference is 0. The earlier version was recalculated on Nov 18 and 19 (`[ASHTON: redo on the final commit]`).
 - *Q: How do you know AI didn't hallucinate?* Say what we did, not that it can't:
   - Tests with expected values from outside the code (Excel FV, hand formulas, brute-force loops).
   - Proof checks run on every page load against a second computation.
@@ -223,7 +224,7 @@ page and the Timing test were removed on Nov 19. Their engines and tests are sti
 ## Class check-ins (history, do not quote as current)
 *These are what we said at the two check-ins and the check-in with Dr. Van Alfen, kept as history. The
 numbers in them (7 pages, 92 tests, 150 tests) are out of date. Today's app: 8 pages (Home, How to use, Upload, Spending breakdown, Shadow portfolio, Roth calculator, Playground, Proof),
-763 tests passed and 1 skipped on 2026-12-02 [ASHTON: recheck the count on the final commit] (the skipped one needs the old-parser worktree), 8 Proof checks. The Risk & CAPM page and the timing test were removed
+786 tests passed and 0 failed on 2026-12-03 [ASHTON: recheck the count on the final commit] (with the old-parser worktree present; without it, 785 passed and 1 skipped), 8 Proof checks. The Risk & CAPM page and the timing test were removed
 on Nov 19. Quote today's numbers, not these.*
 
 **Game plan check-in**
