@@ -1,6 +1,6 @@
 """Daily adjusted closes from Yahoo Finance.
 
-Only the ticker and a date range leave the machine. No transaction data is sent anywhere.
+Only a ticker and a start date (your earliest purchase date, or a date counted back from today) leave the machine. No amounts or merchants are sent.
 """
 
 from __future__ import annotations

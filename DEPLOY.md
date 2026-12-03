@@ -3,7 +3,7 @@
 ## Before you deploy
 
 - [ ] `python -m pytest -q` passes.
-- [ ] `git ls-files '*.csv'` prints only `sample_data/sample_transactions.csv`.
+- [ ] `git ls-files '*.csv'` prints only `sample_data/sample_transactions.csv` and the four test fixtures: `tests/fixtures/categorize_dodatathings_sample.csv`, `tests/fixtures/categorize_invented.csv`, `tests/fixtures/dodatathings_label_map.csv` and `tests/fixtures/dodatathings_prediction_collapse.csv`.
 - [ ] `git status` is clean and everything you want live is committed to the branch you will deploy.
 - [ ] No keys, tokens or account numbers in any file (the app needs none).
 
@@ -36,7 +36,7 @@ Two caveats, for honesty:
 
 ## Real data
 
-Never commit real bank CSVs. `.gitignore` blocks every `*.csv` except the fictional sample.
+Never commit real bank CSVs. `.gitignore` blocks every `*.csv` except the fictional sample and the four test fixtures listed above.
 Upload real statements through the running app only; they are held in memory for that session.
 
 ## Updating

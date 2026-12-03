@@ -100,8 +100,8 @@ with ui.section("proof_download", border=False):
         icon=":material/download:", key="proof_xlsx",
     )
     st.caption("Built in memory from your session; nothing is saved on the server. Sheets: Summary (all "
-               "checks and a PASS banner), Inputs, Roth (FV and a 528-month schedule), Shadow (every purchase) "
-               "and Checks, all live formulas. Dates and amounts only, never descriptions.")
+               "checks and a PASS banner), Inputs, Roth (FV and a 528-month schedule), Shadow (every purchase), "
+               "Checks and About, all live formulas. Dates and amounts only, never descriptions.")
 
 with st.expander("How AI built this, and how we kept it honest", key="proof_process"):
     st.markdown(

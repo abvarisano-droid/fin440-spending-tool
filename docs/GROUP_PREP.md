@@ -59,9 +59,8 @@ page and the Timing test were removed on Nov 19. Their engines and tests are sti
   is used when the file has one. Otherwise the row is Other. *Be honest:* on synthetic test data the
   keyword rules scored only 0.33 to 0.55 on data they were not built from, so real statements will have
   some Other rows. That is not real-world accuracy, it is a synthetic set.
-- *Q: What goes out of the browser?* Only a ticker and a start date, to Yahoo Finance, for fund prices.
-  The app does not download a Treasury bill rate. The file is kept in the session's memory on the server
-  and is never saved or written to disk. (Fonts load from Google Fonts in the viewer's browser.)
+- *Q: What leaves the app's server?* Only a ticker and a start date, to Yahoo Finance. Your file goes to
+  the server's session memory and is never saved. (Fonts load from Google Fonts in the viewer's browser.)
 
 ## Spending breakdown
 - **Total $6,963.81** = every purchase in the file. Refunds and deposits are left out, not
@@ -213,7 +212,6 @@ page and the Timing test were removed on Nov 19. Their engines and tests are sti
 - **320px phones:** tight KPI tiles and the Proof table were adjusted (PR #6), but checked only by structure
   tests and CSS, not on a real 320px screen.
 - **The phone Menu drawer stays open** after you pick a page (Streamlit behaviour).
-- **The tutorial video predates the Playground.** It covers the other five pages.
 - **Odd amount formats are skipped and listed,** not guessed. The accepted formats are tested on invented
   bank-shaped files, not real statements.
 - **The categoriser** scored 0.33 to 0.55 held-out on synthetic data (not real-world accuracy).

@@ -63,7 +63,7 @@ with ui.section("guide_faq", "Questions"):
                  "and dates go to Yahoo Finance for prices. Fonts load from Google Fonts.")
     with st.expander("Where do prices come from?"):
         st.write("Yahoo Finance, as dividend-adjusted closes (dividends count as reinvested). Prices refresh "
-                 "hourly. Only the fund ticker and a start date are sent, never anything from your file.")
+                 "hourly. Only a ticker and a start date are sent (your earliest purchase date, or a date counted back from today on the Playground and Roth); no amounts or merchants.")
     with st.expander("Why does the workbook say NOT RUN?"):
         st.write("The Excel workbook on Proof marks a check NOT RUN when the app had nothing to check, for "
                  "example when a file has no wants spending. It never shows PASS for a check that did not run.")
