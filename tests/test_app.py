@@ -71,20 +71,20 @@ def test_roth_percent_slider_drives_monthly():
     assert not at.exception and not at.error
     assert any("$300/month" in c.value for c in at.caption)
     assert at.number_input(key="roth_start_sp").value == 3684.72
-    # 100% = $614.12 -> $625, the whole yearly limit, so no room is left for a starting balance
+    # 100% = $614.12 -> $600 (rounded down, never more than the wants); 7,500 - 7,200 leaves $300 for a start
     at.slider(key="roth_pct").set_value(100).run()
-    assert any("$625/month" in c.value for c in at.caption)
-    assert at.number_input(key="roth_start_sp").value == 0
+    assert any("$600/month" in c.value for c in at.caption)
+    assert at.number_input(key="roth_start_sp").value == 300
 
 
 def test_roth_start_keeps_first_year_within_ira_limit():
-    # every category on the sample: $6,963.81 spent, $1,160.64/month -> $300 suggested,
-    # so the start is trimmed to 7,500 - 12 x 300 = $3,900
+    # every category on the sample: $6,963.81 spent, $1,160.64/month -> 25% = 290.16 -> $275
+    # suggested (rounded down), so the start is trimmed to 7,500 - 12 x 275 = $4,200
     at = _loaded()
     at.switch_page("app_pages/roth.py").run()
     at.multiselect(key="roth_cats").set_value(list(at.multiselect(key="roth_cats").options)).run()
-    assert any("$300/month" in c.value for c in at.caption)
-    assert at.number_input(key="roth_start_sp").value == 3900
+    assert any("$275/month" in c.value for c in at.caption)
+    assert at.number_input(key="roth_start_sp").value == 4200
     assert not at.warning
     at.number_input(key="roth_start_sp").set_value(5000).run()
     assert at.warning
