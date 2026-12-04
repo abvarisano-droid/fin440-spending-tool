@@ -36,15 +36,16 @@ LINES = {
     "outro": "That's it. Upload your statement, or try the sample, and see what your spending could become.",
 }
 
-# The under-a-minute landing video (tools/record_landing.py): Home, the sample statement, Spending, the practice
-# money card, Proof, an end card. Plain and warm; it never claims "nothing is sent" (tickers go to Yahoo).
+# The under-a-minute landing video (tools/record_landing.py): Home, the sample statement, Spending, the
+# Playground (practice money), the Roth calculator on a percent of wants, an end card. Plain and warm;
+# it never claims "nothing is sent" (tickers go to Yahoo) and states no figures the pages do not show.
 LANDING_LINES = {
     "welcome": "Welcome to Spend Shadow. Let's see what your spending could have grown into.",
     "upload": "Upload your bank file, or use the sample statement, a fictional file we'll use here.",
     "spending": "Every purchase is sorted into a category, so you see what went to wants.",
-    "practice": "You can also try it with practice money. Type an amount you could put in each month.",
-    "grow": "And see what it would have been worth today, with real fund prices.",
-    "proof": "Then Proof rechecks the key numbers a second way. All eight of eight checks pass.",
+    "playground": "Then the Playground. Try it with practice money, and race a few funds on real prices.",
+    "roth": "The Roth calculator puts a percent of your monthly wants into a Roth IRA, "
+            "capped at the yearly limit.",
     "outro": "That's it. Upload your CSV, or use the sample statement. "
              "Your file is held only for this session and never saved.",
 }

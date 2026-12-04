@@ -55,9 +55,25 @@ def test_landing_lines_are_a_short_script():
     assert 5 <= len(lines) <= 7
     assert 85 <= _words(lines) <= 120, _words(lines)
     joined = " ".join(lines.values()).lower()
-    for needle in ("welcome", "upload your bank file", "sample statement", "practice money", "proof"):
+    for needle in ("welcome", "upload your bank file", "sample statement", "playground", "practice money",
+                   "roth"):
         assert needle in joined, needle
-    assert "8 of 8" in joined or "eight of eight" in joined
+    assert "proof" not in narration.LANDING_LINES      # dropped to keep the clip under a minute
+
+
+def test_landing_script_says_what_the_roth_percent_step_does_without_inventing_numbers():
+    roth = narration.LANDING_LINES["roth"].lower()
+    assert "percent" in roth and "wants" in roth and "roth ira" in roth
+    assert "limit" in roth and "yearly" in roth
+    assert not re.search(r"\d", roth), roth                  # no figures: the page shows them, the voice does not
+    caption = _captions()["roth"].lower()
+    assert "percent" in caption and "wants" in caption and "limit" in caption
+    assert not re.search(r"\d", caption), caption
+
+
+def test_landing_script_has_no_amount_card_step_and_names_the_playground_in_its_caption():
+    assert "practice" not in narration.LANDING_LINES and "grow" not in narration.LANDING_LINES
+    assert _captions()["playground"] == "Playground: try it with practice money"
 
 
 def test_narration_cli_can_pick_the_landing_script_and_keeps_the_old_usage():
@@ -110,6 +126,13 @@ def test_landing_recorder_finds_the_home_link_by_href_not_by_text():
     src = _landing_src()
     assert "has_text" not in src
     assert "href='{URL}/'" in src
+
+
+def test_landing_recorder_clicks_a_radio_label_by_its_inner_text_not_text_is_on_the_label():
+    # the option text sits in a child element, so label:text-is(...) never matches the label (30 s click timeout)
+    src = _landing_src()
+    assert ":text-is" not in src
+    assert "filter(has=" in src and "get_by_text(label, exact=True)" in src
 
 
 def test_landing_recorder_writes_the_expected_files_at_720p_with_aac_and_crf_30():
@@ -174,10 +197,29 @@ def test_landing_captions_are_big_dark_and_at_most_two_lines():
     assert "rt.OVERLAY_JS = LANDING_OVERLAY_JS" in src      # the Director uses it; the old tutorial keeps its own
 
 
-def test_landing_caption_text_is_short_enough_for_two_big_lines():
+def _captions():
     src = _landing_src()
     start = src.index("CAPTIONS = {") + len("CAPTIONS = ")
-    caps = ast.literal_eval(src[start:src.index("\n}", start) + 2])
+    return ast.literal_eval(src[start:src.index("\n}", start) + 2])
+
+
+def test_landing_recorder_walks_home_playground_roth_percent_and_no_longer_uses_the_amount_card():
+    src = _landing_src()
+    for gone in ("home_amount", "home_monthly"):
+        assert gone not in src, gone
+    for needed in (".st-key-home_playground", ".st-key-play_kpis", ".st-key-roth_pct", ".st-key-roth_kpis",
+                   "Percent of wants", "My spending", 'slug="playground"', 'slug="roth"', "Explore", "Your money"):
+        assert needed in src, needed
+    rec = src[src.index("def record("):src.index("def shrink(")]
+    order = [rec.index(m) for m in ('d.line("welcome")', 'd.line("upload")', 'd.line("spending")',
+                                    'd.line("playground")', 'd.line("roth")', 'd.line("outro")')]
+    assert 'd.line("proof")' not in rec
+    assert order == sorted(order)
+
+
+def test_landing_caption_text_is_short_enough_for_two_big_lines():
+    src = _landing_src()
+    caps = _captions()
     assert set(caps) == set(narration.LANDING_LINES)
     for key, text in caps.items():
         assert len(text) <= 90, (key, len(text))
@@ -210,7 +252,8 @@ def test_guide_shows_the_video_muted_with_no_autoplay_and_no_loop(monkeypatch, t
     assert len(video) == 1
     assert video[0].proto.muted and not video[0].proto.autoplay and not video[0].proto.loop
     text = " ".join(c.value for c in at.caption)
-    assert "Under a minute on a fictional statement" in text and "two minutes" not in text
+    assert "Under a minute on a fictional statement: Spending, the Playground with practice money, and a Roth funded from a percent of your wants." in text
+    assert "practice money card" not in text and "Proof" not in text and "two minutes" not in text
     assert "nothing is sent" not in text.lower()
 
 
@@ -223,3 +266,14 @@ def test_guide_heading_no_longer_promises_two_minutes(monkeypatch, tmp_path):
     heads = [s.value for s in at.subheader]
     assert "Watch it, in under a minute" in heads
     assert not any("two minutes" in h for h in heads)
+
+
+def test_guide_no_bank_file_answer_names_only_pages_with_amount_boxes(monkeypatch, tmp_path):
+    monkeypatch.setattr(state, "TUTORIAL_VIDEO", tmp_path / "none.mp4")
+    at = _app()
+    at.switch_page("app_pages/guide.py").run()
+    assert not at.exception and not at.error
+    answers = [m.value for m in at.markdown if "typed amounts" in m.value]
+    assert len(answers) == 1, answers
+    assert answers[0].startswith("The Playground and the Roth calculator both work with typed amounts.")
+    assert "Home," not in answers[0]
