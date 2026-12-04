@@ -2,7 +2,7 @@
 
 The heavier the wants spending, the smaller the share we suggest, so the ask stays realistic:
 light (under $200/month) 50%, moderate ($200 to $500) 35%, heavy (over $500) 25%. The amount is
-rounded to the nearest $25, at least $25, and never above the IRA limit spread over 12 months.
+rounded down to the $25 step, at least $25, and never above the IRA limit spread over 12 months.
 """
 
 from __future__ import annotations
@@ -30,9 +30,10 @@ def tier_for(wants_monthly: float) -> str:
 
 
 def monthly_from_share(wants_monthly: float, share: float) -> float:
-    """`share` of the monthly wants, rounded to the nearest $25 (halves up), at least $25,
-    at most the IRA limit spread over 12 months."""
-    amount = max(math.floor(max(float(wants_monthly), 0.0) * share / 25 + 0.5) * 25, 25.0)
+    """`share` of the monthly wants, rounded down to the $25 step (so 100% never exceeds the
+    real wants above the $25 minimum), at least $25, at most the IRA limit spread over 12 months."""
+    cents = round(max(float(wants_monthly), 0.0) * share, 2)   # cent tolerance before the floor
+    amount = max(math.floor(cents / 25) * 25, 25.0)
     return float(min(amount, tvm.IRA_LIMIT_2026 / 12))
 
 

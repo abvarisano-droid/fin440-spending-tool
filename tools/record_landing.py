@@ -1,5 +1,5 @@
-"""Record the under-a-minute landing video: a title card, Home, the sample statement, Spending, the practice
-money card, Proof.
+"""Record the under-a-minute landing video: a title card, Home, the sample statement, Spending, the Playground
+(practice money), the Roth calculator on a percent of the monthly wants, an end card.
 
 Dev tool only (not part of the app). It reuses the Director from tools/record_tutorial.py (captions, spotlight,
 cursor, jump cuts over page loads) and the voice from tools/narration.py (LANDING_LINES, Andrew, edge-tts).
@@ -77,9 +77,8 @@ CAPTIONS = {
     "welcome": "Welcome to Spend Shadow. See what your spending could have grown into.",
     "upload": "Upload your bank file, or use the fictional sample statement.",
     "spending": "Every purchase is sorted into a category, so you see what went to wants.",
-    "practice": "Try it with practice money. Type an amount for each month.",
-    "grow": "And see what it would have been worth today, with real fund prices.",
-    "proof": "Proof rechecks the key numbers a second way. All 8 of 8 checks pass.",
+    "playground": "Playground: try it with practice money",
+    "roth": "Roth: a percent of your monthly wants goes in, up to the yearly IRA limit.",
     "outro": "Upload your CSV, or use the sample. Held only for this session, never saved.",
 }
 
@@ -106,6 +105,28 @@ class LandingDirector(Director):
         self.hold(200)
         self.clicked = time.monotonic() - self.t0
         self.page.click(selector)
+
+    def choose(self, key, label):
+        """Make sure a radio (by its widget key) shows the wanted option. Nothing happens when it is already
+        selected; otherwise the cursor glides to it, presses it, and the rerun is cut from the video."""
+        sel = f".st-key-{key} label"
+        picked = self.page.evaluate(
+            "([sel, label]) => { const l = [...document.querySelectorAll(sel)].find(x => x.innerText.trim() === label);"
+            " if (!l) return null; const i = l.querySelector('input'); return i ? i.checked : null; }", [sel, label])
+        if picked is None:
+            raise RuntimeError(f"choose: radio option {label!r} not found under .st-key-{key}")
+        if picked:     # already selected: do not touch it
+            return
+        target = self.page.locator(sel).filter(has=self.page.get_by_text(label, exact=True)).first
+        box = target.bounding_box()    # the glide ends on the very label that is clicked below
+        self.page.evaluate("([x, y]) => { const c = document.getElementById('tut-cur'); c.style.left = x + 'px'; "
+                           "c.style.top = y + 'px'; }", [box["x"] + box["width"] / 2, box["y"] + box["height"] / 2])
+        self.page.wait_for_timeout(950)
+        self.press()
+        self.hold(200)
+        self.clicked = time.monotonic() - self.t0
+        target.click()
+        self.load(top=False)
 
     def go(self, title, group, slug=None):
         """Open a page from the top navigation. The link is used when it is on screen; otherwise its menu
@@ -148,7 +169,7 @@ def record(browser, video_dir, clips):
     page.wait_for_timeout(400)         # the card has painted; the blank page before it is trimmed off
     skip = time.monotonic() - t0       # the finished video starts here, on the title card
     page.wait_for_selector(".st-key-home_upload button", timeout=90000)
-    page.wait_for_selector(".st-key-home_amount_kpis", timeout=90000)    # the card has its first prices
+    page.wait_for_selector(".st-key-home_playground", timeout=90000)     # the quiet Playground link is drawn
     page.evaluate(rt.OVERLAY_JS)
     ready = time.monotonic() - t0
     if ready < skip + CARD_HOLD:       # the app was quick: keep showing the card for the full hold
@@ -179,33 +200,38 @@ def record(browser, video_dir, clips):
     d.spot(".st-key-chart_by_category")
     d.wait_out()
 
-    # 4. back to Home: the practice money card
-    d.go("Home", "Start")
-    d.load(".st-key-home_amount_kpis")
-    d.line("practice")
-    d.spot(".st-key-home_amount", settle=600)
-    d.point(".st-key-home_monthly input")
+    # 4. the Playground, by name: practice money and a fund race (the first visit fetches prices, cut out)
+    d.go("Playground", "Explore", slug="playground")
+    d.load(".st-key-play_kpis")
+    d.line("playground")
+    d.spot(".st-key-play_controls", settle=600)
+    d.point(".st-key-play_monthly input")
     d.wait_out()
     d.press()
     d.hold(150)
     d.clicked = time.monotonic() - t0
-    box = page.locator(".st-key-home_monthly input")
-    box.fill("250")
+    box = page.locator(".st-key-play_monthly input")
+    box.fill("300")
     box.press("Enter")
     d.unspot()
-    d.load(until="() => document.querySelector('.st-key-home_monthly input').value === '250'", top=False)
-    d.line("grow")
-    d.spot(".st-key-home_amount_kpis", settle=1500)
-    d.wait_out()
+    d.load(".st-key-play_kpis",
+           until="() => document.querySelector('.st-key-play_monthly input').value === '300'", top=False)
+    d.spot(".st-key-play_kpis", settle=1800)
+    d.spot(".st-key-play_chart", settle=1500)
 
-    # 5. Proof, 8 of 8
-    d.go("Proof", "Explore", slug="proof")
-    d.load(".st-key-proof_checks")
-    d.line("proof")
-    d.spot(".st-key-proof_checks", settle=2000)
+    # 5. the Roth calculator: a percent of the monthly wants (typing an amount above flips it to dollars,
+    #    so both choices are checked and only clicked when they are not already selected)
+    d.go("Roth calculator", "Your money", slug="roth")
+    d.load(".st-key-roth_kpis")
+    d.choose("roth_mode", "My spending")
+    d.choose("roth_invest_mode", "Percent of wants")
+    d.line("roth")
+    d.spot(".st-key-roth_pct", settle=1400)
+    d.spot(".st-key-roth_inputs [data-testid='stColumn']", settle=1200)    # the first column: slider and suggestion
     d.wait_out()
+    d.spot(".st-key-roth_kpis", settle=2200)
 
-    # 6. end card
+    # 6. end card (Proof was dropped to keep the clip under a minute)
     d.unspot()
     d.caption_off()
     d.card("Try it now", "Upload your CSV, or click Use the sample statement", 600)

@@ -115,11 +115,11 @@ page and the Timing test were removed on Nov 19. Their engines and tests are sti
   slightly lower per month. These are under "More settings (optional)".
 - **Funded from your spending (the default with data):** the wants total $3,684.72 is the starting
   balance, and the monthly amount is a suggestion by tier: under $200/month of wants suggests 50%, $200
-  to $500 suggests 35%, over $500 suggests 25%, rounded to the nearest $25, at least $25 and capped at
+  to $500 suggests 35%, over $500 suggests 25%, rounded down to the $25 step, at least $25 and capped at
   $625. The sample's $614.12/month is the heavy tier: 25% = $153.53, so $150/month. 21 to 65 at 7% that is
   $608,262.48 on $82,884.72 put in (the $3,684.72 start plus $150 x 528; shown as +634% on contributions).
   *Q: Why a smaller share for heavier spenders?* To keep the ask realistic. It is a simple tiered rule,
-  so the suggestion steps down right at a tier edge ($199.99/month suggests $100, $200 suggests $75); it
+  so the suggestion steps down right at a tier edge ($199.99/month suggests $100, $200 suggests $50); it
   is a starting point you can edit, not advice. The start is trimmed so start plus 12 payments stays within
   the $7,500 limit.
 - **The $25 floor:** the suggestion never goes below $25, so a person with $20 a month of wants is told
@@ -208,7 +208,7 @@ page and the Timing test were removed on Nov 19. Their engines and tests are sti
   on a synthetic set, not real-world accuracy), and the audits were AI reviews.
 
 ## Known limitations (short list)
-- **$25 floor** on the suggested monthly amount (rounded to the nearest $25, at least $25).
+- **$25 floor** on the suggested monthly amount (rounded down to the $25 step, at least $25).
 - **320px phones:** tight KPI tiles and the Proof table were adjusted (PR #6), but checked only by structure
   tests and CSS, not on a real 320px screen.
 - **The phone Menu drawer stays open** after you pick a page (Streamlit behaviour).

@@ -89,8 +89,8 @@ How the numbers are built, in plain steps:
   excluded from totals.
 - **Wants** are Dining, Coffee, Entertainment, Shopping, Subscriptions and Travel, unless you split,
   rename or untick. Groceries, gas, transport, health and housing are needs.
-- The Roth suggestion is a tiered share of your monthly wants, rounded to the nearest $25 (at least
-  $25): under $200 a month suggests 50%, $200 to $500 suggests 35%, over $500 suggests 25%.
+- The Roth suggestion is a tiered share of your monthly wants, rounded down to the $25 step (at least
+  $25, at most $625 a month): under $200 a month suggests 50%, $200 to $500 suggests 35%, over $500 suggests 25%.
 - Strict amount parsing: a cell has to look like money (`$1,234.56`, `(12.50)`, `$(12.50)`,
   `(12.50) USD`, `12.50 CR`, `12.50 Cr.`, `USD 12.50`, `US $12.50`, `CAD$ 5`, `1.234,56`, and Indian
   lakh grouping such as `1,23,456.78` in a dot-decimal column). A three-letter marker must be a real ISO
@@ -286,7 +286,7 @@ Points you can use:
   fund return in this write-up has a "priced as of" date.
 - **The purchase window is usually short,** so annualized figures (XIRR) are noisy; the page says so.
 - **The $25 floor on the suggested monthly amount.** The suggestion is a share of your monthly wants
-  rounded to the nearest $25, and never less than $25 (`core/suggest.py`). A person with $20 a month of
+  rounded down to the $25 step, and never less than $25 (`core/suggest.py`). A person with $20 a month of
   wants is told $25, which is more than 50% of what they spend. It is a starting point you can edit.
 - **Roth income limits are not checked,** and the page says so.
 - **Roth with nothing loaded** shows results from example inputs, with a note saying so. The "My
