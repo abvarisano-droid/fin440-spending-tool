@@ -286,7 +286,7 @@ def test_playsinline_script_gives_the_demo_video_an_accessible_name(monkeypatch,
     clip.write_bytes(b"\x00\x00\x00\x18ftypmp42")
     monkeypatch.setattr(state, "DEMO_VIDEO", clip)
     body = next(h.proto.body for h in _app().get("html") if "playsInline" in h.proto.body)
-    assert "How Spend Shadow works: a short video, under a minute, muted until you tap it" in body and "aria-label" in body
+    assert "How Spend Shadow works: a short video, about a minute and a half, muted until you tap it" in body and "aria-label" in body
 
 
 PREVIEW_CAPTION = "Preview: an example, not your numbers"

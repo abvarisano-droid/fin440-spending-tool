@@ -1,21 +1,39 @@
-"""Record the under-a-minute landing video: a title card, Home, the sample statement, Spending, the Playground
-(practice money), the Roth calculator on a percent of the monthly wants, an end card.
+"""Record the landing how-to video (about a minute and a half): a title card, Home, the sample statement, Spending,
+the Playground (Test an amount in three funds, a glance at Race some ETFs), the Roth calculator on a percent of the
+monthly wants, an end card.
 
 Dev tool only (not part of the app). It reuses the Director from tools/record_tutorial.py (captions, spotlight,
-cursor, jump cuts over page loads) and the voice from tools/narration.py (LANDING_LINES, Andrew, edge-tts).
-Fictional sample only. Run it alone, with no other Streamlit server or heavy job going; it starts its own
-Streamlit server on port 8545 as a child process and always stops it again, even after an error.
+cursor) and the voice from tools/narration.py (LANDING_LINES, Andrew, edge-tts). Fictional sample only: no real
+file is ever loaded, the sample button of the app is the only data source. Run it alone, with no other Streamlit server or heavy job going; it starts its
+own Streamlit server on port 8545 as a child process and always stops it again, even after an error.
 
     uv run --with playwright --with edge-tts --with imageio-ffmpeg python tools/record_landing.py
 
 (Playwright drives the installed Chrome. Set SPEND_SHADOW_PYTHON to the project venv's python if it is not at
 <repo>/.venv, or at <main checkout>/.venv when run from a worktree under .wt/.)
 
+How the recording stays smooth:
+  * Cache warm-up first. Before recording, a throwaway browser context (nothing recorded) opens the sample, the
+    Playground tabs with a third fund, and the Roth page, so every Yahoo fetch is cached on the server. The
+    recording then never waits on Yahoo.
+  * No jump cuts over page loads. Each load is waited out on camera (the target is on screen and no Streamlit
+    spinner, stale element or running status is left) while a short caption says what is happening. If one wait runs
+    past LOAD_LIMIT_S (4 s) it is logged as SLOW and that stretch is cut out as a fallback; the SLOW list is printed.
+  * Eased cursor: each move is a 750 ms ease-in-out CSS transition, and the script waits for it to end before it
+    presses.
+  * Constant 30 fps: the finished mp4 is encoded with an fps=30 filter, -r 30 and -fps_mode cfr.
+  * Length: MAX_SECONDS = 90, checked after the render; the script fails loudly if the clip is longer. The title card
+    and the end card each hold at most about 2.5 s, and the end card carries a caption.
+
 Writes assets/landing-howto.mp4 (1280x720 H.264 crf 30 with an AAC narration track, captions burned in; the site
 plays it muted and a tap unmutes) and assets/landing-howto-poster.png (a frame from inside the opening title
 card, so the poster and the first frame of the clip match). The clip opens on that card from its very first
 frame: no fade from black, no blank page. The mp4 must stay under 4 MB: the script raises the crf if it has to,
 and fails loudly if it still does not fit.
+
+Check the result (constant 30 fps, 90 s or less, no freeze over 2 s, plus a contact sheet PNG in <out_dir>):
+
+    uv run --with imageio-ffmpeg python tools/check_video.py assets/landing-howto.mp4 <out_dir>
 """
 import os
 import shutil
@@ -39,8 +57,13 @@ OUT = os.path.join(ROOT, "assets", "landing-howto.mp4")
 POSTER = os.path.join(ROOT, "assets", "landing-howto-poster.png")
 VIEW = dict(width=1280, height=720)    # CSS pixels, and the size of the finished video
 MAX_BYTES = 4_000_000                  # the site's budget for this file
-CARD_HOLD = 1.6                        # seconds the title card is held at the start of the finished video
+MAX_SECONDS = 90                       # the finished clip may not be longer; checked after the render
+CARD_HOLD = 2.2                        # seconds the title card is held at the start of the finished video
+END_HOLD = 2.0                         # seconds the end card is held (with its caption) at the end
 POSTER_AT = 0.5                        # seconds into the finished video: a frame inside the title card
+CURSOR_MS = 750                        # one eased cursor move (keep in step with the #tut-cur transition below)
+LOAD_LIMIT_S = 4.0                     # a wait longer than this is logged as SLOW and cut out (the fallback)
+SETTLE_MS = 500                        # after a load: charts finish drawing and fonts settle (a caption is on)
 SHRINK_CRFS = (32, 34, 36)             # tried in turn if crf 30 comes out over MAX_BYTES
 
 # The opening title card (the app's light background, like the poster). It is added the moment the document
@@ -53,18 +76,21 @@ INIT_CARD = """if (!sessionStorage.getItem('ss-card-done')) {
     + 'background:radial-gradient(1200px 600px at 50% 40%,#FFFFFF 0%,#EAF4F8 55%,#DCEBF2 100%)';
   d.innerHTML = '<h1 style="font:400 64px/1.05 Georgia,serif;margin:0">Welcome to Spend Shadow</h1>'
     + '<i style="width:64px;height:3px;background:#0A716C;border-radius:3px"></i>'
-    + '<p style="font:400 28px/1.4 Segoe UI,Arial,sans-serif;color:#4F5752;margin:0">How it works, in under a minute</p>';
+    + '<p style="font:400 28px/1.4 Segoe UI,Arial,sans-serif;color:#4F5752;margin:0">How it works, in about a minute and a half</p>';
   const add = () => { if (!document.documentElement) return false; document.documentElement.appendChild(d); return true; };
   if (!add()) { const mo = new MutationObserver(() => { if (add()) mo.disconnect(); }); mo.observe(document, {childList: true}); }
 }"""
 
 # On-screen captions for a phone: the clip is shown about 340 px wide, so the text is scaled up 3.8x. 44 px is
 # 6% of the 720 px frame per line; light text on a near-opaque dark pill, two lines at most, centered at the bottom.
+# The caption sits above the end card (z-index), so the end card carries it. The cursor glides on an ease-in-out
+# curve (750 ms), which replaces the tutorial's faster ease-out.
 LANDING_CAPTION_CSS = """
-  #tut-cap { bottom: 36px; max-width: 1180px; padding: 14px 30px; border-radius: 26px;
+  #tut-cap { bottom: 36px; max-width: 1180px; padding: 14px 30px; border-radius: 26px; z-index: 100002;
     background: rgba(10,20,32,.96); color: #fff; font: 600 44px/1.2 Geist, "Segoe UI", Arial, sans-serif;
     text-align: center; backdrop-filter: none; display: -webkit-box; -webkit-line-clamp: 2;
     -webkit-box-orient: vertical; overflow: hidden; }
+  #tut-cur { transition: left .75s cubic-bezier(.65,0,.35,1), top .75s cubic-bezier(.65,0,.35,1), transform .15s; }
 """
 
 LANDING_OVERLAY_JS = ("() => { (" + rt.OVERLAY_JS.strip() + ")(); "
@@ -78,37 +104,150 @@ CAPTIONS = {
     "upload": "Upload your bank file, or use the fictional sample statement.",
     "spending": "Every purchase is sorted into a category, so you see what went to wants.",
     "playground": "Playground: try it with practice money",
+    "amount": "Test an amount: type a monthly amount and see what it grew into.",
+    "compare": "Pick a third fund to see all three side by side.",
+    "race": "Race some ETFs: the same money in each fund, on real prices.",
     "roth": "Roth: a percent of your monthly wants goes in, up to the yearly IRA limit.",
     "outro": "Upload your CSV, or use the sample. Held only for this session, never saved.",
+}
+
+# Shown while a page load or rerun is waited out on camera (no voice): what is happening, 90 characters at most.
+STATUS_CAPTIONS = {
+    "sample": "Loading the fictional sample statement...",
+    "playground": "Opening the Playground...",
+    "amount": "Pricing your amount in each fund...",
+    "pick": "Adding a third fund and getting its prices...",
+    "race": "Opening the fund race...",
+    "roth": "Opening the Roth calculator...",
+    "mode": "Setting the Roth to a percent of your wants...",
 }
 
 DROP_CARD = """() => { sessionStorage.setItem('ss-card-done', '1'); const c = document.getElementById('tut-card');
   if (!c) return; c.style.opacity = 0; setTimeout(() => c.remove(), 700); }"""
 
+# Move the cursor and resolve when its transition ends (a timer is the fallback when nothing moves).
+GLIDE_JS = """([x, y, ms]) => new Promise(done => {
+  const c = document.getElementById('tut-cur'); let over = false;
+  const end = e => { if (over || (e && e.propertyName !== 'left' && e.propertyName !== 'top')) return;
+    over = true; c.removeEventListener('transitionend', end); done(); };
+  c.addEventListener('transitionend', end);
+  setTimeout(() => end(null), ms + 150);
+  c.style.left = x + 'px'; c.style.top = y + 'px';
+})"""
+
+# Streamlit is idle: no greyed-out stale element, no spinner, and the script is not running.
+IDLE_JS = ("() => !document.querySelector('[data-stale=\"true\"]') && "
+           "!document.querySelector('[data-testid=\"stSpinner\"]') && "
+           "!document.querySelector('[data-test-script-state=\"running\"]')")
+
+SCROLL_TOP_JS = """() => { for (const el of [document.scrollingElement, document.querySelector('[data-testid="stMain"]'),
+    document.querySelector('[data-testid="stAppViewContainer"]')]) if (el) el.scrollTop = 0; }"""
+
+
+def find_link(page, group, slug=None):
+    """The visible top-navigation link, opening its menu (group) first when it is not on screen. Home has no slug
+    in its href, so it is found by its exact href (the site root); its text cannot be matched, because textContent
+    is the icon name plus the label ("homeHome")."""
+    def find():
+        if slug:
+            return page.locator(f"a[href*='{slug}']").first
+        return page.locator(f"a[href='{URL}/']").first
+
+    link = find()
+    if not (link.count() and link.is_visible()):
+        page.get_by_text(group, exact=True).first.click()
+        link = find()
+        link.wait_for(state="visible", timeout=10000)
+    return link
+
 
 class LandingDirector(Director):
-    """The tutorial's Director, with captions from LANDING_LINES and in-session navigation by link."""
+    """The tutorial's Director, with captions from CAPTIONS, eased cursor moves and loads waited out on camera."""
+
+    def __init__(self, page, clips, t0):
+        super().__init__(page, clips, t0)
+        self.slow = []      # (what was waited for, seconds) for every wait past LOAD_LIMIT_S
+
+    def _caption(self, text):
+        self.page.evaluate("(t) => { const c = document.getElementById('tut-cap'); c.textContent = t; "
+                           "c.classList.add('on'); }", text)
+
+    def say(self, key):
+        """A short status caption (no voice) that says what is happening during a wait."""
+        self._caption(STATUS_CAPTIONS[key])
 
     def line(self, key):
         """Start a voice line now: caption on, cue logged (the tutorial's Director reads narration.LINES)."""
         self.wait_out()
         path, dur = self.clips[key]
         self.cues.append((time.monotonic() - self.t0, path))
-        self.page.evaluate("(t) => { const c = document.getElementById('tut-cap'); c.textContent = t; "
-                           "c.classList.add('on'); }", CAPTIONS[key])
+        self._caption(CAPTIONS[key])
         self._end = time.monotonic() + dur + rt.PAD
 
+    def glide(self, x, y):
+        """Move the cursor with the eased transition and return only when it has arrived."""
+        self.page.evaluate(GLIDE_JS, [x, y, CURSOR_MS])
+
+    def point(self, selector):
+        """Glide the cursor to the middle of the first element that matches."""
+        box = self.page.locator(selector).first.bounding_box()
+        if box is None:
+            raise RuntimeError(f"point: {selector!r} is not on screen")
+        self.glide(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+
+    def settle(self, selector=None, until=None, top=True, status=None, timeout=60000):
+        """Wait out a page load or rerun on camera: the target is on screen and Streamlit is idle. A status caption
+        says what is happening unless a voice line is playing (its own caption stays). A wait past LOAD_LIMIT_S is
+        logged as SLOW and the part past the limit is cut from the video (the fallback); returns the seconds waited."""
+        if status and time.monotonic() >= self._end:
+            self.say(status)
+        begin = time.monotonic()
+        self.page.wait_for_timeout(250)       # let Streamlit start the rerun before looking for its idle state
+        if until:
+            self.page.wait_for_function(until, timeout=timeout)
+        if selector:
+            self.page.wait_for_selector(selector, timeout=timeout)
+        self.page.wait_for_function(IDLE_JS, timeout=timeout)
+        if top:
+            self.page.evaluate(SCROLL_TOP_JS)
+        self.page.evaluate(rt.OVERLAY_JS)
+        self.page.wait_for_timeout(SETTLE_MS)
+        waited = time.monotonic() - begin
+        if waited > LOAD_LIMIT_S:
+            what = selector or until or "a page load"
+            print(f"SLOW wait {waited:.1f} s for {what}: cutting the part past {LOAD_LIMIT_S:.0f} s")
+            self.slow.append((what, round(waited, 1)))
+            self.cuts.append((begin - self.t0 + LOAD_LIMIT_S, time.monotonic() - self.t0 - 0.1))
+        return waited
+
     def click_button(self, selector):
-        """Glide to a button, press it on screen, click it. The load that follows is cut from the video."""
+        """Glide to a button, press it on screen, click it. The caller then settles the load."""
         self.point(selector)
         self.press()
         self.hold(200)
-        self.clicked = time.monotonic() - self.t0
         self.page.click(selector)
+
+    def type_into(self, selector, value):
+        """Glide to a box, press it, fill it and send Enter."""
+        self.point(selector)
+        self.press()
+        self.hold(150)
+        box = self.page.locator(selector).first
+        box.fill(value)
+        box.press("Enter")
+
+    def open_tab(self, label):
+        """Glide to a tab (matched by its accessible name), press and click it."""
+        tab = self.page.get_by_role("tab", name=label).first
+        box = tab.bounding_box()
+        self.glide(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+        self.press()
+        self.hold(200)
+        tab.click()
 
     def choose(self, key, label):
         """Make sure a radio (by its widget key) shows the wanted option. Nothing happens when it is already
-        selected; otherwise the cursor glides to it, presses it, and the rerun is cut from the video."""
+        selected; otherwise the cursor glides to it, presses it, and the rerun is waited out on camera."""
         sel = f".st-key-{key} label"
         picked = self.page.evaluate(
             "([sel, label]) => { const l = [...document.querySelectorAll(sel)].find(x => x.innerText.trim() === label);"
@@ -119,42 +258,48 @@ class LandingDirector(Director):
             return
         target = self.page.locator(sel).filter(has=self.page.get_by_text(label, exact=True)).first
         box = target.bounding_box()    # the glide ends on the very label that is clicked below
-        self.page.evaluate("([x, y]) => { const c = document.getElementById('tut-cur'); c.style.left = x + 'px'; "
-                           "c.style.top = y + 'px'; }", [box["x"] + box["width"] / 2, box["y"] + box["height"] / 2])
-        self.page.wait_for_timeout(950)
+        self.glide(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
         self.press()
         self.hold(200)
-        self.clicked = time.monotonic() - self.t0
         target.click()
-        self.load(top=False)
+        self.settle(status="mode", top=False)
 
-    def go(self, title, group, slug=None):
-        """Open a page from the top navigation. The link is used when it is on screen; otherwise its menu
-        (group) is opened first. Home has no slug in its href, so it is found by its exact href (the site root);
-        its text cannot be matched, because textContent is the icon name plus the label ("homeHome")."""
-        p = self.page
+    def go(self, group, slug=None, status=None):
+        """Open a page from the top navigation, with the cursor gliding to its link. The caption says where we go."""
         self.unspot()
-        self.caption_off()
         self.chip_off()
-
-        def find():
-            if slug:
-                return p.locator(f"a[href*='{slug}']").first
-            return p.locator(f"a[href='{URL}/']").first
-
-        link = find()
-        if not (link.count() and link.is_visible()):
-            p.get_by_text(group, exact=True).first.click()
-            link = find()
-            link.wait_for(state="visible", timeout=10000)
+        if status:
+            self.say(status)
+        link = find_link(self.page, group, slug)
         box = link.bounding_box()
-        p.evaluate("([x, y]) => { const c = document.getElementById('tut-cur'); c.style.left = x + 'px'; "
-                   "c.style.top = y + 'px'; }", [box["x"] + box["width"] / 2, box["y"] + box["height"] / 2])
-        p.wait_for_timeout(950)
+        self.glide(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
         self.press()
-        p.wait_for_timeout(200)
-        self.clicked = time.monotonic() - self.t0
+        self.hold(200)
         link.click()
+
+
+def warm_cache(browser):
+    """Fill the server's price cache before recording: a throwaway context (nothing is recorded) opens the sample,
+    the Playground tabs with the third fund the video picks, and the Roth page, so every Yahoo fetch is cached."""
+    ctx = browser.new_context(viewport=VIEW)
+    try:
+        page = ctx.new_page()
+        page.goto(URL)
+        page.wait_for_selector(".st-key-home_sample button", timeout=90000)
+        page.click(".st-key-home_sample button")
+        page.wait_for_selector(".st-key-spend_kpis", timeout=120000)
+        find_link(page, "Explore", slug="playground").click()
+        page.wait_for_selector(".st-key-play_test_results_card_1", timeout=180000)      # VOO and QQQ, 5 years
+        page.click(".st-key-play_test_funds button:has-text('SCHD')")
+        page.wait_for_selector(".st-key-play_test_results_card_2", timeout=180000)      # the third fund
+        page.get_by_role("tab", name="Race some ETFs").first.click()
+        page.wait_for_selector(".st-key-play_kpis", timeout=180000)
+        page.wait_for_function(IDLE_JS, timeout=180000)
+        find_link(page, "Your money", slug="roth").click()
+        page.wait_for_selector(".st-key-roth_kpis", timeout=180000)
+        page.wait_for_function(IDLE_JS, timeout=180000)
+    finally:
+        ctx.close()
 
 
 def record(browser, video_dir, clips):
@@ -177,80 +322,99 @@ def record(browser, video_dir, clips):
     else:                              # the app was slow: cut the card's dead waiting out after the hold
         d.cuts.append((skip + CARD_HOLD, ready))
     page.evaluate(DROP_CARD)
-    page.wait_for_timeout(900)
 
-    # 1. Home, the split door
+    # 1. Home, the split door (the card fades out under the first caption)
     d.line("welcome")
+    d.spot(".st-key-home_hero", settle=300)
     d.wait_out()
 
     # 2. the sample statement (the fictional CSV), which opens Spending
     d.line("upload")
     d.spot(".st-key-home_cta", settle=300)
     d.point(".st-key-home_upload button")
-    d.hold(500)
+    d.hold(400)
     d.point(".st-key-home_sample button")
     d.wait_out()
     d.unspot()
     d.click_button(".st-key-home_sample button")
-    d.load(".st-key-spend_kpis")
+    d.settle(".st-key-spend_kpis", status="sample")
 
     # 3. Spending
     d.line("spending")
-    d.spot(".st-key-spend_kpis", settle=1500)
+    d.spot(".st-key-spend_kpis", settle=1200)
     d.spot(".st-key-chart_by_category")
     d.wait_out()
 
-    # 4. the Playground, by name: practice money and a fund race (the first visit fetches prices, cut out)
-    d.go("Playground", "Explore", slug="playground")
-    d.load(".st-key-play_kpis")
+    # 4. the Playground, Test an amount (the first tab): type a monthly amount, then a third fund, three cards
+    d.go("Explore", slug="playground", status="playground")
+    d.settle(".st-key-play_test_results_card_1", status="playground")
     d.line("playground")
-    d.spot(".st-key-play_controls", settle=600)
-    d.point(".st-key-play_monthly input")
+    d.spot(".st-key-play_test_controls", settle=300)
     d.wait_out()
-    d.press()
-    d.hold(150)
-    d.clicked = time.monotonic() - t0
-    box = page.locator(".st-key-play_monthly input")
-    box.fill("300")
-    box.press("Enter")
+    d.line("amount")
     d.unspot()
-    d.load(".st-key-play_kpis",
-           until="() => document.querySelector('.st-key-play_monthly input').value === '300'", top=False)
-    d.spot(".st-key-play_kpis", settle=1800)
-    d.spot(".st-key-play_chart", settle=1500)
+    d.type_into(".st-key-play_test_monthly input", "300")
+    d.settle(".st-key-play_test_results_card_1", status="amount", top=False,
+             until="() => document.querySelector('.st-key-play_test_monthly input').value === '300'")
+    d.spot(".st-key-play_test_results", settle=800)
+    d.wait_out()
+    d.line("compare")
+    d.unspot()
+    d.click_button(".st-key-play_test_funds button:has-text('SCHD')")
+    d.settle(".st-key-play_test_results_card_2", status="pick", top=False)
+    d.spot(".st-key-play_test_results", settle=1200)
+    d.wait_out()
 
-    # 5. the Roth calculator: a percent of the monthly wants (typing an amount above flips it to dollars,
+    # 5. a glance at Race some ETFs (the next tab; the prices are cached, so it opens at once)
+    d.line("race")
+    d.unspot()
+    d.open_tab("Race some ETFs")
+    d.settle(".st-key-play_kpis", status="race", top=False)
+    d.spot(".st-key-play_kpis", settle=800)
+    d.spot(".st-key-play_chart", settle=600)
+    d.wait_out()
+
+    # 6. the Roth calculator: a percent of the monthly wants (typing an amount above flips it to dollars,
     #    so both choices are checked and only clicked when they are not already selected)
-    d.go("Roth calculator", "Your money", slug="roth")
-    d.load(".st-key-roth_kpis")
+    d.go("Your money", slug="roth", status="roth")
+    d.settle(".st-key-roth_kpis", status="roth")
     d.choose("roth_mode", "My spending")
     d.choose("roth_invest_mode", "Percent of wants")
     d.line("roth")
-    d.spot(".st-key-roth_pct", settle=1400)
-    d.spot(".st-key-roth_inputs [data-testid='stColumn']", settle=1200)    # the first column: slider and suggestion
+    d.spot(".st-key-roth_pct", settle=1200)
+    d.spot(".st-key-roth_inputs [data-testid='stColumn']", settle=1000)
     d.wait_out()
-    d.spot(".st-key-roth_kpis", settle=2200)
+    d.spot(".st-key-roth_kpis", settle=600)
 
-    # 6. end card (Proof was dropped to keep the clip under a minute)
-    d.unspot()
-    d.caption_off()
-    d.card("Try it now", "Upload your CSV, or click Use the sample statement", 600)
+    # 7. end card: the outro caption is on (above the card) and the card holds only for the last END_HOLD seconds
     d.line("outro")
+    lead = d._end - time.monotonic() - END_HOLD
+    if lead > 0:
+        page.wait_for_timeout(int(lead * 1000))
+    d.unspot()
+    d.card("Try it now", "Upload your CSV, or click Use the sample statement", int(END_HOLD * 1000))
     d.wait_out()
-    d.hold(500)
 
     total = time.monotonic() - t0
     path = page.video.path()
     ctx.close()
-    return path, d.cues, d.cuts, skip, total
+    return path, d.cues, d.cuts, skip, total, d.slow
 
 
 def shrink(src, dst, crf):
-    """Re-encode a finished mp4 harder (a higher crf), keeping the sound at a low bitrate."""
+    """Re-encode a finished mp4 harder (a higher crf), keeping 30 fps constant and the sound at a low bitrate."""
     import imageio_ffmpeg
     subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(), "-y", "-i", src, "-c:v", "libx264", "-crf", str(crf),
-                    "-preset", "slow", "-c:a", "aac", "-b:a", "48k", "-movflags", "+faststart", dst],
+                    "-r", "30", "-fps_mode", "cfr", "-preset", "slow", "-c:a", "aac", "-b:a", "48k",
+                    "-movflags", "+faststart", dst],
                    check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def check_length(seconds):
+    """Fail loudly if the finished clip is longer than MAX_SECONDS."""
+    if seconds > MAX_SECONDS:
+        raise SystemExit(f"The finished video is {seconds:.1f} s, over the {MAX_SECONDS} s limit. "
+                         "Shorten a line, a hold or a spotlight and record again.")
 
 
 def fit_under_budget(path, tmp):
@@ -326,14 +490,18 @@ def main():
         with sync_playwright() as p:
             browser = p.chromium.launch(channel="chrome", headless=True)
             try:
-                webm, cues, cuts, skip, total = record(browser, tmp, clips)
+                warm_cache(browser)       # prices cached on the server, so the recording never waits on Yahoo
+                webm, cues, cuts, skip, total, slow = record(browser, tmp, clips)
             finally:
                 browser.close()
-        length = rt.to_mp4(webm, OUT, cues, cuts, skip, total, fade_in=0)    # open on the card, not from black
+        length = rt.to_mp4(webm, OUT, cues, cuts, skip, total, fade_in=0, cfr=True)    # open on the card, constant 30 fps
+        check_length(length)
         crf = fit_under_budget(OUT, tmp)
         make_poster(OUT, POSTER)
         print("saved", OUT, f"{os.path.getsize(OUT) / 1e6:.2f} MB, {length:.0f} s, crf {crf}, {len(cuts)} cuts")
         print("poster", POSTER)
+        print(f"{len(slow)} slow waits" + (": " + ", ".join(f"{w} ({s} s)" for w, s in slow) if slow else ""))
+        print("check it: python tools/check_video.py assets/landing-howto.mp4 <out_dir>")
     finally:
         if proc is not None:
             proc.terminate()

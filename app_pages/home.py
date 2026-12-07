@@ -18,7 +18,7 @@ PLAYSINLINE_JS = """<script>
     if (v.dataset.inline) return;
     v.dataset.inline = '1';
     v.setAttribute('playsinline', '');
-    v.setAttribute('aria-label', 'How Spend Shadow works: a short video, under a minute, muted until you tap it');
+    v.setAttribute('aria-label', 'How Spend Shadow works: a short video, about a minute and a half, muted until you tap it');
     v.playsInline = true; v.muted = true; v.loop = false;
     if (still || !('IntersectionObserver' in window)) return;    // reduced motion: the still, no autoplay
     var io = new IntersectionObserver(function (entries) {

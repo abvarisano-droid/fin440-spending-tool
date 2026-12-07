@@ -343,9 +343,10 @@ def tutorial(browser, video_dir, clips):
     return path, d.cues, d.cuts, skip, total
 
 
-def to_mp4(src, dst, cues, cuts, skip, total, fade_in=0.8):
+def to_mp4(src, dst, cues, cuts, skip, total, fade_in=0.8, cfr=False):
     """Trim the loading, jump-cut the page loads, add fades, and lay each voice line at its cue.
-    fade_in is the seconds of fade from black at the start; 0 starts on the first frame as it is."""
+    fade_in is the seconds of fade from black at the start; 0 starts on the first frame as it is.
+    cfr=True also asks the encoder for a constant 30 fps output (-r 30, -fps_mode cfr); the default is unchanged."""
     import imageio_ffmpeg
     ff = imageio_ffmpeg.get_ffmpeg_exe()
     os.makedirs(os.path.dirname(dst), exist_ok=True)
@@ -373,8 +374,10 @@ def to_mp4(src, dst, cues, cuts, skip, total, fade_in=0.8):
         parts.append(f"[{i}:a]adelay={ms}|{ms}[a{i}]")
     mix = "".join(f"[a{i}]" for i in range(1, len(cues) + 1))
     parts.append(f"{mix}amix=inputs={len(cues)}:normalize=0,afade=t=out:st={length - 1.0:.2f}:d=1.0[aout]")
-    args += ["-filter_complex", ";".join(parts), "-map", "[vout]", "-map", "[aout]", "-t", f"{length:.3f}",
-             "-c:v", "libx264", "-crf", "30", "-preset", "slow", "-c:a", "aac", "-b:a", "64k",
+    args += ["-filter_complex", ";".join(parts), "-map", "[vout]", "-map", "[aout]", "-t", f"{length:.3f}"]
+    if cfr:
+        args += ["-r", "30", "-fps_mode", "cfr"]
+    args += ["-c:v", "libx264", "-crf", "30", "-preset", "slow", "-c:a", "aac", "-b:a", "64k",
              "-movflags", "+faststart", dst]
     subprocess.run(args, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     return length
