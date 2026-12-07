@@ -1457,6 +1457,7 @@ button[data-variant="pills"]:focus-visible,
 
 :root:has(a[aria-current="page"][href$="/playground"]),
 :root:has(.st-key-play_controls),
+:root:has(.st-key-play_test_controls),
 :root:has(.st-key-play_roth_controls) {
   --ss-page: #be185d;
   --ss-page-2: #f59f00;
@@ -1551,6 +1552,7 @@ button[data-variant="pills"]:focus-visible,
 
 /* Playground and category cards join the glass family (they drew Streamlit's grey border). */
 .st-key-play_controls,
+.st-key-play_test_controls,
 .st-key-play_roth_controls,
 .st-key-play_chart,
 .st-key-play_roth_chart,
@@ -1801,6 +1803,7 @@ button[data-variant="segmented_control"]:focus-visible {
   }
 
   .st-key-play_controls:hover,
+  .st-key-play_test_controls:hover,
   .st-key-play_roth_controls:hover,
   .st-key-play_chart:hover,
   .st-key-play_roth_chart:hover,
@@ -1813,6 +1816,7 @@ button[data-variant="segmented_control"]:focus-visible {
 
 @media (max-width: 640px) {
   .st-key-play_controls,
+  .st-key-play_test_controls,
   .st-key-play_roth_controls,
   .st-key-play_chart,
   .st-key-play_roth_chart,
@@ -1858,6 +1862,7 @@ button[data-variant="segmented_control"]:focus-visible {
 
 @media (prefers-reduced-transparency: reduce) {
   .st-key-play_controls,
+  .st-key-play_test_controls,
   .st-key-play_roth_controls,
   .st-key-play_chart,
   .st-key-play_roth_chart,
@@ -1878,12 +1883,97 @@ button[data-variant="segmented_control"]:focus-visible {
 
 @media (prefers-contrast: more) {
   .st-key-play_controls,
+  .st-key-play_test_controls,
   .st-key-play_roth_controls,
   .st-key-play_chart,
   .st-key-play_roth_chart,
   .st-key-category_editor,
   .st-key-cancel_helper {
     border-color: #4f5752 !important;
+  }
+}
+
+/* Playground "Test an amount": one calm card per pick, side by side on desktop, one per row on phones.
+   The top-most value is the serif headline; "Highest" is a quiet pill, no gradient. */
+.st-key-play_test_results [data-testid="stHorizontalBlock"] {
+  gap: 14px;
+  align-items: stretch;
+}
+
+.st-key-play_test_results [data-testid="stColumn"] {
+  min-width: min(100%, 220px);
+}
+
+[class*="st-key-play_test_results_card_"] {
+  box-sizing: border-box;
+  height: 100%;
+  gap: 0.25rem;
+  padding: 18px 20px 16px;
+  background: var(--ss-glass-tile);
+  border: 1px solid var(--ss-edge);
+  border-radius: var(--ss-r-tile);
+  box-shadow: var(--ss-hi), var(--ss-depth-1);
+}
+
+[class*="st-key-play_test_results_card_"] [data-testid="stMetric"] {
+  padding: 8px 0 4px;
+}
+
+[class*="st-key-play_test_results_card_"] [data-testid="stMetricValue"],
+[class*="st-key-play_test_results_card_"] [data-testid="stMetricValue"] * {
+  font-family: var(--ss-serif) !important;
+  font-size: 2.125rem;
+  font-weight: 400 !important;
+  letter-spacing: -0.015em;
+  line-height: 1.08;
+  font-variant-numeric: tabular-nums lining-nums;
+  color: var(--ss-ink);
+  overflow-wrap: anywhere;
+}
+
+.st-key-play_test_results_best {
+  align-self: flex-start;
+  width: fit-content;
+  padding: 1px 10px;
+  background: var(--ss-page-soft);
+  border: 1px solid color-mix(in srgb, var(--ss-page) 26%, transparent);
+  border-radius: var(--ss-r-pill);
+}
+
+.st-key-play_test_results_best p {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ss-page);
+}
+
+@media (max-width: 640px) {
+  .st-key-play_test_results [data-testid="stHorizontalBlock"] {
+    flex-wrap: wrap !important;
+    gap: 10px;
+  }
+
+  .st-key-play_test_results [data-testid="stColumn"] {
+    flex: 1 1 100% !important;
+    min-width: 100% !important;
+    width: auto !important;
+  }
+
+  [class*="st-key-play_test_results_card_"] {
+    padding: 14px 16px 12px;
+  }
+
+  [class*="st-key-play_test_results_card_"] [data-testid="stMetricValue"],
+  [class*="st-key-play_test_results_card_"] [data-testid="stMetricValue"] * {
+    font-size: 1.75rem;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  [class*="st-key-play_test_results_card_"] {
+    background: #ffffff;
   }
 }
 

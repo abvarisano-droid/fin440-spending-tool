@@ -10,12 +10,80 @@ from core.prices import clean_ticker, fetch_adjusted_close, fetch_history
 
 ui.page_header(
     "Playground",
-    lede="Practice money, real prices. No file needed: pick an amount and some funds and see how it "
-         "would have grown, or how a Roth could grow from here. Nothing here is advice, and past "
+    lede="Practice money, real prices. No file needed: test an amount in a few funds, race some ETFs, "
+         "or see how a Roth could grow from here. Nothing here is advice, and past "
          "returns don't promise future ones.",
 )
 
-etf_tab, roth_tab = st.tabs([":material/show_chart: Race some ETFs", ":material/savings: Grow a Roth"])
+test_tab, etf_tab, roth_tab = st.tabs([":material/payments: Test an amount", ":material/show_chart: Race some ETFs",
+                                       ":material/savings: Grow a Roth"])
+
+# --- Test an amount: one amount in 2 or 3 picks, side by side -------------------------------------
+with test_tab:
+    with ui.section("play_test_controls"):
+        t1, t2, t3 = st.columns(3)
+        # same shared amount as the race tab: re-applied every run, written back on edit
+        t_once, t_monthly, t_suggested = invest.amounts(use_suggestion=True)
+        st.session_state["play_test_once"] = int(min(round(t_once), invest.MAX_ONCE))
+        st.session_state["play_test_monthly"] = int(min(round(t_monthly), invest.MAX_MONTHLY))
+        t_edited = dict(on_change=invest.write_back_amounts,
+                        args=("play_test_once", "play_test_monthly", st.session_state["play_test_monthly"]))
+        t_lump = t1.number_input("Put in once ($)", 0, invest.MAX_ONCE, step=100, key="play_test_once", **t_edited)
+        t_month = t2.number_input("Plus each month ($)", 0, int(invest.MAX_MONTHLY), step=25,
+                                  key="play_test_monthly", **t_edited)
+        if t_suggested:
+            t2.caption("Suggested from your file")
+        t_period = t3.segmented_control("Over the last", list(pg.PERIODS), default="5 years",
+                                        key="play_test_period",
+                                        help="The one-time amount goes in on this day; the monthly amount goes in "
+                                             "on the 1st of every month after it.")
+        t_funds = st.pills("Pick 2 or 3 to compare", list(pg.FUNDS), selection_mode="multi",
+                           default=["VOO", "QQQ"], format_func=lambda t: f"{t} · {pg.FUNDS[t]}",
+                           key="play_test_funds")
+        t_extra = st.text_input("Or type tickers (optional)", max_chars=40, key="play_test_extra",
+                                placeholder="e.g. VTI, NVDA")
+
+    picks, bad_typed, too_many = pg.compare_picks(t_funds, t_extra)
+    if bad_typed:
+        st.warning("Left out because they don't look like tickers: " + ", ".join(f"'{b}'".replace("$", "\\$") for b in bad_typed) + ".")
+    if too_many:
+        st.warning(f"Pick up to {pg.COMPARE_MAX} to compare side by side.")
+    elif not picks:
+        st.info("Pick 2 or 3 funds or type tickers above to compare them.")
+    elif not t_period:
+        st.info("Pick how far back to look.")
+    else:
+        t_start = pg.start_date(pg.PERIODS[t_period])
+        try:
+            t_buys = pg.practice_buys(t_start, pd.Timestamp.today().normalize(), t_lump, t_month)
+            with st.spinner("Getting prices..."):
+                t_since = t_start - pd.Timedelta(days=7)
+                t_fetched = {t: fetch_adjusted_close(t, t_since)
+                             for t in dict.fromkeys([t for t in picks if t != pg.MIX]
+                                                    + (list(PRESETS[pg.MIX_NAME]) if pg.MIX in picks else []))}
+            t_results, _ = pg.race(t_buys, {t: t_fetched[t] for t in picks if t != pg.MIX},
+                                   {t: t_fetched[t] for t in PRESETS[pg.MIX_NAME]} if pg.MIX in picks else None)
+        except (RuntimeError, ValueError) as exc:
+            st.error(str(exc))
+        else:
+            top = max(picks, key=lambda t: t_results[t].value)    # first one on a tie, so one badge
+            ui.compare_cards("play_test_results", [
+                dict(name=t, label=pg.FUNDS.get(t, "your pick"), worth=f"${t_results[t].value:,.0f}",
+                     gain=f"{'+' if t_results[t].gain >= 0 else '-'}${abs(t_results[t].gain):,.0f} "
+                          f"({t_results[t].simple_return:+.1%})",
+                     put_in=f"${t_results[t].invested:,.0f}", per_year=pg.xirr_cell(t_results[t].xirr),
+                     best=len(picks) > 1 and t == top)
+                for t in picks
+            ])
+            if len(picks) == 1:
+                st.caption("Pick one more to see them side by side.")
+            st.caption(f":material/info: A look-back, not a forecast: adjusted closes from Yahoo Finance, "
+                       f"dividends reinvested, no fees or taxes. Priced as of "
+                       f"{max(r.as_of for r in t_results.values()):%b %d, %Y}. Past returns don't promise "
+                       f"future ones.")
+            if pg.MIX in t_results:
+                st.caption("60/40: each buy is split 60% VOO and 40% BND on the same day, never "
+                           "rebalanced (the same rule as the Shadow page).")
 
 # --- ETFs: the same buys in each fund, real Yahoo prices ------------------------------------
 with etf_tab:

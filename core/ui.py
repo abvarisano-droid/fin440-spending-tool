@@ -364,6 +364,25 @@ def kpi_row(key: str, items: list[dict]) -> None:
                 col.metric(**kwargs)
 
 
+def compare_cards(key: str, cards: list[dict]) -> None:
+    """Side-by-side result cards (one per pick; stacked on phones by CSS).
+
+    Each card dict: name, label, worth, gain (delta text), put_in, per_year, best (bool).
+    CSS hooks: .st-key-<key>, .st-key-<key>_card_<i>, .st-key-<key>_best."""
+    with st.container(key=key):
+        cols = st.columns(len(cards), gap="small", wrap=True)
+        for i, (col, card) in enumerate(zip(cols, cards)):
+            with col, st.container(key=f"{key}_card_{i}"):
+                st.markdown(f"**{card['name']}**")
+                st.caption(card["label"])
+                if card.get("best"):
+                    with st.container(key=f"{key}_best"):
+                        st.caption("Highest")
+                st.metric("Worth today", card["worth"], delta=card["gain"], border=False)
+                st.caption(f"You put in {card['put_in']}")
+                st.caption(f"Per year: {card['per_year']}")
+
+
 def chart(c: alt.Chart, key: str | None = None) -> None:
     """Every chart goes through here so axis, legend and font styling live in one place."""
     c = _apply_named_series_colors(c)

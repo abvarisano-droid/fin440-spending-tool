@@ -15,6 +15,7 @@ import math
 import pandas as pd
 
 from core.portfolios import PRESETS, build_portfolio
+from core.prices import clean_ticker
 from core.shadow import ShadowResult, build_shadow
 
 PERIODS = {"1 year": 1, "3 years": 3, "5 years": 5, "10 years": 10}
@@ -24,6 +25,7 @@ MIX_NAME = "60/40 VOO/BND"  # the shadow-portfolio preset and chart-colour name 
 FUNDS = {"VOO": "S&P 500", "SCHD": "Dividend", "QQQ": "Nasdaq 100", "BND": "Bonds", "XLV": "Health care",
          "GLD": "Gold", MIX: "VOO/BND"}
 MAX_FUNDS = 4
+COMPARE_MAX = 3  # "Test an amount" shows up to three picks side by side
 PUT_IN = "Money put in"
 CAUTIOUS, TYPICAL = 0.05, 0.07
 
@@ -84,6 +86,23 @@ def cagr(prices: pd.Series) -> float | None:
     if days < 365:
         return None
     return float((p.iloc[-1] / p.iloc[0]) ** (365.0 / days) - 1)
+
+
+def compare_picks(funds, typed_raw: str) -> tuple[list[str], list[str], bool]:
+    """Merge the picked chips and the typed tickers (commas or spaces) for "Test an amount".
+
+    Returns (tickers, rejected, over): the picks in order with duplicates dropped, the typed
+    entries that are not tickers, and whether there are more than COMPARE_MAX picks. Nothing is
+    dropped for being over the cap, so the page can ask the visitor to unpick instead."""
+    tickers = list(dict.fromkeys(funds or []))
+    rejected: list[str] = []
+    for token in (typed_raw or "").replace(",", " ").split():
+        t = clean_ticker(token)
+        if t is None:
+            rejected.append(token)
+        elif t not in tickers:
+            tickers.append(t)
+    return tickers, rejected, len(tickers) > COMPARE_MAX
 
 
 def xirr_cell(xirr: float | None) -> str:
