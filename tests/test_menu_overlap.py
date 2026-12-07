@@ -1,4 +1,4 @@
-"""CSS guards: nothing reads through the phone header pill, and the Home hero is one calm column."""
+"""CSS guards: nothing reads through the phone header pill, and the Home hero is the two-column split door at 1000px and up."""
 import re
 from pathlib import Path
 
@@ -45,8 +45,8 @@ def test_phone_pill_paper_ring_covers_the_8px_gap_around_it():
     assert "40px -18px" in shadow
 
 
-def test_home_hero_is_a_single_column_at_every_width():
+def test_home_hero_is_the_two_column_split_door_from_1000px_and_up():
     media = _block(CSS, "@media (min-width: 1000px)")
     rule = _block(media, ".st-key-home_hero {")
-    assert "grid" not in rule
-    assert "max-width" in rule
+    assert "display: grid" in rule
+    assert "grid-template-columns: minmax(0, 1fr) minmax(0, 1fr)" in rule     # copy left, practice-money card right

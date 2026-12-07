@@ -1997,9 +1997,9 @@ button[data-variant="segmented_control"]:focus-visible {
 }
 
 /* ---------------------------------------------------------------- 18. Landing: Home and How to use (v6, 2026-12-02) */
-/* Direction A, "Glass storefront": the same Liquid Glass v8 tokens, a one-column hero (the copy and
-   the Upload call to action) with the demo and the three steps below the fold, in DOM order. The one
-   signature moment stays the dark Shadow tile.
+/* Direction A, "Glass storefront": the same Liquid Glass v8 tokens, a two-column hero at 1000px and
+   up (copy over the amount card on the left, the demo on the right), one column below that in DOM
+   order (copy, amount, media). The one signature moment stays the dark Shadow tile.
    Rule: every :has() selector sits in its own rule, so a browser that drops one keeps the rest. */
 
 @keyframes ss-fade-scale {
@@ -2025,7 +2025,7 @@ button[data-variant="segmented_control"]:focus-visible {
   }
 }
 
-/* The hero: one column by default (phones and tablets): the copy and the call to action. Below the
+/* Split door: one column by default (phones and tablets): copy, then the amount card. Below the
    fold, the demo and the three steps. */
 .st-key-home_hero {
   gap: 1rem;
@@ -2036,6 +2036,7 @@ button[data-variant="segmented_control"]:focus-visible {
 }
 
 /* Glass cards for the Home and How to use blocks. Same shape as every other card. */
+.st-key-home_amount,
 .st-key-guide_steps,
 .st-key-guide_files,
 .st-key-guide_faq,
@@ -2051,6 +2052,7 @@ button[data-variant="segmented_control"]:focus-visible {
   transition: transform 300ms var(--ss-ease), box-shadow 300ms var(--ss-ease);
 }
 
+.st-key-home_amount::after,
 .st-key-guide_video::after {
   content: "";
   position: absolute;
@@ -2061,6 +2063,45 @@ button[data-variant="segmented_control"]:focus-visible {
   background: linear-gradient(125deg, rgba(255, 255, 255, 0.55), transparent 45%);
   opacity: 0;
   transition: opacity 160ms var(--ss-ease);
+}
+
+/* The amount card is the working part of the page: the chart cards' top rule marks it. */
+.st-key-home_amount::before {
+  content: "";
+  position: absolute;
+  top: -1px;
+  left: 28px;
+  right: 28px;
+  height: 3px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, transparent, var(--ss-page) 18%, var(--ss-cyan) 50%, var(--ss-page-2) 82%, transparent);
+  pointer-events: none;
+}
+
+.st-key-home_amount {
+  gap: 0.6rem;
+}
+
+.st-key-home_amount [data-testid="stNumberInput"] input {
+  font-variant-numeric: tabular-nums;
+}
+
+/* "Into" sits on one line with its two options, which saves a row of height. */
+.st-key-home_into [data-testid="stButtonGroup"] {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+}
+
+.st-key-home_into [data-testid="stWidgetLabel"] {
+  margin: 0;
+}
+
+/* Card title and its helper line sit close, like a heading and its sentence. */
+.st-key-home_amount h3 {
+  margin-bottom: 0;
 }
 
 /* Hero copy: the title is a size down from a page title so it fits the left column. */
@@ -2197,6 +2238,18 @@ button[data-variant="segmented_control"]:focus-visible {
   min-height: 44px;
 }
 
+/* The result area (spinner, then the tiles, caption and link) keeps one height, so the card does not
+   grow when the prices arrive. */
+/* Each view of the result area (spinner, then the tiles, caption and link) keeps its own loaded height, so the
+   card does not grow when the prices arrive. Measured loaded: Funds 368px, Roth 205px (phone 398px, 233px). */
+.st-key-home_amount_result_funds {
+  min-height: 23rem;
+}
+
+.st-key-home_amount_result_roth {
+  min-height: 13rem;
+}
+
 .st-key-home_steps [data-testid="stMarkdownContainer"] strong {
   font-family: var(--ss-serif);
   font-size: 1.2rem;
@@ -2222,6 +2275,16 @@ button[data-variant="segmented_control"]:focus-visible {
 .st-key-home_trust [data-testid="stCaptionContainer"],
 .st-key-home_disclaimer [data-testid="stCaptionContainer"] {
   max-width: none;
+}
+
+/* The amount card's touch targets: fund pills and number steppers are 44px at every width. */
+.st-key-home_amount button[data-variant="pills"] {
+  min-height: 44px;
+}
+
+.st-key-home_amount [data-testid="stNumberInputContainer"] button {
+  min-width: 44px;
+  min-height: 44px;
 }
 
 .st-key-home_copy [data-testid="stCaptionContainer"] [aria-label="lock icon"],
@@ -2379,7 +2442,7 @@ button[data-variant="segmented_control"]:focus-visible {
 
 /* Entrance: Home's pieces rise in on navigation only. The hero block itself does not rise (its
    two children do), and nothing here replays on a rerun because Streamlit keeps these nodes
-   mounted. */
+   mounted. The amount card is a fragment: its KPI values reveal once when they mount. */
 [data-testid="stMainBlockContainer"] > [data-testid="stVerticalBlock"] > *:has(.st-key-home_hero) {
   animation: none;
 }
@@ -2387,6 +2450,10 @@ button[data-variant="segmented_control"]:focus-visible {
 /* Motion: 420 ms rise of 8 px, 30 ms stagger capped at 150 ms, the shared ease. Off under reduced motion. */
 .st-key-home_hero > *:nth-child(1) {
   animation: ss-rise 420ms var(--ss-ease) both;
+}
+
+.st-key-home_hero > *:nth-child(2) {
+  animation: ss-rise 420ms var(--ss-ease) 30ms both;
 }
 
 [class*="st-key-home_step_"] {
@@ -2401,18 +2468,19 @@ button[data-variant="segmented_control"]:focus-visible {
   animation-delay: 150ms;
 }
 
-/* The hero at 1000px and up: one column of copy, capped at 40rem, above the fold at 1280. Below the
-   fold the demo takes 7fr and the steps 5fr. Every :has() selector sits in its own rule, so a
-   browser that drops one keeps the rest. */
-@media (min-width: 1000px) {
-  .st-key-home_loaded {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 8px;
-  }
+.st-key-home_amount_kpis [data-testid="stMetricValue"] {
+  animation: ss-value-in 360ms var(--ss-ease) both;
+}
 
+/* The split door, 1000px and up: the copy block on the left, the amount card on the right, equal
+   halves, both above the fold at 1280. Below the fold the demo takes 7fr and the steps 5fr. Every
+   :has() selector sits in its own rule, so a browser that drops one keeps the rest. */
+@media (min-width: 1000px) {
   .st-key-home_hero {
-    max-width: 40rem;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 32px;
+    align-items: start;
   }
 
   [data-testid="stMainBlockContainer"]:has(.st-key-home_hero) {
@@ -2430,15 +2498,39 @@ button[data-variant="segmented_control"]:focus-visible {
     font-size: 16px;
   }
 
+  .st-key-home_hero .st-key-home_amount {
+    gap: 0.4rem;
+    padding: 14px 20px 12px !important;
+  }
+
+  .st-key-home_hero .st-key-home_amount h3 {
+    padding-bottom: 4px !important;
+  }
+
+  .st-key-home_hero [class*="_kpis"] [data-testid="stMetric"] {
+    min-height: 0;
+    padding: 10px 14px 8px !important;
+  }
+
+  .st-key-home_hero [class*="_kpis"] [data-testid="stMetricValue"] {
+    margin-top: 2px;
+    font-size: 1.75rem !important;
+  }
+
+  .st-key-home_hero [class*="_kpis"] [data-testid="stMetricDelta"] {
+    margin-top: 4px;
+  }
 }
 
 /* Hover lift on fine pointers, like the other cards. */
 @media (hover: hover) and (pointer: fine) {
+  .st-key-home_amount:hover,
   .st-key-guide_video:hover {
     transform: translateY(-3px);
     box-shadow: var(--ss-hi), var(--ss-depth-3);
   }
 
+  .st-key-home_amount:hover::after,
   .st-key-guide_video:hover::after {
     opacity: 1;
   }
@@ -2464,9 +2556,17 @@ button[data-variant="segmented_control"]:focus-visible {
   }
 }
 
-/* Phone: single column in DOM order (copy, media). The hero copy and the Upload button fit most of
-   the first screen. */
+/* Phone: single column in DOM order (copy, amount, media). The amount card sits right under the
+   hero copy and is built to fit most of the first screen. */
 @media (max-width: 640px) {
+  .st-key-home_amount_result_funds {
+    min-height: 25rem;
+  }
+
+  .st-key-home_amount_result_roth {
+    min-height: 14.75rem;
+  }
+
   .st-key-home_hero {
     gap: 1rem;
   }
@@ -2484,6 +2584,7 @@ button[data-variant="segmented_control"]:focus-visible {
     line-height: 1.5;
   }
 
+  .st-key-home_amount,
   .st-key-guide_steps,
   .st-key-guide_files,
   .st-key-guide_faq,
@@ -2492,9 +2593,31 @@ button[data-variant="segmented_control"]:focus-visible {
     border-radius: 20px !important;
   }
 
+  .st-key-home_amount {
+    gap: 0.5rem;
+  }
+
+  .st-key-home_amount::before {
+    left: 20px;
+    right: 20px;
+  }
+
   .st-key-home_media {
     padding: 6px;
     border-radius: 22px;
+  }
+
+  .st-key-home_hero [class*="_kpis"] [data-testid="stMetricDelta"] {
+    gap: 2px;
+    padding: 3px 8px !important;
+    white-space: nowrap;
+    font-size: 0.72rem;
+  }
+
+  .st-key-home_hero [class*="_kpis"] [data-testid="stMetricDelta"] div,
+  .st-key-home_hero [class*="_kpis"] [data-testid="stMetricDelta"] p {
+    white-space: nowrap !important;
+    font-size: 0.72rem !important;
   }
 
   .st-key-home_media [data-testid="stVideo"],
@@ -2503,7 +2626,19 @@ button[data-variant="segmented_control"]:focus-visible {
     border-radius: 16px;
   }
 
-  /* Order is copy, Upload, then the sample link; each tap target is full width and 44px. */
+  /* The two amount boxes stay side by side on a phone (they stack by default). */
+  .st-key-home_amount [data-testid="stHorizontalBlock"]:has([data-testid="stNumberInput"]) {
+    flex-wrap: nowrap !important;
+    gap: 10px;
+  }
+
+  .st-key-home_amount [data-testid="stHorizontalBlock"]:has([data-testid="stNumberInput"]) > [data-testid="stColumn"] {
+    flex: 1 1 0 !important;
+    min-width: 0 !important;
+    width: auto !important;
+  }
+
+  /* Order is copy, Upload, the sample link, then the card; each tap target is full width and 44px. */
   .st-key-home_cta {
     flex-direction: column;
     align-items: stretch;
@@ -2530,10 +2665,12 @@ button[data-variant="segmented_control"]:focus-visible {
 
 @media (prefers-reduced-motion: reduce) {
   .st-key-home_hero > *,
-  [class*="st-key-home_step_"] {
+  [class*="st-key-home_step_"],
+  .st-key-home_amount_kpis [data-testid="stMetricValue"] {
     animation: none !important;
   }
 
+  .st-key-home_amount:hover,
   .st-key-guide_video:hover {
     transform: none !important;
   }
@@ -2551,6 +2688,7 @@ button[data-variant="segmented_control"]:focus-visible {
 }
 
 @media (prefers-reduced-transparency: reduce) {
+  .st-key-home_amount,
   .st-key-home_media,
   .st-key-guide_steps,
   .st-key-guide_files,
@@ -2563,6 +2701,7 @@ button[data-variant="segmented_control"]:focus-visible {
 }
 
 @media (prefers-contrast: more) {
+  .st-key-home_amount,
   .st-key-home_media,
   .st-key-home_trust,
   .st-key-guide_steps,

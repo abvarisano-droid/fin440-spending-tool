@@ -12,7 +12,7 @@ import pytest
 from streamlit.testing.v1 import AppTest
 
 import core.prices as prices
-from core import invest, playground as pg, state
+from core import invest, playground as pg, state, tvm
 from core.suggest import suggest_monthly
 
 HOME = "app_pages/home.py"
@@ -23,9 +23,7 @@ TRUST_LINE = "Your file is held only for this session and never saved."     # be
 PRIVACY_NOTE = ("Your file is kept in this session's memory on the server and is never saved. Only fund tickers "
                 "and dates go to Yahoo Finance for prices. Fonts load from Google Fonts.")     # the footer, in full
 SAMPLE_LABEL = "Use the sample statement"
-PLAYGROUND_LABEL = "Try the Playground"
-LEDE = ("See what your spending could have grown into. Load your bank file, or try the Playground with practice "
-        "money, and check the math behind every number.")
+CARD_TITLE = "Or try it with practice money"
 ROOT = Path(__file__).resolve().parent.parent
 DISCLAIMER = ("A FIN 440 class project, for learning only. Not financial advice. Past returns don't promise "
               "future ones.")
@@ -70,26 +68,6 @@ def _home_with_sample():
     return at
 
 
-def _block_keys(block):
-    """Every container key under a block, however deep."""
-    keys = set()
-    for child in getattr(block, "children", {}).values():
-        if getattr(child, "key", None):
-            keys.add(child.key)
-        keys |= _block_keys(child)
-    return keys
-
-
-def _find_block(block, key):
-    if getattr(block, "key", None) == key:
-        return block
-    for child in getattr(block, "children", {}).values():
-        found = _find_block(child, key)
-        if found is not None:
-            return found
-    return None
-
-
 # --- the two new pages render ---------------------------------------------------------------------
 
 def test_home_is_the_default_page_and_renders(fake_prices):
@@ -128,43 +106,10 @@ def test_home_and_upload_name_the_sample_button_the_same(fake_prices):
     assert home == upload == [SAMPLE_LABEL]
 
 
-def test_home_has_no_practice_money_card(fake_prices):
+def test_card_is_titled_practice_money_and_the_old_title_is_gone(fake_prices):
     at = _app()
-    assert not at.exception and not at.error, [e.value for e in at.error]
-    assert "Or try it with practice money" not in [s.value for s in at.subheader]
-    assert "Or try it with practice money" not in _text(at)
-    assert not [n for n in at.number_input if n.key in ("home_once", "home_monthly", "home_into", "home_fund")]
-    assert not {"home_amount", "home_amount_kpis", "home_amount_result_funds", "home_amount_result_roth"} \
-        & _block_keys(at.main)
-
-
-def test_home_lede_names_the_playground_and_the_math(fake_prices):
-    at = _app()
-    assert LEDE in _text(at)
-
-
-def test_home_has_a_quiet_playground_link_inside_the_copy_block(fake_prices):
-    at = _app()
-    copy = _find_block(at.main, "home_copy")
-    box = _find_block(copy, "home_playground")       # nested inside the copy block, not a sibling of it
-    assert box is not None
-    (link,) = box.children.values()                  # exactly one element in the box: the link
-    assert link.proto.label == PLAYGROUND_LABEL
-    assert link.proto.page == "playground"           # Streamlit's page name for app_pages/playground.py
-
-
-def test_home_playground_link_sits_right_after_the_trust_line(fake_prices):
-    at = _app()
-    kids = list(_find_block(at.main, "home_copy").children.values())
-    trust = next(i for i, k in enumerate(kids) if TRUST_LINE in (getattr(k, "value", "") or ""))
-    play = next(i for i, k in enumerate(kids) if getattr(k, "key", None) == "home_playground")
-    assert play == trust + 1
-
-
-def test_home_playground_link_is_not_a_primary_button(fake_prices):
-    at = _app()
-    assert all(b.label != PLAYGROUND_LABEL for b in at.button)
-    assert [b.label for b in at.button if b.proto.type == "primary"] == ["Upload your bank file"]
+    assert CARD_TITLE in [s.value for s in at.subheader]
+    assert "Just enter an amount" not in [s.value for s in at.subheader]
 
 
 def test_home_shows_the_trust_line_the_privacy_note_and_the_disclaimer(fake_prices):
@@ -292,12 +237,10 @@ def test_playsinline_script_gives_the_demo_video_an_accessible_name(monkeypatch,
 PREVIEW_CAPTION = "Preview: an example, not your numbers"
 
 
-def test_stylesheet_has_no_rules_left_from_the_removed_home_card():
+def test_stylesheet_keeps_the_delta_on_one_line_on_a_phone():
     css = (Path(__file__).resolve().parent.parent / "styles.css").read_text(encoding="utf-8")
-    for gone in ("home_amount", "home_into", "home_fund"):
-        assert gone not in css
-    assert not re.search(r"home_hero\s+\[class\*=", css)
-    assert not re.search(r"home_hero\s*>\s*\*:nth-child\(2\)", css)
+    phone = css[css.index("@media (max-width: 640px)"):]
+    assert 'stMetricDelta"]' in phone and "white-space: nowrap" in phone
 
 
 def test_preview_label_is_no_overlay_on_the_video_frame():
@@ -382,16 +325,92 @@ def test_hero_shows_the_poster_when_there_is_no_video(monkeypatch, tmp_path):
     assert not at.get("video") and len(at.get("image")) == 1
 
 
-# --- the amounts, no file (the amounts are typed on the Playground, Roth and Shadow pages) -------------
+# --- the amount card, no file ---------------------------------------------------------------------
+
+def test_typed_amount_in_funds_gives_a_projection_and_is_remembered(fake_prices):
+    at = _app()
+    assert at.number_input(key="home_once").value == 1000 and at.number_input(key="home_monthly").value == 100
+    assert not any("Suggested from your file" in c.value for c in at.caption)     # no file, no suggestion
+    at.number_input(key="home_once").set_value(2000).run()
+    at.number_input(key="home_monthly").set_value(50).run()
+    assert not at.exception and not at.error, [e.value for e in at.error]
+    assert at.session_state["amount_once"] == 2000 and at.session_state["amount_monthly"] == 50
+    assert at.session_state["amount_touched"] is True
+    n = len(pg.practice_buys(pg.start_date(5), pd.Timestamp.today().normalize(), 2000, 50)) - 1
+    m = _metrics(at)
+    assert m["You put in"] == f"${2000 + 50 * n:,.0f}"
+    assert m["Worth today"].startswith("$") and m["Worth today"] != "$0"
+    assert not any("Suggested from your file" in c.value for c in at.caption)
+
+
+def test_funds_result_says_it_is_a_look_back_with_plain_dates(fake_prices):
+    at = _app()
+    note = next(c.value for c in at.caption if "Priced as of" in c.value)
+    assert "look-back" in note and "not a forecast" in note
+    assert note.endswith("Past returns don't promise future ones.")
+    assert re.search(r"Priced as of [A-Z][a-z]{2} [1-9]\d?, \d{4}", note)          # Dec 2, never Dec 02
+    put_in = next(m for m in at.metric if m.label == "You put in")
+    assert not re.search(r" 0\d,", put_in.help or "")
+
+
+def test_amount_card_does_not_repeat_the_hero_lede(fake_prices):
+    assert not any("No file needed" in c.value for c in _app().caption)
+
+
+def test_home_funds_result_matches_the_playground_price_path(fake_prices):
+    at = _app()                                    # untouched: $1,000 once + $100 a month, VOO, 5 years
+    home = _metrics(at)
+    at.switch_page("app_pages/playground.py").run()
+    play_put_in = next(m.value for m in at.metric if m.label == "You put in")     # the ETF row comes first
+    assert home["You put in"] == play_put_in
+    assert home["Worth today"] == _metrics(at)["In VOO"]
+
+
+def test_home_roth_uses_the_roth_engine_and_states_the_assumptions(fake_prices):
+    at = _app()
+    at.number_input(key="home_once").set_value(500).run()
+    at.number_input(key="home_monthly").set_value(150).run()
+    at.session_state["home_into"] = "Roth"
+    at.run()
+    assert not at.exception and not at.error, [e.value for e in at.error]
+    proj = tvm.roth_projection(21, 65, 150.0, 0.07, 500.0)
+    m = _metrics(at)
+    assert m["At 65"] == f"${proj['balance'].iloc[-1]:,.0f}"
+    assert m["You put in"] == f"${proj['total_contributed'].iloc[-1] + 500:,.0f}"
+    text = _text(at).replace("\\$", "$")
+    assert "assumed" in text.lower() and "7%" in text
+    assert "$7,500" in text and "$8,600" in text and "IRS Notice 2025-67" in text
+
+
+def test_home_roth_applies_the_ira_cap(fake_prices):
+    at = _app()
+    at.number_input(key="home_monthly").set_value(2000).run()
+    at.session_state["home_into"] = "Roth"
+    at.run()
+    proj = tvm.roth_projection(21, 65, 2000.0, 0.07, 1000.0)           # the engine caps it at $625
+    assert _metrics(at)["At 65"] == f"${proj['balance'].iloc[-1]:,.0f}"
+
+
+# --- the amount carries across pages --------------------------------------------------------------
 
 def test_typed_amount_prefills_playground_and_roth_own_numbers(fake_prices):
     at = _app()
+    at.number_input(key="home_once").set_value(2000).run()
+    at.number_input(key="home_monthly").set_value(50).run()
     at.switch_page("app_pages/playground.py").run()
-    at.number_input(key="play_lump").set_value(2000).run()
-    at.number_input(key="play_monthly").set_value(50).run()
+    assert at.number_input(key="play_lump").value == 2000 and at.number_input(key="play_monthly").value == 50
     at.switch_page("app_pages/roth.py").run()
     assert not at.exception and not at.error
     assert at.number_input(key="roth_start").value == 2000 and at.number_input(key="roth_monthly").value == 50
+
+
+def test_amount_typed_on_the_playground_comes_back_on_home(fake_prices):
+    at = _app()
+    at.switch_page("app_pages/playground.py").run()
+    at.number_input(key="play_monthly").set_value(75).run()
+    assert at.session_state["amount_monthly"] == 75
+    at.switch_page(HOME).run()
+    assert at.number_input(key="home_monthly").value == 75
 
 
 def test_without_a_typed_amount_the_other_pages_keep_their_own_defaults(fake_prices):
@@ -404,24 +423,21 @@ def test_without_a_typed_amount_the_other_pages_keep_their_own_defaults(fake_pri
 
 def test_with_a_file_the_monthly_starts_at_the_suggestion_until_touched(fake_prices):
     at = _home_with_sample()
-    at.switch_page("app_pages/playground.py").run()
     assert suggest_monthly(3684.72 / 6).monthly == 150            # the fictional sample's wants
-    assert at.number_input(key="play_monthly").value == 150
+    assert at.number_input(key="home_monthly").value == 150
     assert any(c.value == "Suggested from your file" for c in at.caption)
     assert "amount_touched" not in at.session_state
-    at.number_input(key="play_monthly").set_value(40).run()
+    at.number_input(key="home_monthly").set_value(40).run()
     assert at.session_state["amount_touched"] is True
     assert not any("Suggested from your file" in c.value for c in at.caption)
-    assert at.number_input(key="play_monthly").value == 40        # not overwritten by the suggestion
+    assert at.number_input(key="home_monthly").value == 40        # not overwritten by the suggestion
 
 
-def test_typed_monthly_beats_the_suggestion_on_playground_roth_and_shadow(fake_prices):
+def test_typed_monthly_beats_the_suggestion_on_home_roth_playground_and_shadow(fake_prices):
     at = _home_with_sample()
-    at.switch_page("app_pages/playground.py").run()
-    at.number_input(key="play_monthly").set_value(40).run()
+    at.number_input(key="home_monthly").set_value(40).run()
     n = len(pg.practice_buys(pg.start_date(5), pd.Timestamp.today().normalize(), 1000, 40)) - 1
-    put_in = next(m.value for m in at.metric if m.label == "You put in")     # the ETF row comes first
-    assert put_in == f"${1000 + 40 * n:,.0f}"
+    assert _metrics(at)["You put in"] == f"${1000 + 40 * n:,.0f}"
     at.switch_page("app_pages/roth.py").run()
     assert not at.exception and not at.error, [e.value for e in at.error]
     assert at.radio(key="roth_invest_mode").value == invest.DOLLARS
@@ -439,12 +455,10 @@ def test_typed_monthly_beats_the_suggestion_on_playground_roth_and_shadow(fake_p
 
 def test_typed_amount_survives_loading_a_file_afterwards(fake_prices):
     at = _app()
-    at.switch_page("app_pages/playground.py").run()
-    at.number_input(key="play_monthly").set_value(40).run()
-    at.switch_page(HOME).run()
+    at.number_input(key="home_monthly").set_value(40).run()
     at.button(key="home_sample").click().run()                    # new data refills the suggestion...
-    at.switch_page("app_pages/playground.py").run()               # (the button opened Spending)
-    assert at.number_input(key="play_monthly").value == 40        # ...but never over a typed number
+    at.switch_page(HOME).run()                                    # (the button opened Spending)
+    assert at.number_input(key="home_monthly").value == 40        # ...but never over a typed number
     at.switch_page("app_pages/shadow.py").run()
     assert at.number_input(key="shadow_invest_dollars").value == 40
 
@@ -477,7 +491,7 @@ def test_upload_lede_matches_where_the_file_really_lives():
     at.switch_page(UPLOAD).run()
     text = _text(at)
     assert "browser session" not in text
-    assert "Load a bank file if you have one, or try the Playground with practice money." in text
+    assert "Load a bank file if you have one, or enter an amount on Home." in text
     assert "kept in this session's memory on the server" in text
     assert "never saved" in text
     assert "only downloads fund prices" in text and "go to Yahoo Finance" in text
@@ -514,11 +528,13 @@ def test_one_shared_maximum_for_the_amount_inputs():
         assert "1_000_000" not in src and "10_000_000" not in src, page    # no private caps left
 
 
-def test_five_million_typed_on_roth_survives_a_visit_to_playground_and_back(fake_prices):
+def test_five_million_typed_on_roth_survives_a_visit_to_home_and_back(fake_prices):
     at = _app()
     at.switch_page("app_pages/roth.py").run()
     at.number_input(key="roth_start").set_value(5_000_000).run()
     assert at.session_state["amount_once"] == 5_000_000
+    at.switch_page(HOME).run()
+    assert at.number_input(key="home_once").value == 5_000_000
     at.switch_page("app_pages/playground.py").run()
     assert at.number_input(key="play_lump").value == 5_000_000
     at.switch_page("app_pages/roth.py").run()
@@ -530,6 +546,8 @@ def test_shared_amounts_are_rounded_not_truncated_on_the_way_in(fake_prices):
     at = _app()
     at.session_state["amount_once"], at.session_state["amount_monthly"] = 1234.6, 49.6
     at.session_state["amount_touched"] = True
+    at.run()
+    assert at.number_input(key="home_once").value == 1235 and at.number_input(key="home_monthly").value == 50
     at.switch_page("app_pages/playground.py").run()
     assert at.number_input(key="play_lump").value == 1235 and at.number_input(key="play_monthly").value == 50
 
@@ -541,10 +559,9 @@ def _has_set_from_home(at):
     return any(c.value == SET_FROM_HOME for c in at.caption)
 
 
-def test_shadow_and_roth_say_when_exact_dollars_came_from_the_typed_amount(fake_prices):
+def test_shadow_and_roth_say_when_exact_dollars_came_from_home(fake_prices):
     at = _home_with_sample()
-    at.switch_page("app_pages/playground.py").run()
-    at.number_input(key="play_monthly").set_value(40).run()
+    at.number_input(key="home_monthly").set_value(40).run()
     at.switch_page("app_pages/shadow.py").run()
     assert at.radio(key="shadow_invest_mode").value == invest.DOLLARS and _has_set_from_home(at)
     at.switch_page("app_pages/roth.py").run()
@@ -556,16 +573,15 @@ def test_no_set_from_home_note_without_a_typed_monthly(fake_prices):
     for page in ("app_pages/shadow.py", "app_pages/roth.py"):
         at.switch_page(page).run()
         assert not _has_set_from_home(at), page
-    at.switch_page("app_pages/playground.py").run()
-    at.number_input(key="play_lump").set_value(3000).run()    # the one-time amount alone never switches the mode
+    at.switch_page(HOME).run()                      # the one-time amount alone never switches the mode
+    at.number_input(key="home_once").set_value(3000).run()
     at.switch_page("app_pages/shadow.py").run()
     assert not _has_set_from_home(at)
 
 
 def test_set_from_home_note_goes_away_when_the_visitor_picks_the_mode(fake_prices):
     at = _home_with_sample()
-    at.switch_page("app_pages/playground.py").run()
-    at.number_input(key="play_monthly").set_value(40).run()
+    at.number_input(key="home_monthly").set_value(40).run()
     at.switch_page("app_pages/shadow.py").run()
     at.radio(key="shadow_invest_mode").set_value(invest.PERCENT).run()
     assert not _has_set_from_home(at)
@@ -645,6 +661,19 @@ def test_guide_has_no_poster_image_or_script_when_the_poster_is_missing(monkeypa
     assert len(at.get("video")) == 1
     assert not [i for i in at.get("image") if i.proto.imgs[0].caption == "Still from the demo"]
     assert not [h for h in at.get("html") if "setAttribute('poster'" in h.proto.body and "guide_video" in h.proto.body]
+
+
+def test_amount_result_area_reserves_height_so_the_card_does_not_jump_while_prices_load():
+    css = (ROOT / "styles.css").read_text(encoding="utf-8")
+    src = (ROOT / "app_pages" / "home.py").read_text(encoding="utf-8")
+    phone_at = css.rindex("@media (max-width: 640px)")
+    for view in ("funds", "roth"):    # each view reserves its own loaded height, desktop and phone
+        sel = rf"\.st-key-home_amount_result_{view}\s*\{{([^}}]*)\}}"
+        base = re.search(sel, css[:phone_at])
+        assert base and "min-height" in base.group(1), f"{view}: no desktop min-height"
+        phone = re.search(sel, css[phone_at:])
+        assert phone and "min-height" in phone.group(1), f"{view}: no phone min-height"
+        assert f'key="home_amount_result_{view}"' in src
 
 
 def test_all_three_step_links_are_plain_text_links_with_a_44px_tap_height():

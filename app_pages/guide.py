@@ -4,13 +4,13 @@ from core import state, ui
 
 ui.page_header(
     "How to use Spend Shadow",
-    lede="Five steps from a bank file to a number you can check. No file? Try the Playground with practice money.",
+    lede="Five steps from a bank file to a number you can check. No file? Skip to the amount-only path on Home.",
 )
 
 # (heading, text, page link or None). The screenshots are optional files in assets/guide/.
 STEPS = [
-    ("Pick a start", "Try the Playground with practice money, or load your own bank file.",
-     ("app_pages/playground.py", "Go to Playground", ":material/show_chart:")),
+    ("Pick a start", "Type an amount on Home to see it in funds or a Roth, or load your own bank file.",
+     ("app_pages/home.py", "Go to Home", ":material/home:")),
     ("Load a bank file", "Upload a CSV from your bank or card, check the columns the app guessed, then press "
      "Load transactions. Or press Use the sample statement to try a fictional one.",
      ("app_pages/upload.py", "Go to Upload", ":material/upload:")),
@@ -56,7 +56,7 @@ with ui.section("guide_files", "Which bank files work"):
 
 with ui.section("guide_faq", "Questions"):
     with st.expander("No bank file? Use an amount."):
-        st.write("The Playground and the Roth calculator both work with typed amounts. Type what you'd put "
+        st.write("Home, the Playground and the Roth calculator all work with typed amounts. Type what you'd put "
                  "in once and each month, and the amount follows you from page to page.")
     with st.expander("Is my data saved?"):
         st.write("Your file is kept in this session's memory on the server and is never saved. Only fund tickers "
@@ -94,7 +94,7 @@ if state.TUTORIAL_VIDEO.exists():
         st.video(str(state.TUTORIAL_VIDEO), muted=True)    # no autoplay, no loop: press play
         if state.LANDING_POSTER.exists():    # the still for the player's poster; CSS keeps it out of sight
             st.image(str(state.LANDING_POSTER), caption="Still from the demo")
-        st.caption(":material/volume_up: About a minute and a half on a fictional statement: Spending, the Playground (Test an amount, Race some ETFs), and a Roth funded from a percent of your wants. "
+        st.caption(":material/volume_up: About a minute and a half on a fictional statement: Home's practice money card, Spending, the Playground (Test an amount, Race some ETFs), and a Roth funded from a percent of your wants. "
                    "It plays muted with captions; turn on the sound in the player to hear it.")
 
 if state.TUTORIAL_VIDEO.exists() and state.LANDING_POSTER.exists():

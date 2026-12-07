@@ -1,6 +1,6 @@
-"""Record the landing how-to video (about a minute and a half): a title card, Home, the sample statement, Spending,
-the Playground (Test an amount in three funds, a glance at Race some ETFs), the Roth calculator on a percent of the
-monthly wants, an end card.
+"""Record the landing how-to video (about a minute and a half): a title card, Home (the hero and the practice-money
+card with its Worth today tiles), the sample statement, Spending, the Playground (Test an amount in three funds, a
+glance at Race some ETFs), the Roth calculator on a percent of the monthly wants, an end card.
 
 Dev tool only (not part of the app). It reuses the Director from tools/record_tutorial.py (captions, spotlight,
 cursor) and the voice from tools/narration.py (LANDING_LINES, Andrew, edge-tts). Fictional sample only: no real
@@ -101,6 +101,7 @@ LANDING_OVERLAY_JS = ("() => { (" + rt.OVERLAY_JS.strip() + ")(); "
 # The on-screen text, shorter than the spoken lines so each fits in two big lines (90 characters at most).
 CAPTIONS = {
     "welcome": "Welcome to Spend Shadow. See what your spending could have grown into.",
+    "practice": "Or try it with practice money: see what it would be worth today.",
     "upload": "Upload your bank file, or use the fictional sample statement.",
     "spending": "Every purchase is sorted into a category, so you see what went to wants.",
     "playground": "Playground: try it with practice money",
@@ -280,11 +281,13 @@ class LandingDirector(Director):
 
 def warm_cache(browser):
     """Fill the server's price cache before recording: a throwaway context (nothing is recorded) opens the sample,
-    the Playground tabs with the third fund the video picks, and the Roth page, so every Yahoo fetch is cached."""
+    the Playground tabs with the third fund the video picks, and the Roth page, so every Yahoo fetch is cached.
+    Home comes first: its practice-money card prices VOO, and the recording shows those tiles on its first frames."""
     ctx = browser.new_context(viewport=VIEW)
     try:
         page = ctx.new_page()
         page.goto(URL)
+        page.wait_for_selector(".st-key-home_amount_kpis", timeout=180000)    # the card's Worth today tiles
         page.wait_for_selector(".st-key-home_sample button", timeout=90000)
         page.click(".st-key-home_sample button")
         page.wait_for_selector(".st-key-spend_kpis", timeout=120000)
@@ -314,7 +317,7 @@ def record(browser, video_dir, clips):
     page.wait_for_timeout(400)         # the card has painted; the blank page before it is trimmed off
     skip = time.monotonic() - t0       # the finished video starts here, on the title card
     page.wait_for_selector(".st-key-home_upload button", timeout=90000)
-    page.wait_for_selector(".st-key-home_playground", timeout=90000)     # the quiet Playground link is drawn
+    page.wait_for_selector(".st-key-home_amount_kpis", timeout=90000)    # the practice-money card's tiles are drawn
     page.evaluate(rt.OVERLAY_JS)
     ready = time.monotonic() - t0
     if ready < skip + CARD_HOLD:       # the app was quick: keep showing the card for the full hold
@@ -328,7 +331,13 @@ def record(browser, video_dir, clips):
     d.spot(".st-key-home_hero", settle=300)
     d.wait_out()
 
-    # 2. the sample statement (the fictional CSV), which opens Spending
+    # 2. the practice-money card: the card, then its Worth today tiles (the prices were cached by warm_cache)
+    d.line("practice")
+    d.spot(".st-key-home_amount", settle=300)
+    d.spot(".st-key-home_amount_kpis", settle=300)
+    d.wait_out()
+
+    # 3. the sample statement (the fictional CSV), which opens Spending
     d.line("upload")
     d.spot(".st-key-home_cta", settle=300)
     d.point(".st-key-home_upload button")
@@ -339,13 +348,13 @@ def record(browser, video_dir, clips):
     d.click_button(".st-key-home_sample button")
     d.settle(".st-key-spend_kpis", status="sample")
 
-    # 3. Spending
+    # 4. Spending
     d.line("spending")
     d.spot(".st-key-spend_kpis", settle=1200)
     d.spot(".st-key-chart_by_category")
     d.wait_out()
 
-    # 4. the Playground, Test an amount (the first tab): type a monthly amount, then a third fund, three cards
+    # 5. the Playground, Test an amount (the first tab): type a monthly amount, then a third fund, three cards
     d.go("Explore", slug="playground", status="playground")
     d.settle(".st-key-play_test_results_card_1", status="playground")
     d.line("playground")
@@ -365,16 +374,16 @@ def record(browser, video_dir, clips):
     d.spot(".st-key-play_test_results", settle=1200)
     d.wait_out()
 
-    # 5. a glance at Race some ETFs (the next tab; the prices are cached, so it opens at once)
+    # 6. a short glance at Race some ETFs (the next tab; the prices are cached, so it opens at once). One spotlight
+    #    only: the Home card above added a step, and the clip stays under MAX_SECONDS.
     d.line("race")
     d.unspot()
     d.open_tab("Race some ETFs")
     d.settle(".st-key-play_kpis", status="race", top=False)
-    d.spot(".st-key-play_kpis", settle=800)
-    d.spot(".st-key-play_chart", settle=600)
+    d.spot(".st-key-play_kpis", settle=600)
     d.wait_out()
 
-    # 6. the Roth calculator: a percent of the monthly wants (typing an amount above flips it to dollars,
+    # 7. the Roth calculator: a percent of the monthly wants (typing an amount above flips it to dollars,
     #    so both choices are checked and only clicked when they are not already selected)
     d.go("Your money", slug="roth", status="roth")
     d.settle(".st-key-roth_kpis", status="roth")
@@ -386,7 +395,7 @@ def record(browser, video_dir, clips):
     d.wait_out()
     d.spot(".st-key-roth_kpis", settle=600)
 
-    # 7. end card: the outro caption is on (above the card) and the card holds only for the last END_HOLD seconds
+    # 8. end card: the outro caption is on (above the card) and the card holds only for the last END_HOLD seconds
     d.line("outro")
     lead = d._end - time.monotonic() - END_HOLD
     if lead > 0:

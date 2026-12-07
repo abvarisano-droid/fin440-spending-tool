@@ -20,7 +20,8 @@ import narration  # noqa: E402  (stdlib only at import time; edge-tts loads when
 BANNED = ("nothing is sent", "stays in this browser", "use sample data")
 MP4 = b"\x00\x00\x00\x18ftypmp42"
 WORDING = "about a minute and a half"
-STEP_KEYS = ["welcome", "upload", "spending", "playground", "amount", "compare", "race", "roth", "outro"]
+STEP_KEYS = ["welcome", "practice", "upload", "spending", "playground", "amount", "compare", "race", "roth",
+             "outro"]
 
 
 @pytest.fixture
@@ -78,10 +79,10 @@ def test_loaded_line_tells_the_truth_and_uses_the_new_sample_label():
 def test_landing_lines_are_a_short_script():
     lines = narration.LANDING_LINES
     assert list(lines) == STEP_KEYS
-    assert 100 <= _words(lines) <= 190, _words(lines)
+    assert 100 <= _words(lines) <= 160, _words(lines)       # about 2.5 words a second keeps the clip under 90 s
     joined = " ".join(lines.values()).lower()
     for needle in ("welcome", "upload your bank file", "sample statement", "playground", "practice money",
-                   "test an amount", "third fund", "race", "roth"):
+                   "worth today", "test an amount", "third fund", "race", "roth"):
         assert needle in joined, needle
     assert "proof" not in narration.LANDING_LINES      # dropped to keep the clip short
 
@@ -96,8 +97,13 @@ def test_landing_script_says_what_the_roth_percent_step_does_without_inventing_n
     assert not re.search(r"\d", caption), caption
 
 
-def test_landing_script_has_no_home_amount_card_step_and_names_the_playground_in_its_caption():
-    assert "practice" not in narration.LANDING_LINES and "grow" not in narration.LANDING_LINES
+def test_landing_script_shows_the_home_practice_money_card_right_after_the_welcome():
+    keys = list(narration.LANDING_LINES)
+    assert keys.index("welcome") + 1 == keys.index("practice") and keys.index("practice") < keys.index("upload")
+    line, caption = narration.LANDING_LINES["practice"].lower(), _captions()["practice"].lower()
+    assert "practice money" in line and "worth today" in line
+    assert "practice money" in caption and "worth today" in caption
+    assert not re.search(r"\d", line + caption)                 # the card shows the figures, the voice does not
     assert _captions()["playground"] == "Playground: try it with practice money"
     assert "test an amount" in _captions()["amount"].lower()
 
@@ -261,9 +267,9 @@ def _record_src():
 
 def test_landing_recorder_walks_home_the_money_test_the_race_and_roth_percent():
     src = _landing_src()
-    for gone in ("home_amount", "home_monthly"):
-        assert gone not in src, gone
-    for needed in (".st-key-home_playground", ".st-key-home_upload button", ".st-key-home_sample button",
+    assert "home_playground" not in src      # the quiet Playground link is gone; the practice-money card is back
+    for needed in (".st-key-home_amount_kpis", ".st-key-home_amount", ".st-key-home_upload button",
+                   ".st-key-home_sample button",
                    ".st-key-play_test_controls", ".st-key-play_test_monthly input", ".st-key-play_test_funds",
                    ".st-key-play_test_results", ".st-key-play_test_results_card_2", "Race some ETFs",
                    ".st-key-play_kpis", ".st-key-roth_pct", ".st-key-roth_kpis",
@@ -273,6 +279,12 @@ def test_landing_recorder_walks_home_the_money_test_the_race_and_roth_percent():
     order = [rec.index(f'd.line("{k}")') for k in STEP_KEYS]
     assert 'd.line("proof")' not in rec
     assert order == sorted(order)
+    # Home: the card and its Worth today tiles are lit before the cursor goes to the Upload button
+    practice = rec[rec.index('d.line("practice")'):rec.index('d.line("upload")')]
+    assert 'd.spot(".st-key-home_amount"' in practice and 'd.spot(".st-key-home_amount_kpis"' in practice
+    assert ".st-key-home_upload button" not in practice
+    # the title card holds until the card's tiles are drawn, so the recording never waits on prices
+    assert ".st-key-home_amount_kpis" in rec[:rec.index('d.line("welcome")')]
     # the third pick is made before the three cards are shown, and the race glance comes after the money test
     assert rec.index("play_test_funds") < rec.index("play_test_results_card_2") < rec.index('d.line("race")')
 
@@ -357,7 +369,8 @@ def test_cache_is_warmed_before_the_recording_context_exists():
     assert main.index("warm_cache(") < main.index("record(browser")
     warm = src[src.index("def warm_cache("):src.index("def record(")]
     assert "record_video_dir" not in warm                     # a throwaway context, nothing is recorded
-    for needed in ("home_sample", "play_test_results", "play_test_funds", "Race some ETFs", 'slug="roth"'):
+    for needed in ("home_sample", "home_amount_kpis", "play_test_results", "play_test_funds", "Race some ETFs",
+                   'slug="roth"'):
         assert needed in warm or needed.strip('"') in warm, needed
     assert "ctx.close()" in warm
 
@@ -456,9 +469,9 @@ def test_guide_shows_the_video_muted_with_no_autoplay_and_no_loop(monkeypatch, t
     assert len(video) == 1
     assert video[0].proto.muted and not video[0].proto.autoplay and not video[0].proto.loop
     text = " ".join(c.value for c in at.caption)
-    assert ("About a minute and a half on a fictional statement: Spending, the Playground (Test an amount, "
-            "Race some ETFs), and a Roth funded from a percent of your wants.") in text
-    assert "practice money card" not in text and "Proof" not in text and "two minutes" not in text
+    assert ("About a minute and a half on a fictional statement: Home's practice money card, Spending, the "
+            "Playground (Test an amount, Race some ETFs), and a Roth funded from a percent of your wants.") in text
+    assert "Proof" not in text and "two minutes" not in text
     assert "nothing is sent" not in text.lower()
 
 
@@ -473,12 +486,11 @@ def test_guide_heading_no_longer_promises_two_minutes(monkeypatch, tmp_path):
     assert not any("two minutes" in h for h in heads)
 
 
-def test_guide_no_bank_file_answer_names_only_pages_with_amount_boxes(monkeypatch, tmp_path):
+def test_guide_no_bank_file_answer_names_the_pages_with_amount_boxes(monkeypatch, tmp_path):
     monkeypatch.setattr(state, "TUTORIAL_VIDEO", tmp_path / "none.mp4")
     at = _app()
     at.switch_page("app_pages/guide.py").run()
     assert not at.exception and not at.error
     answers = [m.value for m in at.markdown if "typed amounts" in m.value]
     assert len(answers) == 1, answers
-    assert answers[0].startswith("The Playground and the Roth calculator both work with typed amounts.")
-    assert "Home," not in answers[0]
+    assert answers[0].startswith("Home, the Playground and the Roth calculator all work with typed amounts.")

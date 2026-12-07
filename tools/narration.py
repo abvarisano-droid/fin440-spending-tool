@@ -36,18 +36,19 @@ LINES = {
     "outro": "That's it. Upload your statement, or try the sample, and see what your spending could become.",
 }
 
-# The landing video, about a minute and a half (tools/record_landing.py): Home, the sample statement, Spending,
-# the Playground (Test an amount in three funds, a glance at Race some ETFs), the Roth calculator on a percent of
-# wants, an end card. Plain and warm; it never claims "nothing is sent" (tickers go to Yahoo) and states no
-# figures the pages do not show.
+# The landing video, about a minute and a half (tools/record_landing.py): Home with its practice-money card, the
+# sample statement, Spending, the Playground (Test an amount in three funds, a glance at Race some ETFs), the Roth
+# calculator on a percent of wants, an end card. Plain and warm; it never claims "nothing is sent" (tickers go to
+# Yahoo) and states no figures the pages do not show.
 LANDING_LINES = {
     "welcome": "Welcome to Spend Shadow. Let's see what your spending could have grown into.",
+    "practice": "No file? Try practice money, and see what it would be worth today.",
     "upload": "Upload your bank file, or use the sample statement, a fictional file we'll use here.",
     "spending": "Every purchase is sorted into a category, so you see what went to wants.",
-    "playground": "Then the Playground. Try it with practice money, no file needed.",
+    "playground": "Then the Playground, with no file needed.",
     "amount": "Test an amount: type what you would put in each month, and see what it grew into.",
     "compare": "Pick a third fund, and all three sit side by side, on real prices.",
-    "race": "You can also race a few ETFs, to see how each one grew over time.",
+    "race": "Or race a few ETFs, to see how each one grew.",
     "roth": "The Roth calculator puts a percent of your monthly wants into a Roth IRA, "
             "capped at the yearly limit.",
     "outro": "That's it. Upload your CSV, or use the sample statement. "
