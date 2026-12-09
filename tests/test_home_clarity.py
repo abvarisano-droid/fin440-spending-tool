@@ -113,8 +113,7 @@ def test_sample_is_a_quiet_link_button_only_while_no_data_is_loaded():
     sample = at.button(key="home_sample")
     assert sample.label == SAMPLE_LABEL
     assert sample.proto.type == "tertiary"
-    assert _block(_block(at.main, "home_path_file"), "home_sample") is not None or \
-        "home_sample" in [getattr(e, "key", None) for e in _leaves(_block(at.main, "home_path_file"))]
+    assert _block(_block(at.main, "home_path_file"), "home_sample") is not None
 
 
 def test_next_row_absent_without_data():
@@ -132,6 +131,31 @@ def test_next_row_appears_once_after_the_sample_loads_and_the_sample_button_goes
     assert links == [("See spending breakdown", "spending"), ("See the shadow portfolio", "shadow")]
     assert not [b for b in at.button if b.key == "home_sample"]
     assert [b.label for b in at.button if b.proto.type == "primary"] == ["Upload your bank file"]
+
+
+def _css_block(selector_start):
+    css = (ROOT / "styles.css").read_text(encoding="utf-8")
+    return "\n".join(m.group(0) for m in re.finditer(re.escape(selector_start) + r"[^{]*\{[^}]*\}", css))
+
+
+def test_footer_privacy_note_does_not_repeat_the_file_line():
+    at = _app()
+    footer = "\n".join(_texts(_block(at.main, "home_trust")))
+    assert "kept in this session's memory" not in footer
+    assert "Yahoo Finance" in footer and "Google Fonts" in footer
+    assert TRUST_LINE in "\n".join(_texts(_block(at.main, "home_path_file")))
+
+
+def test_next_row_is_spaced_off_the_cards_and_stacks_on_a_phone():
+    css = _css_block(".st-key-home_next")
+    assert "margin-top: 16px" in css and "margin-bottom: 16px" in css and "margin-top: 24px" in css
+    assert "flex-direction: column" in css
+
+
+def test_path_cards_have_equal_height_and_main_actions_match_width():
+    css = _css_block(".st-key-home_paths") + _css_block(".st-key-home_path_play") + _css_block(".st-key-home_path_file")
+    assert "align-items: stretch" in css
+    assert "width: 100%" in _css_block(".st-key-home_playground")
 
 
 def test_best_way_to_use_it_is_a_short_numbered_list():

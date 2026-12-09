@@ -1998,12 +1998,6 @@ button[data-variant="segmented_control"]:focus-visible {
   gap: 10px;
 }
 
-.st-key-home_loaded {
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 12px;
-}
-
 /* The demo frame: a fixed 16 by 9 box (the clip is 1280 x 720), so the first paint never jumps. The
    glass frame is a padded white ring around the video or still. */
 .st-key-home_media {
@@ -2315,12 +2309,6 @@ button[data-variant="segmented_control"]:focus-visible {
    fold the demo takes 7fr and the steps 5fr. Every :has() selector sits in its own rule, so a
    browser that drops one keeps the rest. */
 @media (min-width: 1000px) {
-  .st-key-home_loaded {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 8px;
-  }
-
   .st-key-home_hero {
     max-width: 40rem;
   }
@@ -2397,10 +2385,101 @@ button[data-variant="segmented_control"]:focus-visible {
   color: var(--ss-muted);
 }
 
+/* The Next row (only once data is loaded) sits clear of the two cards above it, so it reads as its own step.
+   On a phone it stacks and the links go full width; from 640px it is one row with a bigger gap above. */
 .st-key-home_next {
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 14px;
+  flex-direction: column;
+  align-items: stretch;
+  flex-wrap: nowrap;
+  gap: 8px;
+  margin-top: 16px;
+  margin-bottom: 16px;
+}
+
+.st-key-home_next a {
+  width: 100%;
+  box-sizing: border-box;
+  justify-content: center;
+}
+
+/* Equal weight: both path cards fill the row height, and each main action fills its card, the Playground
+   one pinned to the bottom of its card. */
+.st-key-home_paths [data-testid="stHorizontalBlock"] {
+  align-items: stretch;
+}
+
+.st-key-home_paths [data-testid="stColumn"] {
+  display: flex;
+  flex-direction: column;
+}
+
+.st-key-home_paths [data-testid="stColumn"] > [data-testid="stVerticalBlock"] {
+  flex: 1 1 auto;
+}
+
+.st-key-home_paths [data-testid="stColumn"] > [data-testid="stVerticalBlock"] > [data-testid="stLayoutWrapper"] {
+  flex: 1 1 auto;
+  display: flex;
+}
+
+.st-key-home_path_file .st-key-home_cta > * {
+  flex: 1 1 100% !important;
+}
+
+/* The wrappers Streamlit puts around a link or button size to their content; let them fill the card or row. */
+.st-key-home_playground [data-testid="stElementContainer"],
+.st-key-home_playground [data-testid="stPageLink"],
+.st-key-home_path_file .st-key-home_cta [data-testid="stButton"],
+.st-key-home_path_file .st-key-home_cta [data-testid="stElementContainer"] {
+  width: 100% !important;
+}
+
+@media (max-width: 639px) {
+  .st-key-home_next [data-testid="stElementContainer"],
+  .st-key-home_next [data-testid="stPageLink"],
+  .st-key-home_next a {
+    width: 100% !important;
+  }
+}
+
+.st-key-home_path_file,
+.st-key-home_path_play {
+  box-sizing: border-box;
+  flex: 1 1 0%;
+}
+
+.st-key-home_path_file .st-key-home_cta,
+.st-key-home_path_file .st-key-home_cta > *,
+.st-key-home_path_file .st-key-home_cta [data-testid="stElementContainer"],
+.st-key-home_path_file .st-key-home_cta button,
+.st-key-home_playground,
+.st-key-home_playground a {
+  width: 100% !important;
+  max-width: none !important;
+  box-sizing: border-box;
+}
+
+.st-key-home_playground,
+.st-key-home_path_play > [data-testid="stLayoutWrapper"]:has(.st-key-home_playground) {
+  margin-top: auto;
+}
+
+.st-key-home_playground a {
+  justify-content: center;
+}
+
+@media (min-width: 640px) {
+  .st-key-home_next {
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px 14px;
+    margin-top: 24px;
+  }
+
+  .st-key-home_next a {
+    width: auto;
+  }
 }
 
 @media (min-width: 1000px) {

@@ -20,8 +20,8 @@ GUIDE = "app_pages/guide.py"
 UPLOAD = "app_pages/upload.py"
 
 TRUST_LINE = "Your file is held only for this session and never saved."     # beside the Upload button
-PRIVACY_NOTE = ("Your file is kept in this session's memory on the server and is never saved. Only fund tickers "
-                "and dates go to Yahoo Finance for prices. Fonts load from Google Fonts.")     # the footer, in full
+PRIVACY_NOTE = ("Only fund tickers and dates go to Yahoo Finance for prices. "
+                "Fonts load from Google Fonts.")     # the footer: the file line lives beside Upload only
 SAMPLE_LABEL = "Use the sample statement"          # the Upload page's button
 HOME_SAMPLE_LABEL = "Use the fictional sample"      # Home's quiet link button
 PLAYGROUND_LABEL = "Try the Playground"

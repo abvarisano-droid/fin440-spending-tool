@@ -105,8 +105,19 @@ def go_home(page):
     link.wait_for(state="visible", timeout=10000)
     link.click()
     settle(page, ".st-key-home_next, .st-key-home_loaded")  # home_loaded: the older Home, so before shots from main work too
+    wait_for_demo_frame(page)
     if phone:
         close_sidebar(page)
+
+
+def wait_for_demo_frame(page):
+    """On Home, wait until the demo video has a decoded frame (or its poster image has loaded), so the shot
+    never catches the empty frame. No-op when the page has no demo."""
+    page.wait_for_function(
+        "() => { const v = document.querySelector('.st-key-home_media video'); "
+        "if (!v) { const i = document.querySelector('.st-key-home_media img'); return !i || i.complete; } "
+        "return v.readyState >= 2; }", timeout=30000)
+    page.wait_for_timeout(500)
 
 
 def close_sidebar(page):

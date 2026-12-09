@@ -41,8 +41,7 @@ SAMPLE_LABEL = "Use the fictional sample"
 # Beside the Upload button: short and true. Tickers do go to Yahoo Finance, so it never claims "nothing is sent".
 TRUST_LINE = "Your file is held only for this session and never saved."
 # The footer says the rest, in full.
-PRIVACY_NOTE = ("Your file is kept in this session's memory on the server and is never saved. Only fund tickers "
-                "and dates go to Yahoo Finance for prices. Fonts load from Google Fonts.")
+PRIVACY_NOTE = "Only fund tickers and dates go to Yahoo Finance for prices. Fonts load from Google Fonts."
 DISCLAIMER = ("A FIN 440 class project, for learning only. Not financial advice. Past returns don't promise "
               "future ones.")
 
