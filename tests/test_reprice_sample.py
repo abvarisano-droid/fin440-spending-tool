@@ -13,6 +13,8 @@ REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "tools"))
 
 import reprice_sample as rs  # noqa: E402
+from core.portfolios import PRESETS  # noqa: E402
+from core.prices import SHADOW_CHIPS  # noqa: E402
 
 ET = "America/New_York"
 START, END_A, END_B = "2026-04-27", "2026-12-04", "2026-12-07"
@@ -38,11 +40,21 @@ def _series(seed, end, drift=0.0004):
 
 
 def make_fetcher(end):
-    seeds = {"VOO": 1, "BND": 2, "SCHD": 3}
+    seeds = {"VOO": 1, "BND": 2, "SCHD": 3, "XLV": 4, "QQQ": 5, "GLD": 6}
 
     def fetch(ticker, start):
         return _series(seeds[ticker], end)
     return fetch
+
+
+def expected_names():
+    chips = [f"{t} ({label})" for t, label in SHADOW_CHIPS.items()]
+    return chips + list(PRESETS) + ["Exact $150/month into VOO"]
+
+
+def _wants(root):
+    _, spend = rs.load_sample(root / "sample_data" / "sample_transactions.csv")
+    return spend[spend["discretionary"]]
 
 
 @pytest.fixture
@@ -68,8 +80,9 @@ def test_new_date_updates_both_files_and_only_the_block_changes(root):
     assert "Priced as of Dec 4, 2026 closes" in prices
     assert "8 of 8 checks pass" in prices
     assert "tools/reprice_sample.py" in prices
-    for label in ("VOO shadow", "60/40 VOO/BND", "BND alone", "SCHD alone", "Exact $150/month into VOO"):
-        assert label in prices
+    assert "Price date" in prices
+    for label in expected_names():
+        assert f"| {label} |" in prices
     text = _read(root, "WRITEUP.md")
     head, rest = text.split(START_MARK + "\n")
     block, tail = rest.split(END_MARK + "\n")
@@ -78,6 +91,44 @@ def test_new_date_updates_both_files_and_only_the_block_changes(root):
     assert "ASHTON" not in block
     assert "docs/PRICES-AS-OF.md" in block
     assert "mostly luck" in block
+    assert "60/40 VOO/BND" in block
+    for t in SHADOW_CHIPS:
+        assert f"{t} " in block.split("mostly luck")[1]
+
+
+def test_row_names_follow_the_app_constants(root):
+    rows = rs.build_rows(_wants(root), {t: _series(i + 1, END_A) for i, t in enumerate(
+        ["VOO", "BND", "SCHD", "XLV", "QQQ", "GLD"])})
+    assert [r["name"] for r in rows] == expected_names()
+    assert all(r["price_date"] == pd.Timestamp(END_A) for r in rows)
+
+
+def test_a_failed_fetch_exits_nonzero_and_writes_nothing(root, capsys):
+    good = make_fetcher(END_A)
+
+    def flaky(ticker, start):
+        if ticker == "XLV":
+            raise RuntimeError("Could not download prices for XLV")
+        return good(ticker, start)
+
+    w0 = (root / "docs" / "WRITEUP.md").read_bytes()
+    assert rs.run(root, fetcher=flaky, now=NOW_LATE) != 0
+    assert "XLV" in capsys.readouterr().out
+    assert not (root / "docs" / "PRICES-AS-OF.md").exists()
+    assert (root / "docs" / "WRITEUP.md").read_bytes() == w0
+
+
+def test_an_empty_fetch_exits_nonzero_and_writes_nothing(root, capsys):
+    good = make_fetcher(END_A)
+
+    def empty(ticker, start):
+        return good(ticker, start).iloc[0:0] if ticker == "GLD" else good(ticker, start)
+
+    w0 = (root / "docs" / "WRITEUP.md").read_bytes()
+    assert rs.run(root, fetcher=empty, now=NOW_LATE) != 0
+    assert "GLD" in capsys.readouterr().out
+    assert not (root / "docs" / "PRICES-AS-OF.md").exists()
+    assert (root / "docs" / "WRITEUP.md").read_bytes() == w0
 
 
 def test_same_date_run_leaves_both_files_byte_identical(root):

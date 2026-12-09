@@ -2,8 +2,9 @@
 
     python tools/reprice_sample.py [--root PATH]
 
-Loads sample_data/sample_transactions.csv the way core/state.py load_sample does, prices VOO, BND
-and SCHD (adjusted closes from the first purchase), builds the five rows of the sample table with
+Loads sample_data/sample_transactions.csv the way core/state.py load_sample does, prices every fund the app
+offers (core.prices.SHADOW_CHIPS plus the tickers of core.portfolios.PRESETS; adjusted closes from the
+first purchase), builds one row per chip, per preset and the exact-dollar row with
 core.shadow, core.portfolios and core.invest, and runs core.proof.run_checks exactly as the Proof
 page does. If any check fails it prints which and writes nothing. If the newest VOO close equals the
 date already in docs/PRICES-AS-OF.md it prints "no new close" and writes nothing. Otherwise it
@@ -28,12 +29,12 @@ if str(ROOT) not in sys.path:
 
 from core import ingest, invest, proof  # noqa: E402
 from core.categorize import categorize  # noqa: E402
-from core.portfolios import build_portfolio  # noqa: E402
-from core.prices import fetch_adjusted_close  # noqa: E402
+from core.portfolios import PRESETS, build_portfolio  # noqa: E402
+from core.prices import SHADOW_CHIPS, fetch_adjusted_close  # noqa: E402
 from core.shadow import build_shadow  # noqa: E402
 from core.state import discretionary_monthly, spending_only  # noqa: E402
 
-TICKERS = ["VOO", "BND", "SCHD"]
+TICKERS = list(dict.fromkeys([*SHADOW_CHIPS, *(t for w in PRESETS.values() for t in w)]))
 MONTHLY_DOLLARS = 150.0
 CLOSE_CUTOFF = time(16, 15)  # a bar dated today before this is intraday, not a close
 ET = "America/New_York"
@@ -75,16 +76,16 @@ def pct(x: float | None) -> str:
     return "n/a" if x is None else f"{x:+.2%}"
 
 
-def build_rows(wants: pd.DataFrame, voo: pd.Series, bnd: pd.Series, schd: pd.Series) -> list[dict]:
-    voo_res = build_shadow(wants, voo)
-    mix = build_portfolio(wants, {"VOO": voo, "BND": bnd}, {"VOO": 0.6, "BND": 0.4})
-    bnd_res = build_portfolio(wants, {"BND": bnd}, {"BND": 1.0})
-    schd_res = build_portfolio(wants, {"SCHD": schd}, {"SCHD": 1.0})
-    exact = build_shadow(invest.monthly_buys(wants, MONTHLY_DOLLARS), voo)
-    rows = [("VOO shadow", voo_res), ("60/40 VOO/BND", mix), ("BND alone", bnd_res),
-            ("SCHD alone", schd_res), (f"Exact ${MONTHLY_DOLLARS:,.0f}/month into VOO", exact)]
-    return [dict(name=n, invested=r.invested, worth=r.value, gain=r.gain, simple=r.simple_return, xirr=r.xirr)
-            for n, r in rows]
+def build_rows(wants: pd.DataFrame, series: dict[str, pd.Series]) -> list[dict]:
+    """Chip rows (build_shadow), then one row per preset (build_portfolio), then the exact-dollar row."""
+    rows = [(f"{t} ({label})", build_shadow(wants, series[t]), t) for t, label in SHADOW_CHIPS.items()]
+    for name, weights in PRESETS.items():
+        res = build_portfolio(wants, {t: series[t] for t in weights}, weights)
+        rows.append((name, res, None))
+    exact = build_shadow(invest.monthly_buys(wants, MONTHLY_DOLLARS), series["VOO"])
+    rows.append((f"Exact ${MONTHLY_DOLLARS:,.0f}/month into VOO", exact, None))
+    return [dict(name=n, invested=r.invested, worth=r.value, gain=r.gain, simple=r.simple_return, xirr=r.xirr,
+                 price_date=r.as_of, chip=t) for n, r, t in rows]
 
 
 def prices_doc(as_of: pd.Timestamp, rows: list[dict], passed: int, total: int) -> str:
@@ -93,12 +94,12 @@ def prices_doc(as_of: pd.Timestamp, rows: list[dict], passed: int, total: int) -
         "",
         f"Priced as of {fmt_date(as_of)} closes",
         "",
-        "| Portfolio | Put in | Worth | Gain | Return | XIRR |",
-        "|---|---|---|---|---|---|",
+        "| Portfolio | Put in | Worth | Gain | Return | XIRR | Price date |",
+        "|---|---|---|---|---|---|---|",
     ]
     for r in rows:
         lines.append(f"| {r['name']} | {money(r['invested'])} | {money(r['worth'])} | {money(r['gain'])} | "
-                     f"{pct(r['simple'])} | {pct(r['xirr'])} |")
+                     f"{pct(r['simple'])} | {pct(r['xirr'])} | {fmt_date(r['price_date'])} |")
     lines += [
         "",
         f"{passed} of {total} checks pass.",
@@ -110,7 +111,9 @@ def prices_doc(as_of: pd.Timestamp, rows: list[dict], passed: int, total: int) -
 
 
 def writeup_block(as_of: pd.Timestamp, rows: list[dict]) -> str:
-    voo, mix = rows[0], rows[1]
+    voo = next(r for r in rows if r["chip"] == "VOO")
+    mix = next(r for r in rows if r["name"] == "60/40 VOO/BND")
+    funds = "; ".join(f"{r['chip']} {money(r['worth'])} ({pct(r['simple'])})" for r in rows if r["chip"])
     return (
         f"- **Shadow portfolio (wants only), priced as of {fmt_date(as_of)} closes:** the "
         f"{money(voo['invested'])} of wants in VOO\n"
@@ -118,6 +121,7 @@ def writeup_block(as_of: pd.Timestamp, rows: list[dict]) -> str:
         f"worth {money(mix['worth'])}.\n"
         "  Over a short window, which fund wins is mostly luck, so the Roth uses long-run averages.\n"
         "  The full table is in docs/PRICES-AS-OF.md.\n"
+        f"  Each fund alone, same wants: {funds}.\n"
     )
 
 
@@ -151,8 +155,18 @@ def run(root: Path = ROOT, fetcher=fetch_adjusted_close, now: pd.Timestamp | Non
     tx_all, spend = load_sample(sample_csv)
     wants = spend[spend["discretionary"]]
     start = spend["date"].min()
-    series = {t: drop_intraday(fetcher(t, start), now) for t in TICKERS}
-    voo, bnd, schd = series["VOO"], series["BND"], series["SCHD"]
+    series: dict[str, pd.Series] = {}
+    for t in TICKERS:
+        try:
+            s = drop_intraday(fetcher(t, start), now)
+        except Exception as exc:  # any fetch failure stops the run before anything is written
+            print(f"Could not fetch {t}: {exc}\nNothing written.")
+            return 1
+        if s is None or len(s) == 0:
+            print(f"No prices returned for {t}.\nNothing written.")
+            return 1
+        series[t] = s
+    voo, bnd = series["VOO"], series["BND"]
     as_of = voo.index[-1]
 
     checks = proof.run_checks(tx_all, spend, voo, sample_path=sample_csv, bnd=bnd,
@@ -169,7 +183,7 @@ def run(root: Path = ROOT, fetcher=fetch_adjusted_close, now: pd.Timestamp | Non
         print(f"no new close (still {fmt_date(as_of)})")
         return 0
 
-    rows = build_rows(wants, voo, bnd, schd)
+    rows = build_rows(wants, series)
     writeup_text = writeup_path.read_bytes().decode("utf-8")
     new_writeup = replace_block(writeup_text, writeup_block(as_of, rows))
     prices_path.write_text(prices_doc(as_of, rows, len(checks), len(checks)), encoding="utf-8", newline="\n")
@@ -178,7 +192,7 @@ def run(root: Path = ROOT, fetcher=fetch_adjusted_close, now: pd.Timestamp | Non
     print(f"Priced as of {fmt_date(as_of)} closes; {len(checks)} of {len(checks)} checks pass.")
     for r in rows:
         print(f"  {r['name']}: put in {money(r['invested'])}, worth {money(r['worth'])}, "
-              f"gain {money(r['gain'])}, {pct(r['simple'])}, XIRR {pct(r['xirr'])}")
+              f"gain {money(r['gain'])}, {pct(r['simple'])}, XIRR {pct(r['xirr'])}, price date {fmt_date(r['price_date'])}")
     print(f"Wrote {prices_path} and the PRICES block of {writeup_path}.")
     return 0
 

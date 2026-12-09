@@ -204,6 +204,7 @@ what ships. The AI wrote code, tests and drafts; it did not decide what the proj
   would be worth $3,540.84 (-3.90%). The 60/40 VOO/BND mix would be worth $3,588.69.
   Over a short window, which fund wins is mostly luck, so the Roth uses long-run averages.
   The full table is in docs/PRICES-AS-OF.md.
+  Each fund alone, same wants: VOO $3,540.84 (-3.90%); SCHD $3,959.96 (+7.47%); XLV $4,214.14 (+14.37%); QQQ $3,345.69 (-9.20%); GLD $3,235.39 (-12.19%).
 <!-- PRICES:END -->
 - **Roth:**
   - $200/month from 21 to 65 at 7% grows to $705,070.79 on $105,600 put in (Excel `FV(0.07/12, 528, -200)`).
