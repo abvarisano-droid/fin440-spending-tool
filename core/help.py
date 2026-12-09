@@ -436,43 +436,50 @@ def _ask_block(ctx: dict) -> None:
             submitted = st.form_submit_button("Ask", key="need_help_ai_submit",
                                               type="primary", width="stretch")
         asked = question.strip() if submitted else ""
-    st.caption("Try one:")
-    for i, starter in enumerate(AI_STARTERS):
-        if st.button(starter, key=f"need_help_ai_starter_{i}", width="stretch"):
-            asked = starter
+    conv = st.container()  # the conversation sits right under the form; filled after the question is handled
+    slot = st.empty()  # the starters, below the conversation
+    with slot.container():
+        st.caption("Try one:")
+        for i, starter in enumerate(AI_STARTERS):
+            if st.button(starter, key=f"need_help_ai_starter_{i}", width="stretch"):
+                asked = starter
     if asked and not has_key:
         # No key: the starter answers from the built-in help entries, no model, no question budget.
         hits = answer(asked, ctx)
         history = st.session_state.setdefault(AI_HISTORY_KEY, [])
-        if hits:
-            title, text, _source = hits[0]
-            history.append({"question": asked, "text": text, "fallback": False,
-                            "hits": [], "sources": []})
-        else:
-            history.append({"question": asked, "text": "No built-in answer for that. Browse the FAQ.",
-                            "fallback": False, "hits": [], "sources": []})
+        text = hits[0][1] if hits else "No built-in answer for that. Browse the FAQ."
+        history.append({"question": asked, "text": text, "fallback": False,
+                        "hits": [], "sources": [], "builtin": True})
     elif asked:
         if not help_ai.take_question(st.session_state):
             st.session_state[AI_LIMIT_HIT_KEY] = True
         else:
-            with st.spinner("Finding an answer..."):
-                result = help_ai.ask(asked, ctx)
+            with conv:
+                with st.spinner("Thinking..."):
+                    result = help_ai.ask(asked, ctx)
             history = st.session_state.setdefault(AI_HISTORY_KEY, [])
             history.append({"question": asked, **result})
+    items = st.session_state.get(AI_HISTORY_KEY, [])[-HELP_AI_QUESTION_LIMIT:]
+    if has_key and items:
+        slot.empty()  # with an API key the starters go away once there is a conversation
+    with conv:
+        for n, item in enumerate(reversed(items)):
+            if n:
+                st.divider()
+            st.markdown(f"**{esc(item['question'])}**")
+            st.markdown(_numbered_lines(esc(item["text"])))
+            if item["fallback"]:
+                for title, text, source in item["hits"][:3]:
+                    _show(_entry(title, text, source))
+            elif item["sources"] and not re.search(r"(?im)^\s*sources?:", item["text"]):
+                st.caption("Sources: " + esc(", ".join(item["sources"])))
+            if item.get("builtin"):
+                st.caption("From the built-in help, not AI.")
     if has_key:
         left = HELP_AI_QUESTION_LIMIT - st.session_state.get(help_ai.QUESTION_COUNT_KEY, 0)
         st.caption(f"{left} of {HELP_AI_QUESTION_LIMIT} questions left")
     if st.session_state.get(AI_LIMIT_HIT_KEY):
         st.caption(AI_LIMIT_MESSAGE)
-    for item in reversed(st.session_state.get(AI_HISTORY_KEY, [])[-HELP_AI_QUESTION_LIMIT:]):
-        st.markdown(f"**{esc(item['question'])}**")
-        st.markdown(_numbered_lines(esc(item["text"])))
-        if item["fallback"]:
-            for title, text, source in item["hits"][:3]:
-                _show(_entry(title, text, source))
-        elif item["sources"] and not re.search(r"(?im)^\s*sources?:", item["text"]):
-            st.caption("Sources: " + esc(", ".join(item["sources"])))
-        st.divider()
 
 
 def render_panel() -> None:
