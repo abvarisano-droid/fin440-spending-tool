@@ -16,7 +16,8 @@
    file path to `streamlit_app.py`.
 4. Open "Advanced settings" and choose Python 3.12. The pins in `requirements.txt` all have
    wheels for 3.12 on Linux.
-5. Leave Secrets empty. The app has no secrets, keys or environment variables.
+5. Secrets may hold `ANTHROPIC_API_KEY = "..."` to turn on the help chat (the "Ask a question" box in
+   the Need help panel). Leave Secrets empty to keep it off; the app needs no other secrets or keys.
 6. Click "Deploy". The first build installs `requirements.txt` and takes a few minutes.
 7. Open the app, click "Use the sample statement" on the Upload page, and check each page loads.
 

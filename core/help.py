@@ -46,7 +46,7 @@ PRICE_SOURCE = "Prices come from Yahoo Finance adjusted closes, cached for one h
 PROOF_NUDGE = "Open Proof to run the checks."
 NO_PRICES = "No prices fetched yet this session. Open a page that shows prices, such as Shadow portfolio."
 EXAMPLE_NOTE = "Figures inside the check descriptions are from a made-up example, not your data."
-# For the later AI layer (not built yet): questions allowed per visitor session. Unused for now.
+# Questions allowed per visitor session in the AI layer (core/help_ai.py take_question).
 HELP_AI_QUESTION_LIMIT = 30
 
 
@@ -239,11 +239,49 @@ def _show(entry: dict) -> None:
     st.caption(f"Source: `{entry['source']}`")
 
 
+AI_LAST_KEY = "_help_ai_last"
+AI_LIMIT_MESSAGE = (f"You have used all {HELP_AI_QUESTION_LIMIT} questions for this session. "
+                    "The search and tabs below still work.")
+
+
+def _ask_block(ctx: dict) -> None:
+    """The optional "Ask a question" box. Drawn only when an API key is configured; otherwise nothing."""
+    import streamlit as st
+
+    from core import help_ai
+    if not help_ai.get_api_key():
+        return
+    with st.form("need_help_ai_form"):
+        question = st.text_area("Ask a question", key="need_help_ai_question", max_chars=help_ai.MAX_QUESTION_CHARS,
+                                placeholder="Ask how something in Spend Shadow works")
+        submitted = st.form_submit_button("Ask", key="need_help_ai_submit")
+    if submitted and question.strip():
+        if not help_ai.take_question(st.session_state):
+            st.session_state[AI_LAST_KEY] = {"limit": True}
+        else:
+            st.session_state[AI_LAST_KEY] = help_ai.ask(question.strip(), ctx)
+    left = HELP_AI_QUESTION_LIMIT - st.session_state.get(help_ai.QUESTION_COUNT_KEY, 0)
+    st.caption(f"{left} of {HELP_AI_QUESTION_LIMIT} questions left")
+    last = st.session_state.get(AI_LAST_KEY)
+    if not last:
+        return
+    if last.get("limit"):
+        st.caption(AI_LIMIT_MESSAGE)
+        return
+    st.markdown(esc(last["text"]))
+    if last["fallback"]:
+        for title, text, source in last["hits"][:6]:
+            _show(_entry(title, text, source))
+    st.caption("Sources: " + esc(", ".join(last["sources"]) or "none"))
+    st.divider()
+
+
 def render_panel() -> None:
     """The search box and the four tabs. Reads session state only; never fetches prices."""
     import streamlit as st
 
     ctx = session_context()
+    _ask_block(ctx)
     query = st.text_input("Search help", key="need_help_search", placeholder="Try annuity due or verified")
     if query.strip():
         hits = answer(query, ctx)
