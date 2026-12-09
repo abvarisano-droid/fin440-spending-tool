@@ -80,11 +80,11 @@ GUIDE_POSTER_JS = """<script>
 </script>"""
 
 if state.TUTORIAL_VIDEO.exists():
-    with ui.section("guide_video", "Watch it, in under a minute"):
+    with ui.section("guide_video", "Watch it, in about a minute"):
         st.video(str(state.TUTORIAL_VIDEO), muted=True)    # no autoplay, no loop: press play
         if state.LANDING_POSTER.exists():    # the still for the player's poster; CSS keeps it out of sight
             st.image(str(state.LANDING_POSTER), caption="Still from the demo")
-        st.caption(":material/volume_up: Under a minute on a fictional statement: Spending, the Shadow portfolio, a Roth funded from a percent of your wants, and the Playground with practice money. "
+        st.caption(":material/volume_up: About a minute on a fictional statement: Spending, the Shadow portfolio, a Roth funded from a percent of your wants, and the Playground with practice money. "
                    "It plays muted with captions; turn on the sound in the player to hear it.")
 
 if state.TUTORIAL_VIDEO.exists() and state.LANDING_POSTER.exists():

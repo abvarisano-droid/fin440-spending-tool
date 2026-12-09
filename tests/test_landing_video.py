@@ -355,7 +355,7 @@ def test_guide_shows_the_video_muted_with_no_autoplay_and_no_loop(monkeypatch, t
     assert len(video) == 1
     assert video[0].proto.muted and not video[0].proto.autoplay and not video[0].proto.loop
     text = " ".join(c.value for c in at.caption)
-    assert "Under a minute on a fictional statement: Spending, the Shadow portfolio, a Roth funded from a percent of your wants, and the Playground with practice money." in text
+    assert "About a minute on a fictional statement: Spending, the Shadow portfolio, a Roth funded from a percent of your wants, and the Playground with practice money." in text
     assert "practice money card" not in text and "Proof" not in text and "two minutes" not in text
     assert "nothing is sent" not in text.lower()
 
@@ -367,7 +367,7 @@ def test_guide_heading_no_longer_promises_two_minutes(monkeypatch, tmp_path):
     at = _app()
     at.switch_page("app_pages/guide.py").run()
     heads = [s.value for s in at.subheader]
-    assert "Watch it, in under a minute" in heads
+    assert "Watch it, in about a minute" in heads
     assert not any("two minutes" in h for h in heads)
 
 

@@ -223,6 +223,9 @@ def _pdf_text_rows(lines: list[str]) -> list[list[str]]:
     """Date, Description, Amount rows from text lines: a leading date and one trailing amount. If a
     header line names a Balance column, a line ending in two amounts takes the first. Any other
     line is skipped, never guessed at."""
+    if any(_is_split_sign_header(ln) for ln in lines):
+        raise UnreadableFileError("This PDF lists debits and credits in separate columns, so the sign of "
+                                  f"each amount can't be read safely. {_PDF_ADVICE}")
     balance = any(re.search(r"\bbalance\b", ln, re.I) and re.search(r"\bdate\b", ln, re.I) for ln in lines)
     rows = []
     for ln in lines:
@@ -230,13 +233,140 @@ def _pdf_text_rows(lines: list[str]) -> list[list[str]]:
         if not m:
             continue
         date, desc, amount, second = m.groups()
-        if second is not None and not balance:
+        if (second is None) == balance:  # a Balance header needs two amounts; otherwise one
             continue
         rows.append([date, desc.strip(), amount])
     return rows
 
 
+def _is_split_sign_header(line: str) -> bool:
+    """A header line naming separate debit and credit (or withdrawal and deposit) columns."""
+    return (not _PDF_LINE.match(line) and bool(re.search(r"\bdate\b", line, re.I))
+            and bool(re.search(r"\b(debits?|withdrawals?)\b", line, re.I))
+            and bool(re.search(r"\b(credits?|deposits?)\b", line, re.I)))
+
+
+PDF_TIMEOUT_S = 20.0
+MAX_PDF_DECODED = 50 * 1024 * 1024
+_PDF_TOO_BIG = f"That PDF expands to far more data than a statement should. {_PDF_ADVICE}"
+_PDF_TOO_SLOW = f"That PDF took too long to read. {_PDF_ADVICE}"
+_CHILD_MEMORY = 3 * 1024 ** 3
+
+
+def _filter_names(dict_text: bytes) -> list[str]:
+    m = re.search(rb"/(?:Filter|F)\s*(\[[^\]]*\]|/[A-Za-z0-9]+)", dict_text)
+    return [n.decode() for n in re.findall(rb"/([A-Za-z0-9]+)", m.group(1))] if m else []
+
+
+def _check_stream_sizes(raw: bytes) -> None:
+    """Refuse a PDF whose streams decode past MAX_PDF_DECODED in total. Every filter chain is decoded
+    in bounded steps (zlib max_length), so a decompression bomb is stopped before pdfminer sees it."""
+    import base64
+    import binascii
+    import zlib
+    total = 0
+    pos = 0
+    while True:
+        at = raw.find(b"stream", pos)
+        if at < 0:
+            return
+        pos = at + 6
+        if raw[max(0, at - 3):at] == b"end":
+            continue
+        start = pos
+        if raw[start:start + 2] == b"\r\n":
+            start += 2
+        elif raw[start:start + 1] in (b"\n", b"\r"):
+            start += 1
+        end = raw.find(b"endstream", start)
+        if end < 0:
+            end = len(raw)
+        head = raw[max(0, at - 4096):at]
+        obj = head.rfind(b"obj")
+        names = _filter_names(head[obj + 3:] if obj >= 0 else head)
+        data = raw[start:end]
+        for name in names:
+            budget = MAX_PDF_DECODED - total
+            if name in ("FlateDecode", "Fl"):
+                try:
+                    data = zlib.decompressobj().decompress(data, budget + 1)
+                except zlib.error:
+                    break
+            elif name in ("ASCIIHexDecode", "AHx"):
+                try:
+                    digits = re.sub(rb"[^0-9A-Fa-f]", b"", data.split(b">")[0])
+                    data = binascii.unhexlify(digits[:len(digits) // 2 * 2])
+                except (binascii.Error, ValueError):
+                    break
+            elif name in ("ASCII85Decode", "A85"):
+                try:
+                    data = base64.a85decode(data.strip().removesuffix(b"~>"))
+                except ValueError:
+                    break
+            else:
+                break  # LZW and RunLength expand too little to matter; images pass through
+            if len(data) > budget:
+                raise UnreadableFileError(_PDF_TOO_BIG)
+        else:
+            total += len(data) if names else 0
+            if total > MAX_PDF_DECODED:
+                raise UnreadableFileError(_PDF_TOO_BIG)
+
+
+def _child_main(conn, target, arg) -> None:
+    import sys
+    if sys.platform.startswith("linux"):
+        try:
+            import resource
+            resource.setrlimit(resource.RLIMIT_AS, (_CHILD_MEMORY, _CHILD_MEMORY))
+        except (ImportError, ValueError, OSError):  # pragma: no cover
+            pass
+    try:
+        msg = ("ok", target(arg))
+    except UnreadableFileError as exc:
+        msg = ("err", str(exc))
+    except BaseException:
+        msg = ("err", _NO_TABLE)
+    try:
+        conn.send(msg)
+    finally:
+        conn.close()
+
+
+def _run_isolated(target, arg, timeout: float):
+    """target(arg) in a spawned child process with a wall-clock timeout. The child is killed on
+    timeout. Returns the result or raises UnreadableFileError."""
+    import multiprocessing
+    ctx = multiprocessing.get_context("spawn")
+    recv, send = ctx.Pipe(duplex=False)
+    proc = ctx.Process(target=_child_main, args=(send, target, arg), daemon=True)
+    proc.start()
+    send.close()
+    try:
+        if not recv.poll(timeout):
+            raise UnreadableFileError(_PDF_TOO_SLOW)
+        try:
+            kind, value = recv.recv()
+        except (EOFError, OSError):
+            raise UnreadableFileError(_NO_TABLE) from None
+    finally:
+        if proc.is_alive():
+            proc.kill()
+        proc.join(5)
+        recv.close()
+    if kind == "err":
+        raise UnreadableFileError(value)
+    return value
+
+
 def _pdf_rows(raw: bytes) -> list[list[str]]:
+    """Rows of a PDF statement, parsed in a child process (see _run_isolated) after a bounded scan of
+    every stream, so a decompression bomb or a runaway parse can't take the app down."""
+    _check_stream_sizes(raw)
+    return _run_isolated(_pdf_rows_inner, raw, PDF_TIMEOUT_S)
+
+
+def _pdf_rows_inner(raw: bytes) -> list[list[str]]:
     try:
         import pdfplumber
     except ImportError:  # pragma: no cover - pinned in requirements.txt
