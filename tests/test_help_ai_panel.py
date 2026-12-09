@@ -74,7 +74,7 @@ def _app(key="test-key", **state_values):
 
 
 def _ask(at, question=QUESTION):
-    at.text_input(key=TEXT_KEY).set_value(question)
+    at.text_area(key=TEXT_KEY).set_value(question)
     at.button(key=SUBMIT_KEY).click().run()
     assert not at.exception, at.exception
     return at
@@ -86,7 +86,7 @@ def _panel_text(at):
 
 
 def _ai_keys(at):
-    return [w.key for kind in ("text_input", "button") for w in getattr(at, kind) if (w.key or "").startswith("need_help_ai_")]
+    return [w.key for kind in ("text_area", "button") for w in getattr(at, kind) if (w.key or "").startswith("need_help_ai_")]
 
 
 STARTERS = ["How do I cancel a subscription?", "Can I try it without a file?", "Is my data saved?"]
@@ -143,7 +143,7 @@ def test_key_shows_the_form_above_the_search(fake):
     at = _app()
     assert not at.exception
     assert TEXT_KEY in _ai_keys(at) and SUBMIT_KEY in _ai_keys(at)
-    assert at.text_input(key=TEXT_KEY).max_chars == 500
+    assert at.text_area(key=TEXT_KEY).max_chars == 500
     assert "30 of 30 questions left" in _panel_text(at)
     assert fake.calls == []
 

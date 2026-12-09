@@ -430,13 +430,15 @@ def _ask_block(ctx: dict) -> None:
     asked = ""
     if has_key:
         with st.form("need_help_ai_form", clear_on_submit=True):
-            question = st.text_input("Ask a question", key="need_help_ai_question",
-                                     max_chars=help_ai.MAX_QUESTION_CHARS,
-                                     placeholder="Ask how something in Spend Shadow works")
-            submitted = st.form_submit_button("Ask", key="need_help_ai_submit")
+            question = st.text_area("Ask a question", key="need_help_ai_question",
+                                    max_chars=help_ai.MAX_QUESTION_CHARS, height=110,
+                                    placeholder="Ask how something in Spend Shadow works")
+            submitted = st.form_submit_button("Ask", key="need_help_ai_submit",
+                                              type="primary", width="stretch")
         asked = question.strip() if submitted else ""
+    st.caption("Try one:")
     for i, starter in enumerate(AI_STARTERS):
-        if st.button(starter, key=f"need_help_ai_starter_{i}"):
+        if st.button(starter, key=f"need_help_ai_starter_{i}", width="stretch"):
             asked = starter
     if asked and not has_key:
         # No key: the starter answers from the built-in help entries, no model, no question budget.
