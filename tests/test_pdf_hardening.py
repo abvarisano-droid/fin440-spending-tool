@@ -85,6 +85,15 @@ def test_ccitt_fax_with_huge_columns_is_refused_quickly():
     _refused_quickly(_pdf_with_stream(b"\x00\x01\x02\x03", entry), NO_COMPRESSION)
 
 
+@pytest.mark.parametrize("columns", [2_000_000, 1_000_000_000])
+def test_png_predictor_with_huge_columns_is_refused_quickly(columns):
+    # pdfminer allocates about 9 bytes per column for a PNG predictor, so 1e9 columns is GBs.
+    # The 2 million case is just over the 1,000,000 row-size limit and allocates only about 18 MB
+    # if the guard is missing, so it is the safe case to watch fail.
+    entry = f"/FlateDecode /DecodeParms << /Predictor 12 /Columns {columns} >>"
+    _refused_quickly(_pdf_with_stream(zlib.compress(b"\x00" * 64), entry), ingest._PDF_TOO_BIG)
+
+
 def test_many_streams_under_the_cap_each_but_over_in_total_are_refused():
     chunk = zlib.compress(b"0" * (20 * 1024 * 1024), 9)
     shim = ingest._BoundedZlib()

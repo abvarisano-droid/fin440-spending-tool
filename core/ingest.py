@@ -445,6 +445,17 @@ def _pdf_rows_inner(raw: bytes) -> list[list[str]]:
     pdftypes.lzwdecode = _refuse_filter
     pdftypes.rldecode = _refuse_filter
     pdftypes.ccittfaxdecode = _refuse_filter
+    # pdfminer allocates about 9 bytes per column for a PNG predictor (/Columns near 1e9 is GBs, and
+    # Windows has no memory cap). One row of a statement stream is tiny, so refuse past 1,000,000 bytes.
+    _real_png_predictor = pdftypes.apply_png_predictor
+
+    def _bounded_png_predictor(pred, colors, columns, bitspercomponent, data):
+        if colors * columns * bitspercomponent // 8 > 1_000_000:
+            shim.tripped = True  # reported as the too-big message even if pdfplumber wraps the error
+            raise UnreadableFileError(_PDF_TOO_BIG)
+        return _real_png_predictor(pred, colors, columns, bitspercomponent, data)
+
+    pdftypes.apply_png_predictor = _bounded_png_predictor
     try:
         pdf = pdfplumber.open(io.BytesIO(raw))
     except Exception as exc:
