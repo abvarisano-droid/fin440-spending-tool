@@ -1,6 +1,7 @@
 import streamlit as st
 
 from core import ingest, state
+from core import playground as pg
 
 # st.video cannot set playsinline (an iPhone would open it full screen) and cannot wait until it is half in
 # view, so this small script sets playsinline and plays the muted clip once when 50% of it is on screen
@@ -55,6 +56,19 @@ FILES_WORK = ["CSV exports only, up to 10 MB.",
               "Tested with Chase, Bank of America, Wells Fargo, Capital One, Amex and Discover exports.",
               "PDFs, Excel files and screenshots are not accepted."]
 PLAY_SENTENCE = "Enter an amount in the Playground to see what it could have grown to in each fund."
+PLAY_RESULT = "See what it would be worth today, with real closing prices."
+
+
+def play_steps():
+    """The Playground card's three steps, read from the Playground's own constants (never typed lists)."""
+    periods = list(pg.PERIODS)
+    starts = (", ".join(periods[:-1]) + " or " + periods[-1]) if len(periods) > 1 else "".join(periods)
+    funds = ", ".join(f"{t} ({n})" for t, n in pg.FUNDS.items())
+    return ["Put in an amount once and, if you like, a monthly amount.",
+            f"Pick a start: {starts} ago.",
+            f"Race up to {pg.MAX_FUNDS} funds. {funds}."]
+
+
 BEST_STEPS = ["Export 3 to 6 months of your card or checking history as a CSV.",
               "Upload it and confirm the columns.",
               "Review your categories on Spending.",
@@ -99,6 +113,9 @@ with st.container(key="home_hero"):
         with play_col, st.container(key="home_path_play"):
             st.subheader("No file? Use the Playground")
             st.write(PLAY_SENTENCE)
+            st.markdown("**How it works**")
+            st.markdown("\n".join(f"{i}. {line}" for i, line in enumerate(play_steps(), 1)))
+            st.caption(PLAY_RESULT)
             with st.container(key="home_playground"):
                 st.page_link("app_pages/playground.py", label="Try the Playground", icon=":material/show_chart:")
         if tx is not None:

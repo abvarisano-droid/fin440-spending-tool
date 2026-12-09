@@ -108,6 +108,37 @@ def test_playground_path_has_the_exact_sentence_and_the_kept_link():
     assert links == [("Try the Playground", "playground")]
 
 
+def _play_text(at):
+    return "\n".join(_texts(_block(at.main, "home_path_play")))
+
+
+def test_playground_card_how_it_works_reads_the_code_constants():
+    from core import playground as pg
+    at = _app()
+    assert not at.exception
+    text = _play_text(at)
+    for period in pg.PERIODS:
+        assert period in text, period
+    for ticker, name in pg.FUNDS.items():
+        assert f"{ticker} ({name})" in text, ticker
+    assert f"up to {pg.MAX_FUNDS}" in text
+    assert "See what it would be worth today, with real closing prices." in text
+    assert re.search(r"^1\. Put in an amount once", text, re.M)
+    assert "—" not in text
+
+
+def test_playground_card_follows_the_constants(monkeypatch):
+    from core import playground as pg
+    monkeypatch.setattr(pg, "FUNDS", {"ZZZ": "Zed fund", "YYY": "Why fund"})
+    monkeypatch.setattr(pg, "PERIODS", {"2 years": 2, "7 years": 7})
+    monkeypatch.setattr(pg, "MAX_FUNDS", 3)
+    text = _play_text(_app())
+    assert "ZZZ (Zed fund), YYY (Why fund)" in text
+    assert "2 years or 7 years ago" in text
+    assert "up to 3" in text
+    assert "VOO (S&P 500)" not in text and "10 years" not in text
+
+
 def test_sample_is_a_quiet_link_button_only_while_no_data_is_loaded():
     at = _app()
     sample = at.button(key="home_sample")

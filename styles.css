@@ -2377,6 +2377,7 @@ button[data-variant="segmented_control"]:focus-visible {
 }
 
 .st-key-home_path_file ul,
+.st-key-home_path_play ol,
 .st-key-home_best ol {
   margin: 0;
   padding-left: 1.2rem;
