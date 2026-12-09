@@ -1,3 +1,5 @@
+from datetime import date
+
 import streamlit as st
 
 from core import proof, ui
@@ -19,6 +21,7 @@ ui.page_header(
 def show_checks(checks, verdict, after, caption):
     """The verdict line, the table (and its phone list) and the method list for a set of checks."""
     passed = sum(c.passed for c in checks)
+    st.session_state["_proof_last"] = {"date": date.today().isoformat(), "passed": passed, "total": len(checks)}
     with ui.section("proof_checks", "Live checks"):
         ok = passed == len(checks)
         st.markdown(f":{'green' if ok else 'red'}-badge[:material/{'check_circle' if ok else 'error'}: {'All clear' if ok else 'Check failed'}] **{passed} of {len(checks)} {verdict}**{after}")

@@ -36,4 +36,11 @@ page = st.navigation(
     },
     position="top",
 )
+# One help button for every page, defined once here. Its content is in core/help.py.
+from core.help import render_panel  # noqa: E402
+
+with st.container(key="need_help_bar", horizontal=True, horizontal_alignment="right"):
+    with st.popover("Need help?", icon=":material/help:", key="need_help"):
+        render_panel()
+
 page.run()

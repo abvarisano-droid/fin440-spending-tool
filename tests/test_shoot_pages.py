@@ -61,7 +61,9 @@ def test_guide_shots_are_step_1_to_5_at_1280_by_800():
     src = _src()
     assert 'f"step-{n}.png"' in src and "assets" in src and "guide" in src
     assert "1280" in src and "800" in src
-    guide = (ROOT / "app_pages" / "guide.py").read_text(encoding="utf-8")
+    # the steps and their links live in core/help.py (shared with the help panel); guide.py draws them
+    guide = ((ROOT / "app_pages" / "guide.py").read_text(encoding="utf-8")
+             + (ROOT / "core" / "help.py").read_text(encoding="utf-8"))
     for n, slug in enumerate(steps, start=1):
         assert slug in guide, (n, slug)     # each shot is a page that guide step links to
 
