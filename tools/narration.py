@@ -36,22 +36,20 @@ LINES = {
     "outro": "That's it. Upload your statement, or try the sample, and see what your spending could become.",
 }
 
-# The landing video (tools/record_landing.py): Home and its three steps, the sample statement, Spending (Your
-# categories above Cancel a subscription), the shadow portfolio,
-# the Roth calculator on a percent of wants, the Playground last (practice money), a short end card. Each
-# line says what the feature does and why it matters, plainly. It never claims "nothing is sent" (tickers go
-# to Yahoo) and states no figures the pages do not show.
+# The how-to video (tools/record_landing.py): Home (two paths, What files work, Best way to use it), the
+# Playground, the Need help popover (a starter question, a stepped answer), the FAQ page, a short end card. Each
+# line plays while its on-screen action happens. It never claims "nothing is sent" (tickers go to Yahoo) and
+# states no figures the pages do not show.
 LANDING_LINES = {
     "welcome": "Welcome to Spend Shadow. See what your spending could have grown into.",
-    "steps": "Home lays out three steps: try the Shadow Portfolio, try the Roth calculator, "
-             "or try the Playground if you have typed amounts.",
-    "upload": "Upload your bank file, or use the sample statement, a fictional file.",
-    "spending": "Spending sorts every purchase. Double check your categories, and edit any that look off.",
-    "shadow": "The shadow portfolio pretends each purchase bought an index fund that day, "
-              "and shows what it would be worth now.",
-    "roth": "The Roth calculator puts a percent of your monthly wants into a Roth IRA, "
-            "up to the yearly limit, and it grows tax-free.",
-    "playground": "Last, the Playground. It is for typed amounts, with practice money and no file needed.",
+    "paths": "Home has two paths. Upload your bank file, or try the Playground if you have no file.",
+    "files": "What files work? A CSV export from your bank or card website, up to ten megabytes.",
+    "best": "Best way to use it: export a few months of history, upload it, then review your categories.",
+    "playground": "The Playground takes typed amounts and practice money. Change a box, and the chart updates.",
+    "help_open": "Stuck? Open Need help.",
+    "help_ask": "Tap a starter question, and the answer comes back in steps.",
+    "help_steps": "Here are the steps, one at a time.",
+    "faq": "The FAQ, right in the top menu, covers how it is verified and how to do things. Search it, or pick a tab.",
     "outro": "Held only for this session, never saved.",
 }
 

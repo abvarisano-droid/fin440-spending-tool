@@ -74,7 +74,7 @@ def _app(key="test-key", **state_values):
 
 
 def _ask(at, question=QUESTION):
-    at.text_input(key=TEXT_KEY).set_value(question)
+    at.text_area(key=TEXT_KEY).set_value(question)
     at.button(key=SUBMIT_KEY).click().run()
     assert not at.exception, at.exception
     return at
@@ -86,7 +86,7 @@ def _panel_text(at):
 
 
 def _ai_keys(at):
-    return [w.key for kind in ("text_input", "button") for w in getattr(at, kind) if (w.key or "").startswith("need_help_ai_")]
+    return [w.key for kind in ("text_area", "button") for w in getattr(at, kind) if (w.key or "").startswith("need_help_ai_")]
 
 
 STARTERS = ["How do I cancel a subscription?", "Can I try it without a file?", "Is my data saved?"]
@@ -103,33 +103,75 @@ def _history_order(text, *needles):
 def test_no_key_draws_nothing_new(fake):
     at = _app(key=None)
     assert not at.exception
-    assert _ai_keys(at) == []
+    assert TEXT_KEY not in _ai_keys(at) and SUBMIT_KEY not in _ai_keys(at)  # no Ask box without a key
     assert "questions left" not in _panel_text(at)
-    assert at.text_input(key="need_help_search")  # the keyword search is still there
-    assert [t.label for t in at.tabs][-4:] == [
-        "How is this verified?", "When were prices last updated?", "How do I...?", "Explain a concept"]
+    assert [_starter(at, i).label for i in range(3)] == STARTERS  # starters show without a key
+    assert at.get_by_key("need_help_faq_link")
     assert fake.calls == []
+
+
+def test_no_key_starter_gives_the_built_in_answer(fake):
+    at = _app(key=None)
+    _starter(at, 1).click().run()
+    assert not at.exception, at.exception
+    text = _panel_text(at)
+    assert f"**{STARTERS[1]}**" in text
+    from core import help as helpmod
+    entry_text = helpmod.answer(STARTERS[1], {})[0][1]
+    assert helpmod._numbered_lines(helpmod.esc(entry_text)) in text  # the entry text, no title run-on
+    assert fake.calls == []
+    assert "questions left" not in text
+
+
+def test_no_key_starter_steps_are_separate_lines(fake):
+    at = _app(key=None)
+    _starter(at, 0).click().run()
+    assert not at.exception, at.exception
+    text = _panel_text(at)
+    assert "?." not in text
+    lines = [ln.strip() for ln in text.splitlines()]
+    assert any(ln.startswith("1. ") for ln in lines)
+    assert any(ln.startswith("2. ") for ln in lines)
 
 
 def test_blank_key_draws_nothing_new(fake):
     at = _app(key="   ")
-    assert _ai_keys(at) == []
+    assert TEXT_KEY not in _ai_keys(at)
 
 
 def test_key_shows_the_form_above_the_search(fake):
     at = _app()
     assert not at.exception
     assert TEXT_KEY in _ai_keys(at) and SUBMIT_KEY in _ai_keys(at)
-    assert at.text_input(key=TEXT_KEY).max_chars == 500
+    assert at.text_area(key=TEXT_KEY).max_chars == 500
     assert "30 of 30 questions left" in _panel_text(at)
     assert fake.calls == []
 
 
+def test_only_cited_sources_are_returned():
+    client = FakeClient(text="Annuity due means payments at the start of each period.")
+    out = help_ai.ask("what is annuity due", {}, client=client)
+    assert out["sources"] and all(s.lower() in out["text"].lower() for s in out["sources"])
+    assert len(out["sources"]) < len(out["hits"])  # retrieved but not named: dropped
+
+
+def test_no_sources_when_answer_names_none():
+    out = help_ai.ask("what is annuity due", {}, client=FakeClient(text="Payments at the start of the period."))
+    assert out["sources"] == []
+
+
+def test_sources_line_skipped_when_answer_has_one(fake):
+    fake._text = "Annuity due pays at the start.\nSources: Annuity due"
+    text = _panel_text(_ask(_app()))
+    assert text.count("Sources:") == 1
+
+
 def test_question_is_answered_with_sources(fake):
+    fake._text = "Annuity due is the start-of-period annuity formula."
     at = _ask(_app())
     assert len(fake.calls) == 1
     text = _panel_text(at)
-    assert "It is the start-of-period annuity formula." in text
+    assert "Annuity due is the start-of-period annuity formula." in text
     assert "Sources:" in text and "Annuity due" in text
     assert "29 of 30 questions left" in text
 
@@ -198,7 +240,7 @@ def test_limit_message_keeps_history_visible(fake):
 
 def test_answer_survives_a_rerun(fake):
     at = _ask(_app())
-    at.text_input(key="need_help_search").set_value("xirr").run()
+    at.run()
     assert not at.exception
     assert "It is the start-of-period annuity formula." in _panel_text(at)
     assert len(fake.calls) == 1
@@ -214,7 +256,7 @@ def test_empty_question_is_ignored(fake):
 def test_31st_question_is_refused(fake):
     at = _ask(_app(**{help_ai.QUESTION_COUNT_KEY: 30}))
     assert fake.calls == []
-    assert "You have used all 30 questions for this session. The search and tabs below still work." in _panel_text(at)
+    assert "You have used all 30 questions for this session. The FAQ still works." in _panel_text(at)
 
 
 def test_30th_question_still_goes_through(fake):

@@ -259,6 +259,115 @@ h3 {
   line-height: 1.55;
 }
 
+/* Need help? button: fixed right under the "Spend Shadow" wordmark, right-aligned with it. The
+   wordmark's right edge sits 16px (pill offset) + 26px (its own inset) from the viewport edge. */
+.st-key-need_help_bar {
+  position: fixed;
+  top: 80px;
+  right: 42px;
+  left: auto;
+  width: auto;
+  z-index: 1000050;
+}
+
+@media (max-width: 640px) {
+  .st-key-need_help_bar {
+    top: 72px;
+    right: 28px;    /* 8px pill offset + 20px wordmark inset */
+  }
+
+  /* Room under the pill for the fixed help button. */
+  [data-testid="stMainBlockContainer"] {
+    padding-top: 7.25rem;
+  }
+}
+
+/* The rise animation's forwards fill keeps a transform, which would make this wrapper the containing
+   block of the fixed bar. No animation on the wrapper that holds it. */
+[data-testid="stMainBlockContainer"] > [data-testid="stVerticalBlock"] > *:has(.st-key-need_help_bar) {
+  animation: none;
+}
+
+/* Need help? panel: a tall narrow column pinned to the right, starting just under the button and
+   running to near the viewport bottom. On wide screens it sits in the empty gutter beside the
+   1180px content column (width = gutter minus 40px for the 42px right offset, gap and scrollbar);
+   below 1940px the gutter is under 340px, so it stays 360px and may overlap. Full width on a phone. */
+[data-testid="stPopoverBody"]:has(.st-key-need_help_faq_link) {
+  width: 360px;
+  max-width: calc(100vw - 2rem) !important;
+  min-width: min(340px, calc(100vw - 2rem));
+  height: calc(100vh - 128px - 24px);
+  max-height: calc(100vh - 128px - 24px);
+  overflow-y: auto;
+  transform: none !important;
+  left: auto !important;
+  right: 42px;
+  top: 128px !important;
+}
+
+@media (min-width: 1940px) {
+  [data-testid="stPopoverBody"]:has(.st-key-need_help_faq_link) {
+    width: clamp(340px, calc((100vw - 1180px) / 2 - 40px), 440px);
+  }
+}
+
+@media (max-width: 640px) {
+  [data-testid="stPopoverBody"]:has(.st-key-need_help_faq_link) {
+    width: calc(100vw - 2rem);
+    right: 1rem;
+    top: 120px !important;
+    height: calc(100vh - 120px - 24px);
+    max-height: calc(100vh - 120px - 24px);
+  }
+}
+
+/* FAQ is a top-level menu item, kept last in the bar (Streamlit lists ungrouped pages first). */
+[data-testid="stToolbar"] div:has(> div > [data-testid="stTopNavLinkContainer"]):has([href$="/faq"]) {
+  order: 99 !important;    /* the nav row sets an inline order per item */
+}
+
+.st-key-need_help_faq_link {
+  margin-top: 0.25rem;
+}
+
+/* Starters: full width, left-aligned, evenly spaced. */
+.st-key-need_help_ai_starter_0 button,
+.st-key-need_help_ai_starter_1 button,
+.st-key-need_help_ai_starter_2 button,
+.st-key-need_help_ai_starter_0 button > div,
+.st-key-need_help_ai_starter_1 button > div,
+.st-key-need_help_ai_starter_2 button > div,
+.st-key-need_help_ai_starter_0 button [data-testid="stMarkdownContainer"],
+.st-key-need_help_ai_starter_1 button [data-testid="stMarkdownContainer"],
+.st-key-need_help_ai_starter_2 button [data-testid="stMarkdownContainer"] {
+  justify-content: flex-start;
+  text-align: left;
+  width: 100%;
+}
+.st-key-need_help_ai_starter_0 button p,
+.st-key-need_help_ai_starter_1 button p,
+.st-key-need_help_ai_starter_2 button p {
+  text-align: left;
+}
+
+/* History answers read a size up. */
+[data-testid="stPopoverBody"]:has(.st-key-need_help_faq_link) [data-testid="stMarkdownContainer"] p,
+[data-testid="stPopoverBody"]:has(.st-key-need_help_faq_link) [data-testid="stMarkdownContainer"] li {
+  font-size: 1rem;
+  line-height: 1.6;
+}
+
+/* Disclaimers ("not financial advice", "fictional sample"): one step up and a touch darker. */
+.st-key-home_disclaimer [data-testid="stCaptionContainer"],
+.st-key-home_disclaimer [data-testid="stCaptionContainer"] p,
+.st-key-shadow_disclaimer [data-testid="stCaptionContainer"],
+.st-key-shadow_disclaimer [data-testid="stCaptionContainer"] p,
+.st-key-cancel_disclaimer [data-testid="stCaptionContainer"],
+.st-key-cancel_disclaimer [data-testid="stCaptionContainer"] p {
+  font-size: 0.95rem;
+  color: #3a413d;
+}
+
 /* The page lede: the plain caption right under a title reads a size up. */
 [data-testid="stMainBlockContainer"] > [data-testid="stVerticalBlock"] > [data-testid="stElementContainer"]:has([data-testid="stCaptionContainer"]):not(:has([aria-label="school icon"])) [data-testid="stCaptionContainer"] p {
   font-size: 15.5px;
@@ -2630,4 +2739,116 @@ button[data-variant="segmented_control"]:focus-visible {
   [class*="st-key-home_step_"] {
     border-color: #4f5752 !important;
   }
+}
+
+/* Need help panel: Apple-like glass (liquid-glass-spec) */
+[data-testid="stPopoverBody"]:has(.st-key-need_help_faq_link) {
+  background: rgba(255, 255, 255, 0.72) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(20px) saturate(180%);
+  border: 1px solid rgba(26, 29, 27, 0.08) !important;
+  border-radius: 20px !important;
+  padding: 16px;
+  box-shadow: 0 1px 2px rgba(26, 29, 27, 0.06), 0 8px 24px rgba(26, 29, 27, 0.08),
+    0 24px 48px rgba(26, 29, 27, 0.06) !important;
+  overscroll-behavior: contain;
+  animation: ss-help-in 180ms var(--ss-ease) both;
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  [data-testid="stPopoverBody"]:has(.st-key-need_help_faq_link) {
+    background: rgba(250, 252, 253, 0.97) !important;
+  }
+}
+
+@keyframes ss-help-in {
+  from { opacity: 0; translate: 0 6px; }
+  to { opacity: 1; translate: 0 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-testid="stPopoverBody"]:has(.st-key-need_help_faq_link) {
+    animation: none;
+  }
+}
+
+[data-testid="stPopoverBody"]:has(.st-key-need_help_faq_link) [data-testid="stVerticalBlock"] {
+  gap: 8px;
+}
+
+[data-testid="stPopoverBody"]:has(.st-key-need_help_faq_link) textarea {
+  border-radius: 12px;
+  background: rgba(26, 29, 27, 0.04);
+  border: 1px solid rgba(26, 29, 27, 0.12);
+  color: var(--ss-ink);
+  padding: 12px 16px;
+  transition: border-color 150ms var(--ss-ease), box-shadow 150ms var(--ss-ease), background-color 150ms var(--ss-ease);
+}
+
+[data-testid="stPopoverBody"]:has(.st-key-need_help_faq_link) [data-baseweb="textarea"],
+[data-testid="stPopoverBody"]:has(.st-key-need_help_faq_link) [data-baseweb="base-input"] {
+  border-radius: 12px;
+  background: transparent;
+  border-color: transparent;
+}
+
+[data-testid="stPopoverBody"]:has(.st-key-need_help_faq_link) textarea:focus {
+  background: rgba(255, 255, 255, 0.9);
+  border-color: var(--ss-teal);
+  box-shadow: 0 0 0 3px rgba(10, 113, 108, 0.28);
+  outline: none;
+}
+
+[data-testid="stPopoverBody"]:has(.st-key-need_help_faq_link) .st-key-need_help_ai_submit button {
+  width: 100%;
+  border-radius: 999px;
+  background: var(--ss-teal);
+  border: 1px solid transparent;
+  color: #ffffff;
+  min-height: 44px;
+  transition: filter 150ms var(--ss-ease), transform 150ms var(--ss-ease);
+}
+
+[data-testid="stPopoverBody"]:has(.st-key-need_help_faq_link) .st-key-need_help_ai_submit button p {
+  color: #ffffff;
+}
+
+@media (hover: hover) {
+  [data-testid="stPopoverBody"]:has(.st-key-need_help_faq_link) .st-key-need_help_ai_submit button:hover {
+    filter: brightness(1.08);
+  }
+}
+
+[data-testid="stPopoverBody"]:has(.st-key-need_help_faq_link) .st-key-need_help_ai_submit button:active {
+  transform: scale(0.98);
+}
+
+[data-testid="stPopoverBody"]:has(.st-key-need_help_faq_link) [class*="st-key-need_help_ai_starter_"] button {
+  width: 100%;
+  border-radius: 999px;
+  background: rgba(26, 29, 27, 0.05) !important;
+  border: 1px solid transparent !important;
+  box-shadow: none !important;
+  color: var(--ss-ink);
+  justify-content: flex-start;
+  text-align: left;
+  padding: 8px 16px;
+  transition: background-color 150ms var(--ss-ease), transform 150ms var(--ss-ease);
+}
+
+[data-testid="stPopoverBody"]:has(.st-key-need_help_faq_link) [class*="st-key-need_help_ai_starter_"] button > div,
+[data-testid="stPopoverBody"]:has(.st-key-need_help_faq_link) [class*="st-key-need_help_ai_starter_"] button p {
+  justify-content: flex-start;
+  text-align: left;
+  width: 100%;
+}
+
+@media (hover: hover) {
+  [data-testid="stPopoverBody"]:has(.st-key-need_help_faq_link) [class*="st-key-need_help_ai_starter_"] button:hover {
+    background: rgba(10, 113, 108, 0.1) !important;
+  }
+}
+
+[data-testid="stPopoverBody"]:has(.st-key-need_help_faq_link) [class*="st-key-need_help_ai_starter_"] button:active {
+  transform: scale(0.98);
 }

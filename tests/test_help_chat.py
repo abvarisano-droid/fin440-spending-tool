@@ -170,10 +170,13 @@ def test_nav_matches_streamlit_app_menu():
     src = (ROOT / "streamlit_app.py").read_text(encoding="utf-8")
     nav, section = [], None
     for line in src.splitlines():
-        m = re.match(r'\s*"(Start|Your money|Explore)": \[', line)
+        m = re.match(r'\s*"(Start|Your money|Explore|)": \[', line)
         if m:
             section = m.group(1)
         t = re.search(r'st\.Page\("[^"]+", title="([^"]+)"', line)
-        if t and section:
+        if t and section is not None:
             nav.append((section, t.group(1)))
     assert nav == [(s, t) for s, t, _d in helpmod.NAV]
+    # FAQ is its own top-level menu item, last, never inside the Start dropdown.
+    assert nav[-1] == ("", "FAQ")
+    assert helpmod.page_path("FAQ") == "FAQ"

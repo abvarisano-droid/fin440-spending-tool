@@ -33,6 +33,10 @@ page = st.navigation(
             st.Page("app_pages/playground.py", title="Playground", icon=":material/sports_esports:"),
             st.Page("app_pages/proof.py", title="Proof", icon=":material/verified:"),
         ],
+        # A section keyed "" renders as a plain top-level menu item, last in the bar.
+        "": [
+            st.Page("app_pages/faq.py", title="FAQ", icon=":material/quiz:"),
+        ],
     },
     position="top",
 )

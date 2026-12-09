@@ -202,13 +202,14 @@ NAV = [
     ("Your money", "Roth calculator", "what part of your wants could grow to by retirement."),
     ("Explore", "Playground", "no file needed: practice money in funds, and a Roth by age."),
     ("Explore", "Proof", "rechecks the key numbers a second way; download the Excel workbook."),
+    ("", "FAQ", "search the help, or browse how numbers are checked, when prices were updated, how to do things and what terms mean."),
 ]
 
 
 def page_path(title: str) -> str:
     """"Section > Page" exactly as the top menu shows it."""
     section = next(s for s, t, _d in NAV if t == title)
-    return f"{section} > {title}"
+    return f"{section} > {title}" if section else title
 
 
 def _wants_list() -> str:
@@ -408,11 +409,16 @@ def _show(entry: dict) -> None:
     st.caption(f"Source: `{entry['source']}`")
 
 
+def _numbered_lines(s: str) -> str:
+    """Put each "1. ", "2. " step on its own line so Markdown draws a real numbered list."""
+    return re.sub(r"(?<=\S) (?=\d{1,2}\. )", "\n", s)
+
+
 AI_HISTORY_KEY = "_help_ai_history"
 AI_LIMIT_HIT_KEY = "_help_ai_limit_hit"
 AI_STARTERS = ("How do I cancel a subscription?", "Can I try it without a file?", "Is my data saved?")
 AI_LIMIT_MESSAGE = (f"You have used all {HELP_AI_QUESTION_LIMIT} questions for this session. "
-                    "The search and tabs below still work.")
+                    "The FAQ still works.")
 
 
 def _ask_block(ctx: dict) -> None:
@@ -420,17 +426,32 @@ def _ask_block(ctx: dict) -> None:
     import streamlit as st
 
     from core import help_ai
-    if not help_ai.get_api_key():
-        return
-    with st.form("need_help_ai_form", clear_on_submit=True):
-        question = st.text_input("Ask a question", key="need_help_ai_question", max_chars=help_ai.MAX_QUESTION_CHARS,
-                                 placeholder="Ask how something in Spend Shadow works")
-        submitted = st.form_submit_button("Ask", key="need_help_ai_submit")
-    asked = question.strip() if submitted else ""
+    has_key = bool(help_ai.get_api_key())
+    asked = ""
+    if has_key:
+        with st.form("need_help_ai_form", clear_on_submit=True):
+            question = st.text_area("Ask a question", key="need_help_ai_question",
+                                    max_chars=help_ai.MAX_QUESTION_CHARS, height=110,
+                                    placeholder="Ask how something in Spend Shadow works")
+            submitted = st.form_submit_button("Ask", key="need_help_ai_submit",
+                                              type="primary", width="stretch")
+        asked = question.strip() if submitted else ""
+    st.caption("Try one:")
     for i, starter in enumerate(AI_STARTERS):
-        if st.button(starter, key=f"need_help_ai_starter_{i}"):
+        if st.button(starter, key=f"need_help_ai_starter_{i}", width="stretch"):
             asked = starter
-    if asked:
+    if asked and not has_key:
+        # No key: the starter answers from the built-in help entries, no model, no question budget.
+        hits = answer(asked, ctx)
+        history = st.session_state.setdefault(AI_HISTORY_KEY, [])
+        if hits:
+            title, text, _source = hits[0]
+            history.append({"question": asked, "text": text, "fallback": False,
+                            "hits": [], "sources": []})
+        else:
+            history.append({"question": asked, "text": "No built-in answer for that. Browse the FAQ.",
+                            "fallback": False, "hits": [], "sources": []})
+    elif asked:
         if not help_ai.take_question(st.session_state):
             st.session_state[AI_LIMIT_HIT_KEY] = True
         else:
@@ -438,27 +459,38 @@ def _ask_block(ctx: dict) -> None:
                 result = help_ai.ask(asked, ctx)
             history = st.session_state.setdefault(AI_HISTORY_KEY, [])
             history.append({"question": asked, **result})
-    left = HELP_AI_QUESTION_LIMIT - st.session_state.get(help_ai.QUESTION_COUNT_KEY, 0)
-    st.caption(f"{left} of {HELP_AI_QUESTION_LIMIT} questions left")
+    if has_key:
+        left = HELP_AI_QUESTION_LIMIT - st.session_state.get(help_ai.QUESTION_COUNT_KEY, 0)
+        st.caption(f"{left} of {HELP_AI_QUESTION_LIMIT} questions left")
     if st.session_state.get(AI_LIMIT_HIT_KEY):
         st.caption(AI_LIMIT_MESSAGE)
     for item in reversed(st.session_state.get(AI_HISTORY_KEY, [])[-HELP_AI_QUESTION_LIMIT:]):
         st.markdown(f"**{esc(item['question'])}**")
-        st.markdown(esc(item["text"]))
+        st.markdown(_numbered_lines(esc(item["text"])))
         if item["fallback"]:
-            for title, text, source in item["hits"][:6]:
+            for title, text, source in item["hits"][:3]:
                 _show(_entry(title, text, source))
-        st.caption("Sources: " + esc(", ".join(item["sources"]) or "none"))
+        elif item["sources"] and not re.search(r"(?im)^\s*sources?:", item["text"]):
+            st.caption("Sources: " + esc(", ".join(item["sources"])))
         st.divider()
 
 
 def render_panel() -> None:
-    """The search box and the four tabs. Reads session state only; never fetches prices."""
+    """The Ask box, the starters, the history and a link to the FAQ. Never fetches prices."""
     import streamlit as st
 
     ctx = session_context()
     _ask_block(ctx)
-    query = st.text_input("Search help", key="need_help_search", placeholder="Try annuity due or verified")
+    with st.container(key="need_help_faq_link"):
+        st.page_link("app_pages/faq.py", label="Browse the FAQ", icon=":material/quiz:")
+
+
+def render_faq() -> None:
+    """The FAQ page body: the search box and the four tabs. Reads session state only; never fetches prices."""
+    import streamlit as st
+
+    ctx = session_context()
+    query = st.text_input("Search help", key="faq_search", placeholder="Try annuity due or verified")
     if query.strip():
         hits = answer(query, ctx)
         if not hits:

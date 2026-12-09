@@ -103,7 +103,7 @@ def test_home_is_the_default_page_and_renders(fake_prices):
 
 def test_home_has_exactly_one_primary_button_and_it_uploads(fake_prices):
     at = _app()
-    primaries = [b.label for b in at.button if b.proto.type == "primary"]
+    primaries = [b.label for b in at.button if b.proto.type == "primary" and b.key != "need_help_ai_submit"]
     assert primaries == ["Upload your bank file"]
     at.button(key="home_upload").click().run()
     assert not at.exception
@@ -165,7 +165,8 @@ def test_home_trust_line_sits_right_after_the_upload_button_in_the_file_path(fak
 def test_home_playground_link_is_not_a_primary_button(fake_prices):
     at = _app()
     assert all(b.label != PLAYGROUND_LABEL for b in at.button)
-    assert [b.label for b in at.button if b.proto.type == "primary"] == ["Upload your bank file"]
+    assert [b.label for b in at.button
+            if b.proto.type == "primary" and b.key != "need_help_ai_submit"] == ["Upload your bank file"]
 
 
 def test_home_shows_the_trust_line_the_privacy_note_and_the_disclaimer(fake_prices):
