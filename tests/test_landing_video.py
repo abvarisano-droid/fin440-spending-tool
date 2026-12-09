@@ -50,7 +50,7 @@ def test_loaded_line_tells_the_truth_and_uses_the_new_sample_label():
     assert "Use the sample statement" in text
 
 
-LINE_KEYS = ["welcome", "paths", "files", "best", "playground", "help_open", "help_ask", "help_steps", "faq",
+LINE_KEYS = ["welcome", "paths", "files", "best", "pdf", "playground", "help_open", "help_ask", "help_steps", "faq",
              "outro"]
 
 
@@ -121,6 +121,20 @@ def test_landing_recorder_walks_home_playground_help_popover_and_faq_page():
     assert rec.index('d.line("best")') < rec.index('slug="playground"') < rec.index('d.line("help_open"') \
         < rec.index(".st-key-need_help_ai_starter_0") < rec.index('slug="faq"')
     assert "api" not in rec.lower().replace("capture", "")      # the starter uses the keyword answer, no API call
+
+
+def test_landing_recorder_uploads_the_sample_pdf_and_spotlights_the_note_and_download_button():
+    src = _landing_src()
+    rec = _record_body()
+    assert "tests\", \"fixtures\", \"sample_statement.pdf\"" in src and (ROOT / "tests/fixtures/sample_statement.pdf").exists()
+    scene = rec[rec.index('d.go("Upload"'):rec.index('slug="playground"')]
+    assert 'slug="upload"' in scene and "set_input_files(SAMPLE_PDF)" in scene
+    assert ".st-key-pdf_csv_download" in scene and 'stAlert' in scene and 'd.line("pdf")' in scene
+    assert "click" not in scene.replace("d.clicked", "")      # the download button is spotlighted, never clicked
+    assert rec.index('d.line("best")') < rec.index('d.go("Upload"') < rec.index('slug="playground"')
+    pdf = narration.LANDING_LINES["pdf"].lower()
+    assert "pdf" in pdf and "csv" in pdf and "download" in pdf
+    assert "pdf" in _captions()["pdf"].lower() and "csv" in _captions()["pdf"].lower()
 
 
 def test_narration_cli_can_pick_the_landing_script_and_keeps_the_old_usage():
