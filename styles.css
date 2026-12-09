@@ -2927,8 +2927,16 @@ button[data-variant="segmented_control"]:focus-visible {
   margin: 0;
 }
 
-[data-testid="stPopoverBody"]:has(.st-key-need_help_faq_link) [class*="st-key-need_help_msg_user_"] [data-testid="stMarkdownContainer"] :is(p, li, strong, code) {
+[data-testid="stPopoverBody"]:has(.st-key-need_help_faq_link) [class*="st-key-need_help_msg_user_"] [data-testid="stMarkdownContainer"] :is(p, li, strong, code, a) {
   color: #ffffff;
+}
+
+[data-testid="stPopoverBody"]:has(.st-key-need_help_faq_link) [class*="st-key-need_help_msg_user_"] [data-testid="stMarkdownContainer"] a {
+  text-decoration: underline;
+}
+
+[data-testid="stPopoverBody"]:has(.st-key-need_help_faq_link) [class*="st-key-need_help_msg_user_"] [data-testid="stMarkdownContainer"] code {
+  background: rgba(0, 0, 0, 0.25);  /* darkens the teal, so white text stays above AA (about 8:1) */
 }
 
 [data-testid="stPopoverBody"]:has(.st-key-need_help_faq_link) [class*="st-key-need_help_msg_answer_"] [data-testid="stMarkdownContainer"] :is(p, li, strong, code) {

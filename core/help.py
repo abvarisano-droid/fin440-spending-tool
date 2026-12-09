@@ -439,6 +439,37 @@ def _bubble(kind: str, n, text: str, raw: bool = False) -> None:
         st.markdown(text if raw else _bubble_text(text))
 
 
+def _open_thread(slot):
+    """Open the scroll area in slot and return its flow container; draw into it with `with flow:`."""
+    import streamlit as st
+
+    # A fixed-height scroll area, oldest at the top and newest at the bottom (styles.css starts it scrolled down).
+    # The inner "flow" is the thread's only child, so a column-reverse scroll area keeps the newest in view.
+    # Each key is used once per run, so the flow is opened once and written to before and after the model call.
+    with slot.container(height=THREAD_HEIGHT, border=False, key="need_help_thread"):
+        return st.container(key="need_help_thread_flow")
+
+
+def _draw_items(items: list, start: int = 0) -> None:
+    """The bubbles for items, numbered from start. Call inside `with flow:`."""
+    import streamlit as st
+
+    for n, item in enumerate(items, start):
+        _bubble("user", n, item["question"])
+        _bubble("answer", n, _numbered_lines(_bubble_text(item["text"])), raw=True)
+        sources = (not item["fallback"] and item["sources"]
+                   and not re.search(r"(?im)^\s*sources?:", item["text"]))
+        if item["fallback"] or sources or item.get("builtin"):
+            with st.container(key=f"need_help_msg_meta_{n}"):
+                if item["fallback"]:
+                    for title, text, source in item["hits"][:3]:
+                        _show(_entry(title, text, source))
+                elif sources:
+                    st.caption("Sources: " + esc(", ".join(item["sources"])))
+                if item.get("builtin"):
+                    st.caption("From the built-in help, not AI.")
+
+
 def _ask_block(ctx: dict) -> None:
     """The optional "Ask a question" box. Drawn only when an API key is configured; otherwise nothing."""
     import streamlit as st
@@ -446,8 +477,8 @@ def _ask_block(ctx: dict) -> None:
     from core import help_ai
     has_key = bool(help_ai.get_api_key())
     asked = ""
-    thread_slot = st.empty()  # the scrolling message thread, filled once the question is handled
-    typing_slot = st.empty()  # the pending question and the typing bubble while the model answers
+    flow = None  # the thread's flow container, once opened for a question
+    thread_slot = st.empty()  # the scrolling message thread
     if has_key:
         with st.form("need_help_ai_form", clear_on_submit=True):
             question = st.text_area("Ask a question", key="need_help_ai_question",
@@ -473,35 +504,26 @@ def _ask_block(ctx: dict) -> None:
         if not help_ai.take_question(st.session_state):
             st.session_state[AI_LIMIT_HIT_KEY] = True
         else:
-            with typing_slot.container(key="need_help_pending"):
-                _bubble("user", "pending", asked)
-                st.markdown(TYPING_HTML, unsafe_allow_html=True)  # static markup, no user text
-                result = help_ai.ask(asked, ctx)
-            typing_slot.empty()
+            earlier = st.session_state.get(AI_HISTORY_KEY, [])[-HELP_AI_QUESTION_LIMIT:]
+            flow = _open_thread(thread_slot)
+            with flow:  # earlier exchanges stay visible while the model thinks
+                _draw_items(earlier)
+                pending_slot = st.empty()
+                with pending_slot.container(key="need_help_pending"):
+                    _bubble("user", "pending", asked)
+                    st.markdown(TYPING_HTML, unsafe_allow_html=True)  # static markup, no user text
+            result = help_ai.ask(asked, ctx)
             history = st.session_state.setdefault(AI_HISTORY_KEY, [])
             history.append({"question": asked, **result})
+            with flow:
+                _draw_items([history[-1]], len(earlier))
+            pending_slot.empty()
     items = st.session_state.get(AI_HISTORY_KEY, [])[-HELP_AI_QUESTION_LIMIT:]
     if has_key and items:
         slot.empty()  # with an API key the starters go away once there is a conversation
-    if items:
-        # A fixed-height scroll area, oldest at the top and newest at the bottom (styles.css starts it scrolled down).
-        # The inner "flow" is the thread's only child, so a column-reverse scroll area keeps the newest in view.
-        with thread_slot.container(height=THREAD_HEIGHT, border=False, key="need_help_thread"):
-            with st.container(key="need_help_thread_flow"):
-                for n, item in enumerate(items):
-                    _bubble("user", n, item["question"])
-                    _bubble("answer", n, _numbered_lines(_bubble_text(item["text"])), raw=True)
-                    sources = (not item["fallback"] and item["sources"]
-                               and not re.search(r"(?im)^\s*sources?:", item["text"]))
-                    if item["fallback"] or sources or item.get("builtin"):
-                        with st.container(key=f"need_help_msg_meta_{n}"):
-                            if item["fallback"]:
-                                for title, text, source in item["hits"][:3]:
-                                    _show(_entry(title, text, source))
-                            elif sources:
-                                st.caption("Sources: " + esc(", ".join(item["sources"])))
-                            if item.get("builtin"):
-                                st.caption("From the built-in help, not AI.")
+    if items and flow is None:
+        with _open_thread(thread_slot):
+            _draw_items(items)
     if has_key:
         left = HELP_AI_QUESTION_LIMIT - st.session_state.get(help_ai.QUESTION_COUNT_KEY, 0)
         st.caption(f"{left} of {HELP_AI_QUESTION_LIMIT} questions left")

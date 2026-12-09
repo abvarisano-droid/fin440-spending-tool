@@ -381,6 +381,30 @@ def test_api_error_falls_back_to_keyword_hits(monkeypatch):
     assert "Source: `core/tvm.py (fv_annuity, due)`" in text
 
 
+def test_earlier_exchanges_stay_drawn_while_the_model_answers(monkeypatch):
+    from core import help as helpmod
+    drawn, seen_during_ask = [], []
+    real_bubble = helpmod._bubble
+
+    def spy_bubble(kind, n, text, raw=False):
+        drawn.append((kind, n, text))
+        return real_bubble(kind, n, text, raw=raw)
+
+    def slow_ask(question, ctx, **_k):
+        seen_during_ask.extend(drawn)  # what is already on screen when the model call starts
+        return {"text": "A new answer.", "fallback": False, "hits": [], "sources": []}
+
+    monkeypatch.setattr(helpmod, "_bubble", spy_bubble)
+    monkeypatch.setattr(help_ai, "ask", slow_ask)
+    old = {"question": "what is xirr", "text": "An old answer.", "fallback": False, "hits": [], "sources": []}
+    at = _app(**{helpmod.AI_HISTORY_KEY: [old]})
+    drawn.clear()
+    _ask(at, "what is annuity due")
+    kinds = [(k, n) for k, n, _t in seen_during_ask]
+    assert ("user", 0) in kinds and ("answer", 0) in kinds  # the old exchange is still there
+    assert ("user", "pending") in kinds  # plus the pending question
+
+
 def test_sample_statement_text_never_reaches_the_request(fake):
     at = _app()
     at.switch_page("app_pages/upload.py").run()
