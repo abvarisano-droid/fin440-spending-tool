@@ -127,7 +127,8 @@ def run_checks(tx_all: pd.DataFrame, spend: pd.DataFrame, voo: pd.Series, sample
                             disc_monthly * ((1 + r) ** n - 1) / r, 0.005,
                             f"Your discretionary average (${disc_monthly:,.2f}/month) put into the Roth from "
                             f"{span}, closed form typed out here. Uncapped, so it matches the Roth "
-                            f"page only while that amount is under the IRA limit (${tvm.IRA_LIMIT_2026 / 12:,.2f}/month)."))
+                            f"page only while that amount is under the IRA limit (${tvm.IRA_LIMIT_2026 / 12:,.2f}/month). "
+                            + _redirect_start_note(disc_monthly, disc_total, d)))
 
     if disc_monthly and disc_total:
         sg = suggest_monthly(disc_monthly)
@@ -142,6 +143,20 @@ def run_checks(tx_all: pd.DataFrame, spend: pd.DataFrame, voo: pd.Series, sample
 
     checks.append(free[2])
     return checks
+
+
+def _redirect_start_note(disc_monthly: float, disc_total: float | None, d: dict) -> str:
+    """Why the Roth page's "all of your wants" row is higher than the redirect check: it adds a
+    starting balance, trimmed to the room left under the IRA limit as the Roth page does."""
+    why = ("The Roth page's \"all of your wants\" row is higher because it also adds your starting "
+           "balance, while this check uses no start and no cap so it matches the bare annuity formula")
+    if not disc_total:
+        return why + "."
+    start = min(disc_total, starting_room(suggest_monthly(disc_monthly).monthly))
+    row = float(tvm.roth_projection(d["current_age"], d["retirement_age"], disc_monthly, d["rate"],
+                                    start).iloc[-1]["balance"])
+    return (why + f" (a starting balance of ${start:,.2f}, your discretionary total trimmed to the IRA "
+            f"limit; with the cap that row comes to about ${row:,.2f}).")
 
 
 def _fmt_value(v: float, unit: str) -> str:

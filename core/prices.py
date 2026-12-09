@@ -68,6 +68,8 @@ def _fetch_cached(ticker: str, start: pd.Timestamp) -> pd.Series:
 
 fetch_adjusted_close.__wrapped__ = _fetch_cached.__wrapped__  # tests call the real body, past the cache
 
+SHADOW_CHIPS = {"VOO": "S&P 500", "SCHD": "Dividend", "XLV": "Health care", "QQQ": "Nasdaq 100", "GLD": "Gold"}
+
 
 MARKET_PROXY = "SPY"  # total-return S&P 500 ETF, the "market" for beta and CAPM
 RISK_FREE_TICKER = "^IRX"  # 13-week US T-bill, quoted as a discount yield in percent
