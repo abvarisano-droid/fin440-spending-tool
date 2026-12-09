@@ -259,7 +259,7 @@ def _task_lines() -> list[tuple[str, str]]:
         (SAVED, "Your file is kept in this session's memory on the server and is never saved. Only fund "
          "tickers and dates go to Yahoo Finance for prices; no amounts or merchants. The Excel workbook is "
          "built in memory and holds dates and amounts only, never descriptions. The cancel email is text you "
-         "copy; nothing is sent. The optional help chat is sent only your typed question, the top help "
+         "copy; nothing is sent. The optional help chat is sent only your typed question, the fixed app map, the top help "
          "entries, the latest price dates and the Proof summary, never your transactions."),
         (START, f"Open Start > How to use for five steps. Step one is to pick a start: upload a CSV on {up}, "
          f"press Use the sample statement, or type amounts in the {pg_} with no file."),
