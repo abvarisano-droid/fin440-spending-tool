@@ -10,7 +10,8 @@ ui.page_header(
     "Upload your transactions",
     lede=(
         "Load a bank file if you have one, or try the Playground with practice money. You can upload a bank or card CSV, "
-        "or press Use the sample statement below (fictional, no file needed). A CSV is a plain spreadsheet export from your bank's site, one row per transaction. "
+        "or text-based PDF statement, or press Use the sample statement below (fictional, no file needed). "
+        "A CSV is a plain spreadsheet export from your bank's site, one row per transaction, and is the most reliable choice. "
         "Your file is kept in this session's memory on the server and is never saved. "
         "The app only downloads fund prices. Only fund tickers and a start date (your earliest purchase date) go to Yahoo Finance; no amounts or merchants are sent. Only purchases count as spending; refunds, "
         "deposits and other money coming in are left out, not subtracted."
@@ -18,7 +19,10 @@ ui.page_header(
 )
 
 with ui.section("upload_source", border=False):
-    uploaded = st.file_uploader("Bank or card CSV", type=["csv"], key="csv_file")
+    uploaded = st.file_uploader("Bank or card file (CSV or PDF)", type=["csv", "pdf"],
+                                help="A CSV from your bank is the most reliable. A text-based PDF statement "
+                                     "is turned into a CSV for you.",
+                                key="csv_file")
     with st.container(horizontal=True, key="sample_actions"):
         use_sample = st.button("Use the sample statement", icon=":material/science:", key="use_sample",
                                type="primary" if uploaded is None else "secondary")
@@ -34,14 +38,17 @@ if use_sample:
 
 if uploaded is not None:
     try:
-        raw = ingest.read_csv(uploaded)
+        raw = ingest.read_upload(uploaded)
+    except ingest.UnreadableFileError as exc:
+        st.error(str(exc))
+        st.stop()
     except pd.errors.EmptyDataError:
         st.error("That file is empty. Download your transactions again from your bank or card site, "
                  "then upload that file.")
         st.stop()
     except Exception:
-        st.error("That doesn't look like a CSV. Download your transactions as a CSV from your bank or card "
-                 "site, then upload that file.")
+        st.error("That doesn't look like a CSV or PDF bank file. Download your transactions as a CSV "
+                 "from your bank or card site, then upload that file.")
         st.stop()
     source = uploaded.name
 else:
@@ -51,6 +58,14 @@ if raw is not None:
     if raw.empty:
         st.error("That file has no rows.")
         st.stop()
+
+    pdf_csv = raw.attrs.get("pdf_csv")
+    if pdf_csv is not None:
+        n_pdf = raw.attrs.get("pdf_rows", len(raw))
+        st.session_state["pdf_csv_text"] = pdf_csv  # in memory only, never written to disk
+        st.info(f"We turned your PDF into a CSV ({n_pdf:,} row{'' if n_pdf == 1 else 's'}). Check the preview.")
+        st.download_button("Download as CSV", pdf_csv, file_name=f"{uploaded.name.rsplit('.', 1)[0]}.csv",
+                           mime="text/csv", icon=":material/download:", key="pdf_csv_download")
 
     skipped = raw.attrs.get("skipped_lines", 0)
     if skipped:

@@ -147,6 +147,141 @@ def _layout(text: str) -> tuple[int, bool, int]:
     return 0, False, 0
 
 
+class UnreadableFileError(ValueError):
+    """An upload that can't be read as a statement. str(error) is a message safe to show the user."""
+
+
+MAX_UPLOAD_BYTES = 10 * 1024 * 1024
+MAX_PDF_PAGES = 50
+_PDF_ADVICE = "Download a CSV from your bank instead."
+_NO_TABLE = f"This PDF has no readable text table. {_PDF_ADVICE}"
+_NO_EXCEL = "Excel files are not accepted. Save it as CSV or upload the PDF statement."
+
+
+def read_upload(file) -> pd.DataFrame:
+    """Read an uploaded CSV or text-based PDF bank statement (file object or path).
+
+    Returns what read_csv returns. A PDF is turned into CSV text in memory (pdf_to_csv) and passed to
+    read_csv, so header scan, headerless files and row numbering behave the same as for a CSV; the
+    CSV text and its row count are left in attrs["pdf_csv"] and attrs["pdf_rows"]. Nothing is
+    written to disk; PDFs are never OCRed or sent anywhere. Excel files (and zips) are refused.
+    Raises UnreadableFileError (with a user-facing message) for anything it can't read."""
+    name = str(getattr(file, "name", file))
+    if hasattr(file, "getvalue"):
+        raw = file.getvalue()
+    elif hasattr(file, "read"):
+        raw = file.read()
+    else:
+        raw = open(file, "rb").read()
+    if isinstance(raw, str):
+        raw = raw.encode("utf-8")
+    if len(raw) > MAX_UPLOAD_BYTES:
+        raise UnreadableFileError("That file is larger than 10 MB. Download a shorter date range, "
+                                  "or a CSV from your bank, then upload again.")
+    ext = name.lower().rsplit(".", 1)[-1] if "." in name else ""
+    if ext in ("xlsx", "xls", "zip") or raw.startswith((b"PK\x03\x04", b"\xd0\xcf\x11\xe0")):
+        raise UnreadableFileError(_NO_EXCEL)
+    if raw.startswith(b"%PDF") or ext == "pdf":
+        text, n_rows = pdf_to_csv(raw)
+        df = read_csv(io.BytesIO(text.encode("utf-8")))
+        df.attrs["pdf_csv"] = text
+        df.attrs["pdf_rows"] = n_rows
+        return df
+    return read_csv(io.BytesIO(raw))
+
+
+def pdf_to_csv(raw: bytes) -> tuple[str, int]:
+    """A text-based PDF statement as CSV text, plus the number of data rows (header not counted).
+    Raises UnreadableFileError for an unreadable, protected, image-only or over-50-page PDF."""
+    rows = _pdf_rows(raw)
+    out = io.StringIO()
+    csv.writer(out).writerows(rows)
+    header = next((i for i, r in enumerate(rows) if _is_header_row(r)), None)
+    n_rows = len(rows) - (header + 1 if header is not None else 0)
+    return out.getvalue(), n_rows
+
+
+def _has_table(rows: list[list[str]]) -> bool:
+    """True if the rows hold a header row (within the scan window) or start with a transaction."""
+    window = rows[:_SCAN_LINES + 1]
+    return any(_is_header_row(r) for r in window) or (bool(rows) and _is_data_row(rows[0]))
+
+
+def _clean_cell(value) -> str:
+    """One PDF table cell as plain one-line text."""
+    if value is None:
+        return ""
+    return str(value).replace("\r\n", " ").replace("\n", " ").replace("\r", " ")
+
+
+_PDF_DATE = r"(?:\d{1,2}[/.\-]\d{1,2}[/.\-]\d{2,4}|\d{4}-\d{2}-\d{2})"
+_PDF_AMOUNT = r"[-+(]*\$?-?\d[\d,]*\.\d{2}\)?-?(?:\s?CR)?"
+_PDF_LINE = re.compile(rf"^\s*({_PDF_DATE})\s+(.+?)\s+({_PDF_AMOUNT})(?:\s+({_PDF_AMOUNT}))?\s*$")
+
+
+def _pdf_text_rows(lines: list[str]) -> list[list[str]]:
+    """Date, Description, Amount rows from text lines: a leading date and one trailing amount. If a
+    header line names a Balance column, a line ending in two amounts takes the first. Any other
+    line is skipped, never guessed at."""
+    balance = any(re.search(r"\bbalance\b", ln, re.I) and re.search(r"\bdate\b", ln, re.I) for ln in lines)
+    rows = []
+    for ln in lines:
+        m = _PDF_LINE.match(ln)
+        if not m:
+            continue
+        date, desc, amount, second = m.groups()
+        if second is not None and not balance:
+            continue
+        rows.append([date, desc.strip(), amount])
+    return rows
+
+
+def _pdf_rows(raw: bytes) -> list[list[str]]:
+    try:
+        import pdfplumber
+    except ImportError:  # pragma: no cover - pinned in requirements.txt
+        raise UnreadableFileError(_NO_TABLE) from None
+    try:
+        pdf = pdfplumber.open(io.BytesIO(raw))
+    except Exception as exc:
+        text = f"{type(exc).__name__} {exc} {exc!r}".lower()  # pdfplumber 0.11.9 wraps the cause in args
+        if "password" in text or "encrypt" in text:
+            raise UnreadableFileError(f"This PDF is password protected. {_PDF_ADVICE}") from None
+        raise UnreadableFileError(_NO_TABLE) from None
+    try:
+        pages = pdf.pages
+        if len(pages) > MAX_PDF_PAGES:
+            raise UnreadableFileError(f"That PDF has more than {MAX_PDF_PAGES} pages. Download a shorter "
+                                      "date range, or a CSV from your bank, then upload again.")
+        table_rows: list[list[str]] = []
+        lines: list[str] = []
+        for page in pages:
+            for table in page.extract_tables():
+                rows = [[_clean_cell(c) for c in r] for r in table]
+                if _has_table(rows):
+                    table_rows += rows
+            lines += (page.extract_text() or "").splitlines()
+    except UnreadableFileError:
+        raise
+    except Exception as exc:
+        text = f"{type(exc).__name__} {exc} {exc!r}".lower()
+        if "password" in text or "encrypt" in text:
+            raise UnreadableFileError(f"This PDF is password protected. {_PDF_ADVICE}") from None
+        raise UnreadableFileError(_NO_TABLE) from None
+    finally:
+        pdf.close()
+    if table_rows:
+        header = next((r for r in table_rows if _is_header_row(r)), None)
+        if header is not None:  # a header repeated on every page is read once
+            first = table_rows.index(header)
+            table_rows = [r for i, r in enumerate(table_rows) if r != header or i == first]
+        return table_rows
+    rows = _pdf_text_rows(lines)
+    if not rows:
+        raise UnreadableFileError(_NO_TABLE)
+    return [["Date", "Description", "Amount"]] + rows
+
+
 def _match(columns: list[str], hints: tuple[str, ...], taken: set[str]) -> str | None:
     lowered = {c: c.lower().strip() for c in columns if c not in taken}
     # exact match in hint priority order, then substring match

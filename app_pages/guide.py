@@ -26,8 +26,12 @@ if any((state.GUIDE_DIR / f"step-{n}.png").exists() for n in range(1, len(STEPS)
 
 with ui.section("guide_files", "Which bank files work"):
     st.markdown(
-        "- **Any CSV from a bank or card site**, one row per transaction. The app finds the date, "
-        "description and amount columns (or separate debit and credit columns) and lets you fix them.\n"
+        "- **Any CSV from a bank or card site**, one row per transaction. CSV is the most reliable.\n"
+        "- **A text-based PDF statement**, up to 50 pages. Excel files are not accepted: save them as CSV. "
+        "Scanned, image-only or password-protected PDFs are refused, and there is no OCR. A PDF is converted to CSV "
+        "in your session, and Download as CSV saves that copy.\n"
+        "- **Every type** goes through the same step: the app finds the date, description and amount columns "
+        "(or separate debit and credit columns) and lets you fix them. Each file is up to 10 MB.\n"
         "- **Both number styles**: `1,234.56` and `1.234,56`. The style is decided once per column. "
         "A file that mixes styles stops with a message naming the rows.\n"
         "- **Day-first or month-first dates**, decided once per file. If a file is ambiguous you pick.\n"

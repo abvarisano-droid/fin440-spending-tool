@@ -46,15 +46,17 @@ PRIVACY_NOTE = "Only fund tickers and dates go to Yahoo Finance for prices. Font
 DISCLAIMER = ("A FIN 440 class project, for learning only. Not financial advice. Past returns don't promise "
               "future ones.")
 
-# Each line is backed by the code: type=["csv"] and maxUploadSize = 10 (upload.py, config.toml), ingest.detect_columns
-# and the Upload column mapper, ingest.read_csv (utf-8-sig then latin-1, a header under a summary block or none),
-# and the export shapes in tests/bank_shapes.py.
-FILES_WORK = ["CSV exports only, up to 10 MB.",
+# Each line is backed by the code: type=["csv", "pdf"] and maxUploadSize = 10 (upload.py, config.toml),
+# ingest.read_upload (PDF: text-based, up to 50 pages, converted to CSV in the session; Excel is refused),
+# ingest.detect_columns and the Upload column mapper, ingest.read_csv (utf-8-sig then latin-1, a header under
+# a summary block or none), and the export shapes in tests/bank_shapes.py.
+FILES_WORK = ["CSV or text-based PDF bank files, up to 10 MB each. CSV is the most reliable.",
               "It finds the date, description and amount columns (or separate debit and credit columns). "
               "You can fix them on Upload.",
-              "UTF-8 or Latin-1 text. The header row can sit under a summary block, or be missing.",
+              "CSV is UTF-8 or Latin-1 text. The header row can sit under a summary block, or be missing.",
               "Tested with Chase, Bank of America, Wells Fargo, Capital One, Amex and Discover exports.",
-              "PDFs, Excel files and screenshots are not accepted."]
+              "Excel files are not accepted: save them as CSV. PDFs can be up to 50 pages.",
+              "Screenshots and scanned PDFs are not accepted."]
 PLAY_SENTENCE = "Enter an amount in the Playground to see what it could have grown to in each fund."
 PLAY_RESULT = "See what it would be worth today, with real closing prices."
 
@@ -69,7 +71,7 @@ def play_steps():
             f"Race up to {pg.MAX_FUNDS} funds. {funds}."]
 
 
-BEST_STEPS = ["Export 3 to 6 months of your card or checking history as a CSV.",
+BEST_STEPS = ["Export 3 to 6 months of your card or checking history. CSV is best; a text-based PDF also works.",
               "Upload it and confirm the columns.",
               "Review your categories on Spending.",
               "See what it could have grown to on Shadow and Roth.",

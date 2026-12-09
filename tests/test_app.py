@@ -443,8 +443,8 @@ def test_upload_non_csv_gets_a_plain_message():
     at.file_uploader(key="csv_file").set_value(("export.csv", blob, "text/csv")).run()
     assert not at.exception
     msgs = [e.value for e in at.error]
-    assert msgs == ["That doesn't look like a CSV. Download your transactions as a CSV from your bank or card "
-                    "site, then upload that file."]
+    assert msgs == ["That doesn't look like a CSV or PDF bank file. Download your transactions as a CSV "
+                    "from your bank or card site, then upload that file."]
 
 
 def test_upload_empty_file_says_so():

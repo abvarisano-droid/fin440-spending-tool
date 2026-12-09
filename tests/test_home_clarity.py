@@ -87,15 +87,18 @@ def test_file_path_has_the_primary_upload_button_then_the_trust_line():
 
 def test_what_files_work_lists_only_what_the_code_accepts():
     text = _files_text(_app())
-    for claim in ("CSV", "up to 10 MB", "date, description and amount", "debit and credit", "fix them on Upload",
-                  "UTF-8 or Latin-1", "header row", "Chase", "Bank of America", "Wells Fargo", "Capital One",
-                  "Amex", "Discover"):
+    for claim in ("CSV", "text-based PDF", "up to 10 MB", "date, description and amount",
+                  "debit and credit", "fix them on Upload", "UTF-8 or Latin-1", "header row", "Chase",
+                  "Bank of America", "Wells Fargo", "Capital One", "Amex", "Discover", "50 pages",
+                  "Excel files are not accepted"):
         assert claim in text, claim
-    # PDF, Excel and screenshots appear only on a "not accepted" line
+    assert "Excel (.xlsx)" not in text
+    assert ".xlsx" not in text
+    # screenshots and scanned PDFs appear only on a "not accepted" line
     for line in text.splitlines():
-        if any(w in line for w in ("PDF", "Excel", "screenshot")):
+        if any(w in line.lower() for w in ("screenshot", "scanned")):
             assert "not accepted" in line.lower(), line
-    assert re.search(r"PDFs?, Excel files and screenshots", text)
+    assert re.search(r"Screenshots and scanned PDFs are not accepted", text)
 
 
 def test_playground_path_has_the_exact_sentence_and_the_kept_link():
