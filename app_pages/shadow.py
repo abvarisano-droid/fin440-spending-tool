@@ -177,7 +177,7 @@ with ui.section("chart_shadow", "Spent vs. shadow value"):
             .encode(x=alt.X("date:T"), y=alt.Y("y:Q"), text="t:N")
         )
         ui.chart(alt.layer(area, steps, dashed, label))
-        st.caption("Projection from each fund's 10-year history. Not a promise; past returns don't predict future ones.")
+        st.caption("Projection from each fund's history (up to 10 years). Range = 10th to 90th percentile of simulated outcomes. Not a promise; past returns don't predict future ones.")
         st.caption((label_text + ". This grows only the money already in, with no new deposits, "
                     "even in Exact $ per month mode.").replace("$", "\\$"))
 

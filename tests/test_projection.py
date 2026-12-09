@@ -155,6 +155,21 @@ def test_band_brackets_center_at_year_ends_and_monthly():
     assert np.all(cv <= hi + 1e-9)
 
 
+def test_band_always_contains_center_for_skewed_history():
+    # Steady +1.5% months with one -70% crash: most 12-month windows have no crash, so the
+    # bootstrap percentiles sit well above the CAGR center line unless the band is clamped.
+    idx = pd.date_range(end="2026-11-30", periods=181, freq="ME")
+    rets = np.full(len(idx), 0.015)
+    rets[0] = 0.0
+    rets[150] = -0.70
+    px = pd.Series(100.0 * np.cumprod(1.0 + rets), index=idx)
+    p = projection.project(10_000.0, px, AS_OF, n_sims=2000, seed=3)
+    center = p.center["value"].to_numpy()[::12]
+    assert np.all(p.band["p10"].to_numpy() <= center + 1e-9)
+    assert np.all(p.band["p90"].to_numpy() >= center - 1e-9)
+    assert p.p10_end <= p.center_end <= p.p90_end
+
+
 def test_same_seed_gives_identical_band():
     px = _prices(12)
     a = projection.project(10_000.0, px, AS_OF, seed=5, n_sims=300)

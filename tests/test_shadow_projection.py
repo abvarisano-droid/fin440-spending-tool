@@ -2,7 +2,7 @@
 import pandas as pd
 from streamlit.testing.v1 import AppTest
 
-CAPTION = "Projection from each fund's 10-year history. Not a promise; past returns don't predict future ones."
+CAPTION = "Projection from each fund's history (up to 10 years). Range = 10th to 90th percentile of simulated outcomes. Not a promise; past returns don't predict future ones."
 
 
 def _fake_prices(ticker, start=None):

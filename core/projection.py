@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+import numpy as np
 import pandas as pd
 
 from core import montecarlo
@@ -98,6 +99,10 @@ def project(
             "p90": [float(value)] + pct["p90"].tolist(),
         }
     )
+    # Keep the center line inside the band: band date k is center step 12*k.
+    center_at_band = center["value"].iloc[::12].to_numpy()[: len(band)]
+    band["p10"] = np.minimum(band["p10"].to_numpy(), center_at_band)
+    band["p90"] = np.maximum(band["p90"].to_numpy(), center_at_band)
     return Projection(
         cagr=cagr,
         years_used=years_used,
