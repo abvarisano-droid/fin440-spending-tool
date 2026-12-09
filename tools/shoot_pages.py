@@ -6,7 +6,8 @@ fictional sample with the app's own sample button and never touches a bank file 
 
     # the How to use screenshots: <app-dir>/assets/guide/step-1.png .. step-5.png at 1280x800
     uv run --with playwright python tools/shoot_pages.py --guide
-    # full-page shots of How to use, Home and Spending at 390 and 1280: <page>-<width>.png in DIR
+    # full-page shots of How to use, Home, Spending and Home with the sample loaded (home-loaded) at 390 and 1280:
+    # <page>-<width>.png in DIR
     uv run --with playwright python tools/shoot_pages.py --out DIR
     # a worktree: point --app-dir at it (default is this repo's root)
     uv run --with playwright python tools/shoot_pages.py --app-dir C:/path/to/worktree --guide --out DIR
@@ -87,6 +88,55 @@ def go(page, slug):
     settle(page, READY[slug])
 
 
+def go_home(page):
+    """Open Home from the top navigation, inside the same session (so the sample stays loaded)."""
+    def home_link(sidebar):      # the icon text sits inside the link, so match on its Home label, not the accessible name
+        scope = "[data-testid='stSidebarNavLink']" if sidebar else "a:not([data-testid='stSidebarNavLink'])"
+        return page.locator(scope).filter(has=page.get_by_text("Home", exact=True)).first
+
+    menu = page.locator("[data-testid='stExpandSidebarButton']").first
+    phone = bool(menu.count() and menu.is_visible())      # phone: the top nav is collapsed behind the Menu button
+    link = home_link(phone)
+    if phone:      # the slide-out nav sits in the page even while shut (off screen), so always open it
+        menu.click()
+        page.wait_for_timeout(600)
+    elif not (link.count() and link.is_visible()):
+        page.get_by_text(NAV_GROUP["guide"], exact=True).first.click()
+    link.wait_for(state="visible", timeout=10000)
+    link.click()
+    settle(page, ".st-key-home_next, .st-key-home_loaded")  # home_loaded: the older Home, so before shots from main work too
+    wait_for_demo_frame(page)
+    if phone:
+        close_sidebar(page)
+
+
+def wait_for_demo_frame(page):
+    """On Home, wait until the demo video has a decoded frame (or its poster image has loaded), so the shot
+    never catches the empty frame. No-op when the page has no demo."""
+    page.wait_for_function(
+        "() => { const v = document.querySelector('.st-key-home_media video'); "
+        "if (!v) { const i = document.querySelector('.st-key-home_media img'); return !i || i.complete; } "
+        "return v.readyState >= 2; }", timeout=30000)
+    page.wait_for_timeout(500)
+
+
+def close_sidebar(page):
+    """On a phone the slide-out nav stays open over the page after a link click; collapse it and wait until it is off screen."""
+    sidebar = page.locator("[data-testid='stSidebar']").first
+    if not sidebar.count():
+        return
+    def on_screen():
+        box = sidebar.bounding_box()
+        return bool(box) and box["x"] + box["width"] > 1
+    if not on_screen():
+        return
+    close = page.locator("[data-testid='stSidebarCollapseButton'] button, [data-testid='stSidebarCollapseButton']").first
+    close.click(timeout=10000)
+    page.wait_for_function("() => { const s = document.querySelector('[data-testid=\"stSidebar\"]'); "
+                           "if (!s) return true; const r = s.getBoundingClientRect(); return r.right <= 1; }", timeout=10000)
+    page.wait_for_timeout(500)
+
+
 def to_top(page):
     page.evaluate("() => { for (const el of [document.scrollingElement, document.querySelector("
                   "'[data-testid=\"stMain\"]'), document.querySelector('[data-testid=\"stAppViewContainer\"]')]) "
@@ -135,6 +185,12 @@ def shoot_pages(browser, out):
                 path = os.path.join(out, f"{name}-{width}.png")
                 full_page_shot(page, width, path)
                 print("saved", path)
+                if name == "spending":
+                    # the sample is loaded in this session: back to Home for the "Next" row and no sample button
+                    go_home(page)
+                    path = os.path.join(out, f"home-loaded-{width}.png")
+                    full_page_shot(page, width, path)
+                    print("saved", path)
         finally:
             ctx.close()
 

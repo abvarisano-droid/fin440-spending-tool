@@ -1,6 +1,7 @@
 import streamlit as st
 
 from core import ingest, state
+from core import playground as pg
 
 # st.video cannot set playsinline (an iPhone would open it full screen) and cannot wait until it is half in
 # view, so this small script sets playsinline and plays the muted clip once when 50% of it is on screen
@@ -37,14 +38,42 @@ PLAYSINLINE_JS = """<script>
 })();
 </script>"""
 
-SAMPLE_LABEL = "Use the sample statement"
+SAMPLE_LABEL = "Use the fictional sample"
 # Beside the Upload button: short and true. Tickers do go to Yahoo Finance, so it never claims "nothing is sent".
 TRUST_LINE = "Your file is held only for this session and never saved."
 # The footer says the rest, in full.
-PRIVACY_NOTE = ("Your file is kept in this session's memory on the server and is never saved. Only fund tickers "
-                "and dates go to Yahoo Finance for prices. Fonts load from Google Fonts.")
+PRIVACY_NOTE = "Only fund tickers and dates go to Yahoo Finance for prices. Fonts load from Google Fonts."
 DISCLAIMER = ("A FIN 440 class project, for learning only. Not financial advice. Past returns don't promise "
               "future ones.")
+
+# Each line is backed by the code: type=["csv"] and maxUploadSize = 10 (upload.py, config.toml), ingest.detect_columns
+# and the Upload column mapper, ingest.read_csv (utf-8-sig then latin-1, a header under a summary block or none),
+# and the export shapes in tests/bank_shapes.py.
+FILES_WORK = ["CSV exports only, up to 10 MB.",
+              "It finds the date, description and amount columns (or separate debit and credit columns). "
+              "You can fix them on Upload.",
+              "UTF-8 or Latin-1 text. The header row can sit under a summary block, or be missing.",
+              "Tested with Chase, Bank of America, Wells Fargo, Capital One, Amex and Discover exports.",
+              "PDFs, Excel files and screenshots are not accepted."]
+PLAY_SENTENCE = "Enter an amount in the Playground to see what it could have grown to in each fund."
+PLAY_RESULT = "See what it would be worth today, with real closing prices."
+
+
+def play_steps():
+    """The Playground card's three steps, read from the Playground's own constants (never typed lists)."""
+    periods = list(pg.PERIODS)
+    starts = (", ".join(periods[:-1]) + " or " + periods[-1]) if len(periods) > 1 else "".join(periods)
+    funds = ", ".join(f"{t} ({n})" for t, n in pg.FUNDS.items())
+    return ["Put in an amount once and, if you like, a monthly amount.",
+            f"Pick a start: {starts} ago.",
+            f"Race up to {pg.MAX_FUNDS} funds. {funds}."]
+
+
+BEST_STEPS = ["Export 3 to 6 months of your card or checking history as a CSV.",
+              "Upload it and confirm the columns.",
+              "Review your categories on Spending.",
+              "See what it could have grown to on Shadow and Roth.",
+              "Check the numbers on Proof."]
 
 PLAYGROUND_LINE = "If using typed amounts, check out the Playground."
 # (heading, text, links before the Playground line, links after it). Each link is (page, label, icon).
@@ -67,20 +96,37 @@ with st.container(key="home_hero"):
         st.write("See what your spending could have grown into. Load your bank file, or try the Playground with "
                  "practice money, and check the math behind every number.")
         tx = state.get_transactions()
-        with st.container(horizontal=True, key="home_cta"):
-            if st.button("Upload your bank file", type="primary", icon=":material/upload:", key="home_upload"):
-                st.switch_page("app_pages/upload.py")
-            if tx is None and st.button(SAMPLE_LABEL, icon=":material/science:", key="home_sample"):
+        # Two paths side by side (Streamlit stacks the columns on a phone): a file, or the Playground.
+        paths = st.container(key="home_paths")
+        file_col, play_col = paths.columns(2, gap="medium")
+        with file_col, st.container(key="home_path_file"):
+            st.subheader("I have a bank or card file")
+            with st.container(horizontal=True, key="home_cta"):
+                if st.button("Upload your bank file", type="primary", icon=":material/upload:", key="home_upload"):
+                    st.switch_page("app_pages/upload.py")
+            st.caption(f":material/lock: {TRUST_LINE}")
+            st.markdown("**What files work**")
+            st.markdown("\n".join(f"- {line}" for line in FILES_WORK))
+            if tx is None and st.button(SAMPLE_LABEL, type="tertiary", icon=":material/science:", key="home_sample"):
                 state.load_sample()
                 st.switch_page("app_pages/spending.py")
-        st.caption(f":material/lock: {TRUST_LINE}")
-        with st.container(key="home_playground"):
-            st.page_link("app_pages/playground.py", label="Try the Playground", icon=":material/show_chart:")
+        with play_col, st.container(key="home_path_play"):
+            st.subheader("No file? Use the Playground")
+            st.write(PLAY_SENTENCE)
+            st.markdown("**How it works**")
+            st.markdown("\n".join(f"{i}. {line}" for i, line in enumerate(play_steps(), 1)))
+            st.caption(PLAY_RESULT)
+            with st.container(key="home_playground"):
+                st.page_link("app_pages/playground.py", label="Try the Playground", icon=":material/show_chart:")
         if tx is not None:
-            with st.container(horizontal=True, key="home_loaded"):
+            with st.container(horizontal=True, key="home_next"):
+                st.markdown("**Next**")
                 st.caption(f"Loaded: {ingest.cell_preview(st.session_state.get(state.SOURCE_KEY, 'your file'))}")
                 st.page_link("app_pages/spending.py", label="See spending breakdown", icon=":material/pie_chart:")
                 st.page_link("app_pages/shadow.py", label="See the shadow portfolio", icon=":material/trending_up:")
+    with st.container(key="home_best"):
+        st.subheader("Best way to use it")
+        st.markdown("\n".join(f"{i}. {line}" for i, line in enumerate(BEST_STEPS, 1)))
 
 with st.container(key="home_below"):
     # The short how-to: a muted, captioned clip, else a still, else nothing. A caption becomes the img alt text

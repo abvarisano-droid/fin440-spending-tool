@@ -20,9 +20,10 @@ GUIDE = "app_pages/guide.py"
 UPLOAD = "app_pages/upload.py"
 
 TRUST_LINE = "Your file is held only for this session and never saved."     # beside the Upload button
-PRIVACY_NOTE = ("Your file is kept in this session's memory on the server and is never saved. Only fund tickers "
-                "and dates go to Yahoo Finance for prices. Fonts load from Google Fonts.")     # the footer, in full
-SAMPLE_LABEL = "Use the sample statement"
+PRIVACY_NOTE = ("Only fund tickers and dates go to Yahoo Finance for prices. "
+                "Fonts load from Google Fonts.")     # the footer: the file line lives beside Upload only
+SAMPLE_LABEL = "Use the sample statement"          # the Upload page's button
+HOME_SAMPLE_LABEL = "Use the fictional sample"      # Home's quiet link button
 PLAYGROUND_LABEL = "Try the Playground"
 LEDE = ("See what your spending could have grown into. Load your bank file, or try the Playground with practice "
         "money, and check the math behind every number.")
@@ -112,7 +113,7 @@ def test_home_has_exactly_one_primary_button_and_it_uploads(fake_prices):
 def test_sample_statement_button_loads_the_fictional_sample_and_opens_spending(fake_prices):
     at = _app()
     sample = next(b for b in at.button if b.key == "home_sample")
-    assert sample.label == SAMPLE_LABEL and sample.proto.type != "primary"
+    assert sample.label == HOME_SAMPLE_LABEL and sample.proto.type != "primary"
     sample.click().run()
     assert not at.exception and not at.error, [e.value for e in at.error]
     assert at.session_state["source_name"] == "Sample data (fictional)"
@@ -120,12 +121,12 @@ def test_sample_statement_button_loads_the_fictional_sample_and_opens_spending(f
     assert [t.value for t in at.title] == ["Spending breakdown"]
 
 
-def test_home_and_upload_name_the_sample_button_the_same(fake_prices):
+def test_home_and_upload_each_have_one_sample_button_with_their_own_label(fake_prices):
     at = _app()
     home = [b.label for b in at.button if b.key == "home_sample"]
     at.switch_page(UPLOAD).run()
     upload = [b.label for b in at.button if b.key == "use_sample"]
-    assert home == upload == [SAMPLE_LABEL]
+    assert home == [HOME_SAMPLE_LABEL] and upload == [SAMPLE_LABEL]
 
 
 def test_home_has_no_practice_money_card(fake_prices):
@@ -153,12 +154,12 @@ def test_home_has_a_quiet_playground_link_inside_the_copy_block(fake_prices):
     assert link.proto.page == "playground"           # Streamlit's page name for app_pages/playground.py
 
 
-def test_home_playground_link_sits_right_after_the_trust_line(fake_prices):
+def test_home_trust_line_sits_right_after_the_upload_button_in_the_file_path(fake_prices):
     at = _app()
-    kids = list(_find_block(at.main, "home_copy").children.values())
+    kids = list(_find_block(at.main, "home_path_file").children.values())
+    up = next(i for i, k in enumerate(kids) if _find_block(k, "home_cta") is not None)
     trust = next(i for i, k in enumerate(kids) if TRUST_LINE in (getattr(k, "value", "") or ""))
-    play = next(i for i, k in enumerate(kids) if getattr(k, "key", None) == "home_playground")
-    assert play == trust + 1
+    assert trust == up + 1
 
 
 def test_home_playground_link_is_not_a_primary_button(fake_prices):
