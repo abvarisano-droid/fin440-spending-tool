@@ -459,6 +459,17 @@ def test_redirect_check_uses_the_discretionary_average():
     assert c.passed
 
 
+def test_redirect_check_explains_why_the_roth_page_row_is_higher():
+    spend = _spend()
+    checks = proof.run_checks(spend, spend, _prices(1), disc_monthly=614.12, disc_total=3684.72)
+    c = [c for c in checks if c.name.startswith("Roth: redirected")][0]
+    assert "starting balance" in c.how
+    assert "$3,684.72" in c.how  # the sample start, formatted from disc_total
+    no_total = proof.run_checks(spend, spend, _prices(1), disc_monthly=614.12)
+    c2 = [c for c in no_total if c.name.startswith("Roth: redirected")][0]
+    assert "starting balance" in c2.how and "$3,684.72" not in c2.how
+
+
 def test_suggested_plan_check_adds_start_and_suggestion():
     spend = _spend()
     checks = proof.run_checks(spend, spend, _prices(1), disc_monthly=614.12, disc_total=3684.72)

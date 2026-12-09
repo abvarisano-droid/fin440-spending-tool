@@ -1,0 +1,69 @@
+name: Reprice sample
+
+on:
+  schedule:
+    - cron: "30 21 * * 1-5"  # 21:30 UTC, after the 4 PM ET close
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: reprice
+  cancel-in-progress: false
+
+jobs:
+  reprice:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Date guard
+        id: guard
+        env:
+          REPRICE_UNTIL: "2026-12-16"
+        run: |
+          today="$(date -u +%F)"
+          if [[ "$today" > "$REPRICE_UNTIL" ]]; then
+            echo "Past $REPRICE_UNTIL (today is $today): skipping the reprice."
+            echo "active=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "active=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Check out
+        if: steps.guard.outputs.active == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Set up Python
+        if: steps.guard.outputs.active == 'true'
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install requirements
+        if: steps.guard.outputs.active == 'true'
+        run: pip install -r requirements.txt
+
+      - name: Reprice the sample
+        if: steps.guard.outputs.active == 'true'
+        run: python tools/reprice_sample.py
+
+      - name: Commit and push changed docs
+        if: steps.guard.outputs.active == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ -z "$(git status --porcelain docs/)" ]]; then
+            echo "No price change; nothing to commit."
+            exit 0
+          fi
+          asof="$(sed -n 's/^Priced as of \(.*\) closes.*/\1/p' docs/PRICES-AS-OF.md | head -n 1)"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/PRICES-AS-OF.md docs/WRITEUP.md
+          git commit -m "Reprice sample shadow numbers (as of $asof)"
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:main

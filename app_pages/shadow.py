@@ -5,7 +5,7 @@ import streamlit as st
 from core import invest, lab, ui
 from core.edits import unticked, want_categories
 from core.portfolios import PRESETS
-from core.prices import clean_ticker, fetch_adjusted_close, fetch_many
+from core.prices import SHADOW_CHIPS, clean_ticker, fetch_adjusted_close, fetch_many
 from core.shadow import build_shadow
 from core.state import discretionary_monthly, require_transactions, spending_only
 from core.suggest import suggest_monthly
@@ -22,7 +22,7 @@ ui.page_header(
 tx = spending_only(require_transactions())
 
 with ui.section("shadow_controls"):
-    QUICK = {"VOO": "S&P 500", "SCHD": "Dividend", "XLV": "Health care", "QQQ": "Nasdaq 100", "GLD": "Gold"}
+    QUICK = SHADOW_CHIPS
     if "shadow_ticker" not in st.session_state:
         st.session_state["shadow_ticker"] = "VOO"
 
