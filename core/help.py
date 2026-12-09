@@ -57,8 +57,8 @@ def esc(s: str) -> str:
 
 # ---------- entries: one dict per answer (title, text, source, keys) ----------
 
-def _entry(title: str, text: str, source: str, keys: str = "") -> dict:
-    return {"title": title, "text": text, "source": source, "keys": keys}
+def _entry(title: str, text: str, source: str, keys: str = "", howto: bool = False) -> dict:
+    return {"title": title, "text": text, "source": source, "keys": keys, "howto": howto}
 
 
 @lru_cache(maxsize=1)
@@ -105,7 +105,7 @@ def prices_entries(ctx: dict) -> list[dict]:
 
 
 def step_entries() -> list[dict]:
-    return [_entry(head, body, "app_pages/guide.py", "how do i step guide use")
+    return [_entry(head, body, "app_pages/guide.py", "how do i step guide use", howto=True)
             for head, body, _links in STEPS]
 
 
@@ -175,14 +175,157 @@ def concept_entries() -> list[dict]:
     ]
 
 
+# ---------- the page map and the how-to entries (text taken from the pages, never invented) ----------
+
+HOW_CANCEL = "How do I cancel a subscription?"
+PLAYGROUND = "How do I use the Playground with no file?"
+FILES = "Which bank files work?"
+NOT_RUN = "What does NOT RUN mean?"
+WANT_NEED = "What is a want vs a need?"
+SHADOW = "What is the Shadow portfolio?"
+SAVED = "Is my data saved?"
+START = "Where do I start?"
+ALL_WANTS = "What is the \"all of your wants\" number?"
+FUNDS = "What are VOO and BND?"
+EXCEL = "How do I download the Excel workbook?"
+CATEGORY = "How do I change a category?"
+
+# (menu section, page title, what it does). The sections and titles are the ones in streamlit_app.py
+# (tests/test_help_chat.py checks they match); the descriptions come from the page ledes and README.
+NAV = [
+    ("Start", "Home", "the landing page: upload your bank file, or use the sample statement."),
+    ("Start", "How to use", "five steps, which bank files work, and a short FAQ."),
+    ("Start", "Upload", "load a bank or card CSV, check the columns, press Load transactions."),
+    ("Your money", "Spending breakdown", "totals, categories, months and top merchants; fix categories; "
+     "Cancel a subscription."),
+    ("Your money", "Shadow portfolio", "what your wants would be worth in a fund."),
+    ("Your money", "Roth calculator", "what part of your wants could grow to by retirement."),
+    ("Explore", "Playground", "no file needed: practice money in funds, and a Roth by age."),
+    ("Explore", "Proof", "rechecks the key numbers a second way; download the Excel workbook."),
+]
+
+
+def page_path(title: str) -> str:
+    """"Section > Page" exactly as the top menu shows it."""
+    section = next(s for s, t, _d in NAV if t == title)
+    return f"{section} > {title}"
+
+
+def _wants_list() -> str:
+    from core.categorize import DISCRETIONARY
+    return ", ".join(c.lower() for c in sorted(DISCRETIONARY))
+
+
+def _fund(t: str) -> str:
+    from core import playground
+    return playground.FUNDS[t]
+
+
+def _mix(t: str) -> str:
+    return f"{portfolios.PRESETS['60/40 VOO/BND'][t]:.0%}"
+
+
+def _task_lines() -> list[tuple[str, str]]:
+    """(entry title, step text) for the main tasks. Page paths come from NAV."""
+    sp, up, pg_, sh = (page_path(t) for t in ("Spending breakdown", "Upload", "Playground", "Shadow portfolio"))
+    pr, ro = page_path("Proof"), page_path("Roth calculator")
+    return [
+        (HOW_CANCEL, f"1. Load a bank file or the sample statement on {up}. 2. Open {sp}. 3. Scroll to the "
+         "Cancel a subscription section and pick the subscription in Subscription to cancel. 4. Copy the email "
+         "shown (top-right icon) if you can't find a cancel button; the app sends nothing. The section appears "
+         f"only when your file has a subscription. To see what that money could have grown to, open {sh}: "
+         "subscriptions count as wants."),
+        (PLAYGROUND, f"No file needed. Open {pg_}. Type Put in once ($) and Plus each month ($). The amount "
+         "follows you to the other pages. Race some ETFs runs practice money through up to 4 funds; Grow a "
+         "Roth runs one monthly amount from a starting age to retirement. The Roth calculator also works "
+         "with typed amounts (Enter my own)."),
+        (FILES, f"Open {up}. Any CSV from a bank or card site works, one row per transaction: the app finds "
+         "the date, description and amount columns (or separate debit and credit columns) and lets you fix them. "
+         "Both number styles work (1,234.56 and 1.234,56), decided once per column. Dates can be day-first or "
+         "month-first, decided once per file. Bank of America files with a summary block and Wells Fargo files "
+         "with no header row work. Rows that can't be used are skipped and counted by reason. Only purchases "
+         "count as spending; refunds and deposits are left out. Uploads are capped at 10 MB."),
+        (NOT_RUN, f"The Excel workbook on {pr} marks a check NOT RUN when the app had nothing to check, for "
+         "example when a file has no wants spending. It never shows PASS for a check that did not run."),
+        (WANT_NEED, f"Wants are the discretionary categories: {_wants_list()}. Needs, like groceries, gas and "
+         f"bills, stay out. The Shadow portfolio and the Roth calculator use only wants. To change one purchase, "
+         f"open All transactions on {sp} and untick Want (it still counts as spending). To turn a need into a "
+         "want, split it into a want category in Your categories."),
+        (SHADOW, "The Shadow portfolio shows what your wants would be worth in a fund. Each want buys "
+         "fractional shares of a ticker (VOO by default) at the first trading day's adjusted close on or after "
+         "the purchase, and the page shows value now, gain and XIRR. The app does not use the phrase "
+         "opportunity cost; this page is its version of the idea: what the money would be worth if invested "
+         f"instead of spent. Open {sh}."),
+        (SAVED, "Your file is kept in this session's memory on the server and is never saved. Only fund "
+         "tickers and dates go to Yahoo Finance for prices; no amounts or merchants. The Excel workbook is "
+         "built in memory and holds dates and amounts only, never descriptions. The cancel email is text you "
+         "copy; nothing is sent. The optional help chat is sent only your typed question, the top help "
+         "entries, the latest price dates and the Proof summary, never your transactions."),
+        (START, f"Open Start > How to use for five steps. Step one is to pick a start: upload a CSV on {up}, "
+         f"press Use the sample statement, or type amounts in the {pg_} with no file."),
+        (ALL_WANTS, f"On the {ro}, the \"What your spending could become\" section shows your plan plus 25%, "
+         "50% and all of the monthly average of your wants redirected into the Roth. The \"all of your wants\" "
+         "row is higher than the redirect check on Proof because it also adds your starting balance, trimmed to "
+         "the room left under the IRA limit; the check uses no start and no cap."),
+        (FUNDS, f"VOO is the default fund in the Shadow portfolio ({_fund('VOO')}). BND is the {_fund('BND')} fund. "
+         f"The 60/40 mix puts {_mix('VOO')} in VOO and {_mix('BND')} in BND, bought together and never "
+         "rebalanced. Your shadow value depends on when each want was bought: each purchase buys at the "
+         "first trading day's adjusted close on or after its date."),
+        (EXCEL, f"1. Open {pr}. 2. Press Download the cross-check workbook (it needs a file or the sample "
+         "statement loaded). It is built in memory, has six sheets with live formulas, and holds dates and "
+         "amounts only, never descriptions."),
+        (CATEGORY, f"Open {sp}. For one purchase, expand All transactions and change its Category (tick "
+         "Ignore to leave it out of every total). For a whole category, use Your categories: Rename a "
+         "category (renaming onto an existing name merges them), or Split a category to move some "
+         "merchants into a new one."),
+    ]
+
+
+_HOWTO_KEYS = {
+    HOW_CANCEL: "cancel unsubscribe subscription subscriptions netflix spotify stop paying email grown",
+    PLAYGROUND: "playground no file without file typed amount enter an amount practice money",
+    FILES: "bank file files csv upload statement types format accepted number styles date order",
+    NOT_RUN: "not run workbook excel check pass",
+    WANT_NEED: "want wants need needs discretionary vs difference",
+    SHADOW: "shadow portfolio opportunity cost invest instead fund grown grow value",
+    SAVED: "saved save data privacy private stored store session file safe sent yahoo",
+    START: "start begin beginning first started where get going",
+    ALL_WANTS: "all of your wants number row roth redirect higher",
+    FUNDS: "voo bnd fund etf index bond bonds stock s&p different number",
+    EXCEL: "excel workbook download spreadsheet xlsx cross-check proof",
+    CATEGORY: "change category categories rename split recategorize wrong ignore",
+}
+
+
+def howto_entries() -> list[dict]:
+    return [_entry(title, text, "app_pages/*.py, README.md", _HOWTO_KEYS[title], howto=True)
+            for title, text in _task_lines()]
+
+
+def app_map() -> str:
+    """A short fixed map of the app for the AI prompt, built from NAV and the same page paths."""
+    pages = "\n".join(f"- {s} > {t}: {d}" for s, t, d in NAV)
+    tasks = "\n".join([
+        f"- Cancel a subscription: load a file on {page_path('Upload')}, open {page_path('Spending breakdown')}, "
+        f"scroll to Cancel a subscription. Growth: {page_path('Shadow portfolio')}.",
+        f"- No file: {page_path('Playground')}, type Put in once and Plus each month.",
+        "- Files: any bank or card CSV, both number styles, either date order, up to 10 MB.",
+        f"- NOT RUN: a workbook check with nothing to check ({page_path('Proof')}).",
+        f"- Wants vs needs: wants ({_wants_list()}) feed the Shadow portfolio and Roth.",
+        "- Privacy: your file stays in the session and is never saved.",
+    ])
+    return f"Pages (menu > page):\n{pages}\nMain tasks:\n{tasks}"
+
+
 def all_entries(ctx: dict) -> list[dict]:
-    return verify_entries(ctx) + prices_entries(ctx) + step_entries() + concept_entries()
+    return verify_entries(ctx) + prices_entries(ctx) + howto_entries() + step_entries() + concept_entries()
 
 
 # ---------- search ----------
 
 _STOP = {"a", "an", "the", "is", "are", "do", "does", "i", "how", "what", "of", "to", "and", "in", "it",
-         "my", "me", "for", "this", "that", "on", "with", "or", "when", "were", "was"}
+         "my", "me", "for", "this", "that", "on", "with", "or", "when", "were", "was", "your", "you", "did",
+         "can", "why", "where", "should", "would", "could"}
 
 
 def _stem(w: str) -> str:
@@ -206,19 +349,45 @@ def _tokens(s: str) -> list[str]:
     return [_stem(w) for w in re.findall(r"[a-z0-9]+", s.lower().replace("'", ""))]
 
 
+# Words a visitor may use for something the app words differently. Each one also searches for the app's words.
+_SYNONYMS = {
+    "unsubscribe": "cancel subscription", "cancel": "subscription", "statement": "bank file csv",
+    "import": "upload file", "upload": "file csv bank", "export": "download", "spreadsheet": "excel workbook",
+    "xlsx": "excel workbook", "excel": "workbook download", "private": "privacy saved",
+    "privacy": "saved data session", "store": "saved", "save": "saved data session",
+    "opportunity": "shadow portfolio invest", "begin": "start", "beginning": "start", "started": "start",
+    "recategorize": "change category", "rename": "category", "categorize": "category", "label": "category",
+    "format": "file csv", "type": "file csv", "etf": "fund voo bnd", "bond": "bnd", "stock": "voo",
+    "practice": "playground", "invest": "shadow portfolio",
+}
+_SYNONYMS_STEMMED = {_stem(k): v for k, v in _SYNONYMS.items()}
+_HOW_INTENT = re.compile(r"\b(how (do|can|should|would|to)|where|can i|could i)\b")
+_PROOF_INTENT = re.compile(r"\b(verif\w*|check\w*|proof|prove\w*|test\w*)\b")
+_HOWTO_BONUS, _PROOF_ROW_PENALTY = 4, 4
+
+
 def answer(query: str, context: dict) -> list[tuple[str, str, str]]:
     """Keyword search over every help entry. Returns (title, text, source), best match first.
 
     `context` carries session info: {"proof": {"date", "passed", "total"} or None,
     "prices_seen": {ticker: last close date}}. Case-insensitive, deterministic, no network."""
-    words = set(_tokens(query)) - set(_tokens(" ".join(_STOP)))
+    stop = set(_tokens(" ".join(_STOP)))
+    words = set(_tokens(query)) - stop
     if not words:
         return []
+    words |= {t for w in list(words) for t in _tokens(_SYNONYMS_STEMMED.get(w, ""))} - stop
+    how_intent = bool(_HOW_INTENT.search(query.lower().replace("'", "")))
+    wants_proof = bool(_PROOF_INTENT.search(query.lower()))
     scored = []
     for i, e in enumerate(all_entries(context or {})):
         head = set(_tokens(e["title"] + " " + e["keys"]))
         body = set(_tokens(e["text"]))
         score = sum(3 * (w in head) + (w in body) for w in words)
+        if score:
+            if how_intent and e.get("howto"):
+                score += _HOWTO_BONUS
+            elif e["source"] == "core/proof.py" and not wants_proof:  # a Proof check row: below real entries
+                score = max(score - _PROOF_ROW_PENALTY, 0.5)
         if score:
             scored.append((-score, i, e))
     scored.sort(key=lambda t: (t[0], t[1]))
@@ -239,7 +408,9 @@ def _show(entry: dict) -> None:
     st.caption(f"Source: `{entry['source']}`")
 
 
-AI_LAST_KEY = "_help_ai_last"
+AI_HISTORY_KEY = "_help_ai_history"
+AI_LIMIT_HIT_KEY = "_help_ai_limit_hit"
+AI_STARTERS = ("How do I cancel a subscription?", "Can I try it without a file?", "Is my data saved?")
 AI_LIMIT_MESSAGE = (f"You have used all {HELP_AI_QUESTION_LIMIT} questions for this session. "
                     "The search and tabs below still work.")
 
@@ -251,29 +422,34 @@ def _ask_block(ctx: dict) -> None:
     from core import help_ai
     if not help_ai.get_api_key():
         return
-    with st.form("need_help_ai_form"):
-        question = st.text_area("Ask a question", key="need_help_ai_question", max_chars=help_ai.MAX_QUESTION_CHARS,
-                                placeholder="Ask how something in Spend Shadow works")
+    with st.form("need_help_ai_form", clear_on_submit=True):
+        question = st.text_input("Ask a question", key="need_help_ai_question", max_chars=help_ai.MAX_QUESTION_CHARS,
+                                 placeholder="Ask how something in Spend Shadow works")
         submitted = st.form_submit_button("Ask", key="need_help_ai_submit")
-    if submitted and question.strip():
+    asked = question.strip() if submitted else ""
+    for i, starter in enumerate(AI_STARTERS):
+        if st.button(starter, key=f"need_help_ai_starter_{i}"):
+            asked = starter
+    if asked:
         if not help_ai.take_question(st.session_state):
-            st.session_state[AI_LAST_KEY] = {"limit": True}
+            st.session_state[AI_LIMIT_HIT_KEY] = True
         else:
-            st.session_state[AI_LAST_KEY] = help_ai.ask(question.strip(), ctx)
+            with st.spinner("Finding an answer..."):
+                result = help_ai.ask(asked, ctx)
+            history = st.session_state.setdefault(AI_HISTORY_KEY, [])
+            history.append({"question": asked, **result})
     left = HELP_AI_QUESTION_LIMIT - st.session_state.get(help_ai.QUESTION_COUNT_KEY, 0)
     st.caption(f"{left} of {HELP_AI_QUESTION_LIMIT} questions left")
-    last = st.session_state.get(AI_LAST_KEY)
-    if not last:
-        return
-    if last.get("limit"):
+    if st.session_state.get(AI_LIMIT_HIT_KEY):
         st.caption(AI_LIMIT_MESSAGE)
-        return
-    st.markdown(esc(last["text"]))
-    if last["fallback"]:
-        for title, text, source in last["hits"][:6]:
-            _show(_entry(title, text, source))
-    st.caption("Sources: " + esc(", ".join(last["sources"]) or "none"))
-    st.divider()
+    for item in reversed(st.session_state.get(AI_HISTORY_KEY, [])[-HELP_AI_QUESTION_LIMIT:]):
+        st.markdown(f"**{esc(item['question'])}**")
+        st.markdown(esc(item["text"]))
+        if item["fallback"]:
+            for title, text, source in item["hits"][:6]:
+                _show(_entry(title, text, source))
+        st.caption("Sources: " + esc(", ".join(item["sources"]) or "none"))
+        st.divider()
 
 
 def render_panel() -> None:

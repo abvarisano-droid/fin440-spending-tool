@@ -74,7 +74,7 @@ def _app(key="test-key", **state_values):
 
 
 def _ask(at, question=QUESTION):
-    at.text_area(key=TEXT_KEY).set_value(question)
+    at.text_input(key=TEXT_KEY).set_value(question)
     at.button(key=SUBMIT_KEY).click().run()
     assert not at.exception, at.exception
     return at
@@ -86,7 +86,18 @@ def _panel_text(at):
 
 
 def _ai_keys(at):
-    return [w.key for kind in ("text_area", "button") for w in getattr(at, kind) if (w.key or "").startswith("need_help_ai_")]
+    return [w.key for kind in ("text_input", "button") for w in getattr(at, kind) if (w.key or "").startswith("need_help_ai_")]
+
+
+STARTERS = ["How do I cancel a subscription?", "Can I try it without a file?", "Is my data saved?"]
+
+
+def _starter(at, i):
+    return at.button(key=f"need_help_ai_starter_{i}")
+
+
+def _history_order(text, *needles):
+    return [text.index(n) for n in needles]
 
 
 def test_no_key_draws_nothing_new(fake):
@@ -109,7 +120,7 @@ def test_key_shows_the_form_above_the_search(fake):
     at = _app()
     assert not at.exception
     assert TEXT_KEY in _ai_keys(at) and SUBMIT_KEY in _ai_keys(at)
-    assert at.text_area(key=TEXT_KEY).max_chars == 500
+    assert at.text_input(key=TEXT_KEY).max_chars == 500
     assert "30 of 30 questions left" in _panel_text(at)
     assert fake.calls == []
 
@@ -121,6 +132,68 @@ def test_question_is_answered_with_sources(fake):
     assert "It is the start-of-period annuity formula." in text
     assert "Sources:" in text and "Annuity due" in text
     assert "29 of 30 questions left" in text
+
+
+def _blocks(block):
+    out = []
+    for child in block.children.values():
+        if hasattr(child, "children"):
+            out.append(child)
+            out += _blocks(child)
+    return out
+
+
+def test_input_clears_after_ask(fake):
+    # The browser does the clearing; AppTest keeps the typed value. So check the form asks for it.
+    at = _ask(_app())
+    forms = [b for b in _blocks(at.main) if b.type == "form" and FORM_KEY in b.proto.form.form_id]
+    assert forms and all(f.proto.form.clear_on_submit for f in forms)
+
+
+def test_two_questions_show_newest_first(fake):
+    at = _ask(_app(), "what is annuity due")
+    _ask(at, "what is xirr")
+    text = _panel_text(at)
+    assert "**what is xirr**" in text and "**what is annuity due**" in text
+    new, old = _history_order(text, "**what is xirr**", "**what is annuity due**")
+    assert new < old
+    assert len(fake.calls) == 2
+    assert "28 of 30 questions left" in text
+
+
+def test_starter_buttons_are_shown(fake):
+    at = _app()
+    assert [_starter(at, i).label for i in range(3)] == STARTERS
+
+
+def test_starter_asks_and_adds_to_history(fake):
+    at = _app()
+    _starter(at, 1).click().run()
+    assert not at.exception, at.exception
+    text = _panel_text(at)
+    assert f"**{STARTERS[1]}**" in text
+    assert "It is the start-of-period annuity formula." in text
+    assert len(fake.calls) == 1
+    assert "29 of 30 questions left" in text
+
+
+def test_starter_and_typed_question_both_stay_in_history(fake):
+    at = _app()
+    _starter(at, 2).click().run()
+    _ask(at, "what is xirr")
+    text = _panel_text(at)
+    assert f"**{STARTERS[2]}**" in text and "**what is xirr**" in text
+    assert "28 of 30 questions left" in text
+
+
+def test_limit_message_keeps_history_visible(fake):
+    at = _ask(_app(**{help_ai.QUESTION_COUNT_KEY: 29}), "what is xirr")
+    assert "0 of 30 questions left" in _panel_text(at)
+    _ask(at, "one more")
+    text = _panel_text(at)
+    assert "You have used all 30 questions for this session." in text
+    assert "**what is xirr**" in text
+    assert len(fake.calls) == 1
 
 
 def test_answer_survives_a_rerun(fake):

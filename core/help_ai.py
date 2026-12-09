@@ -15,18 +15,23 @@ MODEL = "claude-haiku-5-5"
 MAX_QUESTION_CHARS = 500
 MAX_TOKENS = 400
 TIMEOUT_S = 20
-TOP_K = 5
+TOP_K = 8
 REFUSAL = "I can only answer questions about Spend Shadow."
 QUESTION_COUNT_KEY = "_help_ai_questions"
-TABS = ("How is this verified?", "When were prices last updated?", "How do I...?", "Explain a concept")
+
+# A fixed map of the pages and main tasks, built from the same data the help panel uses (core/help.py).
+APP_MAP = helpmod.app_map()
 
 SYSTEM = (
     "You are the help assistant inside Spend Shadow, a spending and shadow-portfolio app. "
-    "Answer only from the help entries and context given in the user message. "
-    f'If they do not cover the question, reply exactly "{REFUSAL}" and suggest one of the panel tabs: '
-    + ", ".join(f'"{t}"' for t in TABS) + ". "
-    "Give no investment advice and no recommendations about what to buy or sell. "
-    "Keep answers short and cite the titles of the entries you used."
+    "Answer from the app map and the help entries in the user message. "
+    "For a how-to question, give short numbered steps that name the page and the button, such as "
+    '"Your money > Spending breakdown > Cancel a subscription". Use short, plain words. '
+    "Refuse only a question that is not about Spend Shadow or that asks for personal investment advice, "
+    "such as what to buy or sell. "
+    f'A refusal is one sentence, "{REFUSAL}" or a short one like it, plus one suggestion of what you can '
+    "help with. Do not list tab names. "
+    "Cite the titles of the entries you used."
 )
 
 
@@ -77,7 +82,7 @@ def _context_block(ctx: dict) -> str:
 
 def build_request(question: str, ctx: dict) -> dict:
     entries = "\n\n".join(f"Title: {t}\n{text}\nSource: {src}" for t, text, src in _grounding(question, ctx))
-    content = (f"Help entries:\n{entries or '(no matching entries)'}\n\n"
+    content = (f"App map:\n{APP_MAP}\n\nHelp entries:\n{entries or '(no matching entries)'}\n\n"
                f"{_context_block(ctx)}\n\nQuestion: {question}")
     # Haiku 5.5 thinks by default and could spend all of max_tokens before any text. Per the claude-api
     # skill (shared/model-migration.md, "Migrating to Claude Haiku 5.5"): thinking "disabled" is accepted

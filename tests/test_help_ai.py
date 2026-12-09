@@ -54,7 +54,7 @@ def test_constants():
     assert help_ai.MAX_QUESTION_CHARS == 500
     assert help_ai.MAX_TOKENS == 400
     assert help_ai.TIMEOUT_S == 20
-    assert help_ai.TOP_K == 5
+    assert help_ai.TOP_K == 8
     assert help_ai.REFUSAL == "I can only answer questions about Spend Shadow."
     assert helpmod.HELP_AI_QUESTION_LIMIT == 30
 
@@ -79,7 +79,6 @@ def test_request_settings_and_prompt_rules():
     assert req["model"] == help_ai.MODEL
     assert req["max_tokens"] == help_ai.MAX_TOKENS
     assert help_ai.REFUSAL in req["system"]
-    assert "How is this verified?" in req["system"]
     assert "investment advice" in req["system"].lower()
     assert req["messages"][0]["role"] == "user"
     assert "what is annuity due" in req["messages"][0]["content"]
