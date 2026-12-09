@@ -253,6 +253,7 @@ _PDF_TOO_BIG = f"That PDF expands to far more data than a statement should. {_PD
 _PDF_TOO_SLOW = f"That PDF took too long to read. {_PDF_ADVICE}"
 _CHILD_MEMORY = 1024 ** 3
 _PDF_PROTECTED = f"This PDF is protected. {_PDF_ADVICE}"
+_PDF_FILTER = f"This PDF uses a compression we don't read. {_PDF_ADVICE}"
 
 
 def _unescape_name(token: bytes) -> bytes:
@@ -283,6 +284,7 @@ class _BoundedZlib:
     def __init__(self) -> None:
         self.total = 0
         self.tripped = False
+        self.refused = False
 
     def _take(self, out: bytes) -> bytes:
         self.total += len(out)
@@ -359,7 +361,7 @@ def _check_stream_sizes(raw: bytes) -> None:
                 except ValueError:
                     break
             else:
-                break  # LZW and RunLength expand too little to matter; images pass through
+                break  # not decoded here: the child refuses LZW, RunLength and CCITTFax; images pass through
             if len(data) > budget:
                 raise UnreadableFileError(_PDF_TOO_BIG)
         else:
@@ -431,9 +433,23 @@ def _pdf_rows_inner(raw: bytes) -> list[list[str]]:
         raise UnreadableFileError(_NO_TABLE) from None
     shim = _BoundedZlib()
     pdftypes.zlib = shim  # child process only: every Flate decode in pdfminer is now capped
+
+    def _refuse_filter(*_args, **_kwargs):
+        shim.refused = True  # pdfplumber/pdfminer can wrap or swallow the error, so remember it
+        raise UnreadableFileError(_PDF_FILTER)
+
+    # LZW, RunLength and CCITTFax expand without a cap; statements only need Flate, so refuse them.
+    # decode() looks these names up in pdftypes at call time, so direct, indirect and hex-escaped
+    # filters all reach the patched functions. ASCII85/ASCIIHex grow at most 2x of the capped input;
+    # DCT, JBIG2 and JPX are passthroughs in pdfminer (no decoding), so they are left alone.
+    pdftypes.lzwdecode = _refuse_filter
+    pdftypes.rldecode = _refuse_filter
+    pdftypes.ccittfaxdecode = _refuse_filter
     try:
         pdf = pdfplumber.open(io.BytesIO(raw))
     except Exception as exc:
+        if shim.refused:
+            raise UnreadableFileError(_PDF_FILTER) from None
         if shim.tripped:
             raise UnreadableFileError(_PDF_TOO_BIG) from None
         text = f"{type(exc).__name__} {exc} {exc!r}".lower()  # pdfplumber 0.11.9 wraps the cause in args
@@ -460,6 +476,8 @@ def _pdf_rows_inner(raw: bytes) -> list[list[str]]:
     except UnreadableFileError:
         raise
     except Exception as exc:
+        if shim.refused:
+            raise UnreadableFileError(_PDF_FILTER) from None
         if shim.tripped:
             raise UnreadableFileError(_PDF_TOO_BIG) from None
         text = f"{type(exc).__name__} {exc} {exc!r}".lower()
@@ -468,7 +486,9 @@ def _pdf_rows_inner(raw: bytes) -> list[list[str]]:
         raise UnreadableFileError(_NO_TABLE) from None
     finally:
         pdf.close()
-    if shim.tripped:  # pdfminer can swallow an error inside a lazy page parse
+    if shim.refused:  # pdfminer can swallow an error inside a lazy page parse
+        raise UnreadableFileError(_PDF_FILTER)
+    if shim.tripped:
         raise UnreadableFileError(_PDF_TOO_BIG)
     if table_rows:
         header = next((r for r in table_rows if _is_header_row(r)), None)

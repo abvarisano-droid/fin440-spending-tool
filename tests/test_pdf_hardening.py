@@ -64,6 +64,27 @@ def test_hex_escaped_filter_name_bomb_is_refused_quickly():
     _refused_quickly(raw)
 
 
+NO_COMPRESSION = "This PDF uses a compression we don't read. Download a CSV from your bank instead."
+LZW_DATA = b"\x80\x0b\x60\x50\x22\x0c\x0c\x85\x01"
+
+
+def test_lzw_direct_filter_is_refused_quickly():
+    _refused_quickly(_pdf_with_stream(LZW_DATA, "/LZWDecode"), NO_COMPRESSION)
+
+
+def test_lzw_indirect_filter_is_refused_quickly():
+    _refused_quickly(_pdf_with_stream(LZW_DATA, "5 0 R", obj5=b"/LZWDecode"), NO_COMPRESSION)
+
+
+def test_runlength_stream_is_refused_quickly():
+    _refused_quickly(_pdf_with_stream(b"\x81A\x80", "/RunLengthDecode"), NO_COMPRESSION)
+
+
+def test_ccitt_fax_with_huge_columns_is_refused_quickly():
+    entry = "/CCITTFaxDecode /DecodeParms << /K -1 /Columns 2000000000 >>"
+    _refused_quickly(_pdf_with_stream(b"\x00\x01\x02\x03", entry), NO_COMPRESSION)
+
+
 def test_many_streams_under_the_cap_each_but_over_in_total_are_refused():
     chunk = zlib.compress(b"0" * (20 * 1024 * 1024), 9)
     shim = ingest._BoundedZlib()
