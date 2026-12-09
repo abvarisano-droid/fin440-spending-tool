@@ -10,6 +10,11 @@ from streamlit.testing.v1 import AppTest
 from core import help as helpmod
 from core import proof, tvm
 
+
+def test_saved_entry_lists_the_fixed_app_map():
+    entry = next(e for e in helpmod.all_entries({}) if e["title"] == helpmod.SAVED)
+    assert "the fixed app map" in entry["text"]
+
 PAGES = ["home", "guide", "upload", "spending", "shadow", "roth", "playground", "proof"]
 TABS = ["How is this verified?", "When were prices last updated?", "How do I...?", "Explain a concept"]
 

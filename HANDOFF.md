@@ -351,3 +351,10 @@ Append only, newest at the bottom. One entry per finished phase or cross-boundar
 - **Docs:** README Privacy and panel text, DEPLOY.md step 5 (optional `ANTHROPIC_API_KEY` secret).
 - **Files:** core/help.py, core/help_ai.py, tests/test_help_ai.py, tests/test_help_ai_panel.py (new), README.md, DEPLOY.md, HANDOFF.md.
 - **Auditor:** (1) no Anthropic request carries a merchant, description or amount (the panel test loads the sample and checks); (2) no key means no new widget and no network; (3) the thinking and effort fields against the claude-api Haiku 5.5 notes; (4) the 30 question limit is per session.
+
+## 2026-12-09 claude (fin440-worker): Help chat fix (fix/help-chat)
+- **Grounding:** 12 how-to entries (from `_task_lines`), a synonym map for visitor words (unsubscribe, statement, export, invest and so on), how-to questions rank the how-to entries first, Proof check rows drop below real entries unless the question is about checks, `TOP_K` is 8, and the AI gets a fixed `APP_MAP` (pages and main task steps from `app_map()` in `core/help.py`, no transactions).
+- **Prompt:** new system prompt in `core/help_ai.py`: how-to answers are short numbered steps that name the page and button; refusals are one sentence plus one suggestion, with no tab names.
+- **Panel UX:** the box clears on submit (`clear_on_submit`), this session's questions and answers show newest first, a spinner shows while it waits, and three starter questions sit under the box.
+- **Files:** core/help.py, core/help_ai.py, tests/test_help_chat.py (new), tests/test_help_ai.py, tests/test_help_ai_panel.py, README.md, HANDOFF.md.
+- **Auditor:** (1) no transaction data in the request (the app map and help text hold none); (2) how-to text matches the pages named in `app_map`; (3) the 20 probe questions ground correctly in tests/test_help_chat.py; (4) browser `clear_on_submit` is checked only through the form proto, not in a live browser.
