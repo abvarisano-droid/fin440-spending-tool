@@ -344,3 +344,10 @@ Append only, newest at the bottom. One entry per finished phase or cross-boundar
 - **Files:** app_pages/guide.py, app_pages/home.py, app_pages/spending.py, tests/test_teammate_feedback.py (new), tests/test_landing_video.py (one FAQ lookup narrowed), README.md, HANDOFF.md.
 - **Not done here:** the how-to video and the How to use screenshots still show the old pages (a separate recording job). Designer: the extra links in `home_step_2` and `guide_step_4` may need spacing in styles.css (not touched).
 - **Auditor:** (1) the exact strings above on both pages; (2) link targets (shadow, roth, playground); (3) category edits on Spending still reach every page; (4) no em dashes.
+
+## 2026-12-09 claude (fin440-worker): AI "Ask a question" box in the Need help panel (branch help-ai)
+- **Panel:** `core/help.py` `_ask_block` draws, above the keyword search and only when `help_ai.get_api_key()` returns a key, a form (`need_help_ai_form`: text area up to 500 characters, Ask button), a "N of 30 questions left" caption, the answer, and "Sources:" with the entry titles. After 30 questions it shows the limit message. If the API fails it shows the friendly message plus the top keyword hits. The last answer is kept in `st.session_state["_help_ai_last"]`. No key: nothing is drawn.
+- **core/help_ai.py:** `anthropic` is imported inside `make_client`; the request sets `thinking: {"type": "disabled"}` and `output_config: {"effort": "low"}` so Haiku 5.5 cannot spend the 400 tokens on thinking.
+- **Docs:** README Privacy and panel text, DEPLOY.md step 5 (optional `ANTHROPIC_API_KEY` secret).
+- **Files:** core/help.py, core/help_ai.py, tests/test_help_ai.py, tests/test_help_ai_panel.py (new), README.md, DEPLOY.md, HANDOFF.md.
+- **Auditor:** (1) no Anthropic request carries a merchant, description or amount (the panel test loads the sample and checks); (2) no key means no new widget and no network; (3) the thinking and effort fields against the claude-api Haiku 5.5 notes; (4) the 30 question limit is per session.
