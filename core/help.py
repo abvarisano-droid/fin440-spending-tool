@@ -166,6 +166,14 @@ def concept_entries() -> list[dict]:
                f"Defaults: sigma {sig['annual_vol'].default:.0%}, {sig['n_sims'].default:,} runs, fixed seed. "
                f"The fan shows the {', '.join(str(p) for p in montecarlo.PERCENTILES)}th percentiles.",
                "core/montecarlo.py (simulate_roth)", "monte carlo simulation random percentile fan odds"),
+        _entry("How is the 5-year projection made?",
+               "The Shadow chart extends the fund value 5 years. The center line is value x (1 + CAGR)^5, "
+               "where CAGR is the fund's trailing 10-year growth rate from Yahoo adjusted closes (the full "
+               "history if it is under 10 years). The shaded band is the 10th to 90th percentile of a "
+               "12-month block bootstrap of the fund's real monthly returns, with a fixed seed. It grows only "
+               "the money already in: no new deposits, even in Exact $ per month mode. Not a promise.",
+               "core/projection.py, core/montecarlo.py",
+               "5-year projection forecast future shadow chart dashed line band bootstrap cagr range"),
         _entry("Roth IRA limit",
                f"The 2026 limit is ${tvm.IRA_LIMIT_2026:,.0f}, plus ${catch:,.0f} catch-up at age "
                f"{tvm.CATCHUP_AGE} and older ({tvm.IRA_LIMIT_SOURCE}). The monthly payment is capped at "
