@@ -124,20 +124,6 @@ with ui.section("top_merchants", "Top 10 merchants"):
     with st.container(key="swipe_hint_merchants"):
         st.caption(":material/swipe: Swipe the table sideways for more columns.")
 
-subs = cancel.subscription_merchants(df)
-if subs:
-    with ui.section("cancel_helper", "Cancel a subscription"):
-        pick = st.selectbox("Subscription to cancel", subs, key="cancel_pick")
-        amount, charged = cancel.last_charge(df, pick)
-        paid = df.loc[df["description"] == pick, "amount"].sum()
-        st.caption(f":material/receipt_long: You paid {ingest.cell_preview(pick)} \\${paid:,.2f} over {months} month(s) in this file. "
-                   "Can't find a cancel button? Copy this email (top-right icon), fill in your name, and "
-                   "send it to their support address.")
-        st.code(cancel.cancel_email(pick, amount, charged), language=None, wrap_lines=True)
-        st.caption(":material/info: A template, not legal advice. Keep a copy of what you send and any reply.")
-
-
-
 # --- edits: each runs in a button callback, so it lands before the page redraws --------------
 def _apply(new_tx, new_map=None, note=None):
     set_transactions(new_tx, SOURCE)
@@ -200,6 +186,18 @@ with ui.section("category_editor", "Your categories"):
         r2.text_input("New name", max_chars=edits.MAX_NAME, key="rename_new",
                       help="Renaming onto a category that already exists merges the two.")
         st.button("Rename", icon=":material/edit:", key="rename_btn", on_click=_rename)
+
+subs = cancel.subscription_merchants(df)
+if subs:
+    with ui.section("cancel_helper", "Cancel a subscription"):
+        pick = st.selectbox("Subscription to cancel", subs, key="cancel_pick")
+        amount, charged = cancel.last_charge(df, pick)
+        paid = df.loc[df["description"] == pick, "amount"].sum()
+        st.caption(f":material/receipt_long: You paid {ingest.cell_preview(pick)} \\${paid:,.2f} over {months} month(s) in this file. "
+                   "Can't find a cancel button? Copy this email (top-right icon), fill in your name, and "
+                   "send it to their support address.")
+        st.code(cancel.cancel_email(pick, amount, charged), language=None, wrap_lines=True)
+        st.caption(":material/info: A template, not legal advice. Keep a copy of what you send and any reply.")
 
 options = list(dict.fromkeys(ALL_CATEGORIES + edits.ordered_categories(tx, list(wants_map()))))
 with st.expander("All transactions (change a category, untick a want, or ignore a purchase)", key="all_tx"):

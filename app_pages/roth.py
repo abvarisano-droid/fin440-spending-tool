@@ -77,10 +77,11 @@ with ui.section("roth_inputs"):
             if st.session_state.get("_roth_sig") != sig or "roth_start_sp" not in st.session_state:
                 st.session_state["_roth_sig"] = sig
                 st.session_state["roth_start_sp"] = start_default
-            starting = st.number_input("Starting balance ($)", 0.0, float(invest.MAX_ONCE), step=100.0, format="%.2f",
+            starting = st.number_input("Starting amount ($)", 0.0, float(invest.MAX_ONCE), step=100.0, format="%.2f",
                                        key="roth_start_sp",
-                                       help="What you spent on these categories in the file, put in as "
-                                            "this year's contribution. Together with 12 monthly payments it "
+                                       help="Your wants over the file's months, as if you had invested them. "
+                                            "It counts as this year's contribution, not money already in a "
+                                            "Roth. Together with 12 monthly payments it "
                                             f"stays within the \\${tvm.IRA_LIMIT_2026:,.0f} yearly IRA limit.")
             tier_word = {"light": "light", "moderate": "moderate", "heavy": "on the heavy side"}[sugg.tier]
             st.caption(
@@ -88,11 +89,11 @@ with ui.section("roth_inputs"):
                 f"(\\${wants_monthly:,.2f}/month, {tier_word}). We suggest putting in "
                 f"{sugg.share:.0%} of that, rounded down to the \\$25 step: **\\${sugg.monthly:,.0f}/month**."
                 + (f" You're putting in **\\${monthly:,.0f}/month**." if monthly != sugg.monthly else "")
-                + (f" The starting balance is trimmed to \\${start_room:,.2f} so this year's total stays "
+                + (f" The starting amount is trimmed to \\${start_room:,.2f} so this year's total stays "
                    f"within the \\${tvm.IRA_LIMIT_2026:,.0f} IRA limit." if picked_total > start_room else "")
             )
             if first_year_over(starting, monthly):
-                st.warning(f"Starting balance plus 12 months of \\${monthly:,.0f} is "
+                st.warning(f"Starting amount plus 12 months of \\${monthly:,.0f} is "
                            f"\\${starting + 12 * monthly:,.2f}, over this year's \\${tvm.IRA_LIMIT_2026:,.0f} "
                            f"IRA limit. Lower one of them to stay within it.")
         else:

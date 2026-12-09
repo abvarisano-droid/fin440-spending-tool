@@ -46,12 +46,18 @@ PRIVACY_NOTE = ("Your file is kept in this session's memory on the server and is
 DISCLAIMER = ("A FIN 440 class project, for learning only. Not financial advice. Past returns don't promise "
               "future ones.")
 
-STEPS = [("1. Load your file", "Load a bank file, or use the fictional sample statement.",
-          "app_pages/upload.py", "Go to Upload", ":material/upload:"),
+PLAYGROUND_LINE = "If using typed amounts, check out the Playground."
+# (heading, text, links before the Playground line, links after it). Each link is (page, label, icon).
+STEPS = [("1. Load your file", "Load a bank file, or use the fictional sample statement. "
+          "Double check and make edits on the Spending Breakdown page.",
+          [("app_pages/upload.py", "Go to Upload", ":material/upload:")], None),
          ("2. See it grow", "Watch it in index funds with real prices, or in a Roth IRA.",
-          "app_pages/playground.py", "Try the Playground", ":material/show_chart:"),
-         ("3. Check the math", "Every number shows its formula, and Proof recomputes the key ones a second way.",
-          "app_pages/proof.py", "See the Proof page", ":material/fact_check:")]
+          [("app_pages/shadow.py", "Try the Shadow Portfolio", ":material/trending_up:"),
+           ("app_pages/roth.py", "Try the Roth calculator", ":material/savings:")],
+          [("app_pages/playground.py", "Try the Playground", ":material/show_chart:")]),
+         ("3. Check the math", "Proof recomputes formulas a second way. See the status of live checks or "
+          "download an Excel file to check yourself.",
+          [("app_pages/proof.py", "See the Proof page", ":material/fact_check:")], None)]
 
 # The door: the choice above the fold, the demo beside the three steps below it.
 # On a phone the order is copy, Upload, the sample link, then the quiet Playground link.
@@ -91,11 +97,16 @@ with st.container(key="home_below"):
         with st.container(key="home_media"):
             st.image(str(state.LANDING_POSTER), caption="Still from the demo")
     with st.container(key="home_steps"):
-        for i, (head, body, page, label, icon) in enumerate(STEPS, 1):
+        for i, (head, body, links, after) in enumerate(STEPS, 1):
             with st.container(key=f"home_step_{i}"):
                 st.markdown(f"**{head}**")
                 st.caption(body)
-                st.page_link(page, label=label, icon=icon)
+                for page, label, icon in links:
+                    st.page_link(page, label=label, icon=icon)
+                if after:
+                    st.caption(PLAYGROUND_LINE)
+                    for page, label, icon in after:
+                        st.page_link(page, label=label, icon=icon)
 
 with st.container(key="home_trust"):
     st.caption(f":material/lock: {PRIVACY_NOTE}")

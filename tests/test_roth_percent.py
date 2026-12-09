@@ -99,6 +99,15 @@ def _expect_page(at, monthly, start):
     assert not at.info and not at.warning            # no cap notice, no over-the-limit warning
 
 
+def test_my_spending_start_box_is_a_starting_amount_not_a_roth_balance():
+    at = _roth_on_sample()
+    box = at.number_input(key="roth_start_sp")
+    assert box.label == "Starting amount ($)"
+    assert box.help.startswith("Your wants over the file's months, as if you had invested them.")
+    assert "IRA limit" in box.help
+    assert "Starting balance" not in _text(at)
+
+
 def test_page_at_the_suggested_share_matches_the_hand_numbers():
     at = _roth_on_sample()
     sugg = suggest_monthly(SAMPLE_AVG)

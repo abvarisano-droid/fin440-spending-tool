@@ -7,33 +7,36 @@ ui.page_header(
     lede="Five steps from a bank file to a number you can check. No file? Try the Playground with practice money.",
 )
 
-# (heading, text, page link or None). The screenshots are optional files in assets/guide/.
+# (heading, text, [page links]). The screenshots are optional files in assets/guide/.
 STEPS = [
-    ("Pick a start", "Try the Playground with practice money, or load your own bank file.",
-     ("app_pages/playground.py", "Go to Playground", ":material/show_chart:")),
-    ("Load a bank file", "Upload a CSV from your bank or card, check the columns the app guessed, then press "
-     "Load transactions. Or press Use the sample statement to try a fictional one.",
-     ("app_pages/upload.py", "Go to Upload", ":material/upload:")),
+    ("Pick a start", "Upload a CSV file, generate a sample statement, or plug in numbers in the Playground.",
+     [("app_pages/playground.py", "Go to Playground", ":material/show_chart:")]),
+    ("Load a bank file", "If uploading a bank file, upload a CSV from your bank or card, check the columns the "
+     "app guessed, then press Load transactions. Or press Use the sample statement to try a fictional one.",
+     [("app_pages/upload.py", "Go to Upload", ":material/upload:")]),
     ("Read the spending", "See totals, categories, months and top merchants. Fix a category, split a merchant "
      "or ignore a purchase, and every page follows.",
-     ("app_pages/spending.py", "Go to Spending", ":material/pie_chart:")),
+     [("app_pages/spending.py", "Go to Spending", ":material/pie_chart:")]),
     ("See what it could be", "The Shadow portfolio shows what your wants would be worth in a fund. The Roth page "
-     "shows what part of them could grow to by retirement.",
-     ("app_pages/shadow.py", "Go to Shadow", ":material/trending_up:")),
+     "shows what part of them could grow to by retirement. If using typed amounts, check out the Playground.",
+     [("app_pages/shadow.py", "Go to Shadow", ":material/trending_up:"),
+      ("app_pages/roth.py", "Go to Roth calculator", ":material/savings:"),
+      ("app_pages/playground.py", "Go to Playground", ":material/show_chart:")]),
     ("Check the math", "Proof recomputes the key numbers a second way and lets you download an Excel workbook "
      "with real formulas.",
-     ("app_pages/proof.py", "Go to Proof", ":material/verified:")),
+     [("app_pages/proof.py", "Go to Proof", ":material/verified:")]),
 ]
 
 with ui.section("guide_steps"):
-    for n, (head, body, link) in enumerate(STEPS, start=1):
+    for n, (head, body, links) in enumerate(STEPS, start=1):
         with st.container(key=f"guide_step_{n}"):
             st.subheader(head)    # the CSS badge draws the step number
             st.write(body)
             shot = state.GUIDE_DIR / f"step-{n}.png"
             if shot.exists():
                 st.image(str(shot), caption=f"Screenshot: {head}")    # the img alt text; CSS hides the caption
-            st.page_link(link[0], label=link[1], icon=link[2])
+            for page, label, icon in links:
+                st.page_link(page, label=label, icon=icon)
 
 if any((state.GUIDE_DIR / f"step-{n}.png").exists() for n in range(1, len(STEPS) + 1)):
     st.html(state.ALT_FROM_CAPTION_JS, unsafe_allow_javascript=True)
@@ -94,7 +97,7 @@ if state.TUTORIAL_VIDEO.exists():
         st.video(str(state.TUTORIAL_VIDEO), muted=True)    # no autoplay, no loop: press play
         if state.LANDING_POSTER.exists():    # the still for the player's poster; CSS keeps it out of sight
             st.image(str(state.LANDING_POSTER), caption="Still from the demo")
-        st.caption(":material/volume_up: Under a minute on a fictional statement: Spending, the Playground with practice money, and a Roth funded from a percent of your wants. "
+        st.caption(":material/volume_up: Under a minute on a fictional statement: Spending, the Shadow portfolio, a Roth funded from a percent of your wants, and the Playground with practice money. "
                    "It plays muted with captions; turn on the sound in the player to hear it.")
 
 if state.TUTORIAL_VIDEO.exists() and state.LANDING_POSTER.exists():

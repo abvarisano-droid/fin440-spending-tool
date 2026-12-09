@@ -37,6 +37,31 @@ def test_free_checks_are_the_no_file_checks_and_run_checks_reuses_them():
         assert (full[c.name].app, full[c.name].independent, full[c.name].tolerance) == (c.app, c.independent, c.tolerance)
 
 
+def test_how_list_escapes_every_dollar_and_keeps_the_bold_titles():
+    import re
+    checks = proof.run_free_checks() + [proof.Check("Already \\$escaped title", 1.0, 1.0, 0.005, "Body \\$5 and $6.")]
+    out = proof.how_list(checks)
+    assert not re.search(r"(?<!\\)\$", out), out
+    assert "\\\\$" not in out  # nothing double-escaped
+    for i, c in enumerate(checks, 1):
+        assert f"{i}. **" in out
+        assert c.name.replace("\\$", "$").replace("$", "\\$") + ".**" in out
+
+
+def test_proof_expander_shows_check_eight_title_as_plain_escaped_text():
+    import re
+    from streamlit.testing.v1 import AppTest
+    at = AppTest.from_file("../streamlit_app.py", default_timeout=90).run()
+    at.switch_page("app_pages/upload.py").run()
+    at.button(key="use_sample").click().run()
+    at.switch_page("app_pages/proof.py").run()
+    assert not at.exception
+    md = next(m.value for m in at.markdown if m.value.startswith("1. **"))
+    line8 = next(ln for ln in md.splitlines() if ln.startswith("8. **"))
+    assert "Monte Carlo average vs formula (allowed gap about \\$26,000)" in line8
+    assert not re.search(r"(?<!\\)\$", md)
+
+
 def test_brute_force_shadow_hand():
     # buy 100 at 50 (2 shares) on day 1, 30 at 60 (0.5 share) on day 3 (Saturday rolls forward); last 80
     dates = pd.to_datetime(["2026-01-01", "2026-01-03"])

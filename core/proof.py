@@ -10,6 +10,7 @@ from __future__ import annotations
 import bisect
 import csv
 import io
+import re
 from dataclasses import dataclass
 
 import numpy as np
@@ -172,7 +173,9 @@ def checks_frame(checks: list[Check]) -> pd.DataFrame:
 
 def how_list(checks: list[Check]) -> str:
     """Markdown list: how each check is computed. Dollar signs escaped for Streamlit markdown."""
-    return "\n".join(f"{i}. **{c.name}.** {c.how.replace('$', chr(92) + '$')}" for i, c in enumerate(checks, 1))
+    def esc(s: str) -> str:  # escape each "$" once; skip ones already escaped
+        return re.sub(r"(?<!\\)\$", lambda _m: chr(92) + "$", s)
+    return "\n".join(f"{i}. **{esc(c.name)}.** {esc(c.how)}" for i, c in enumerate(checks, 1))
 
 
 # ---------- Excel workbook with live formulas ----------
