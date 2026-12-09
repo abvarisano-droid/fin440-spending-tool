@@ -55,6 +55,22 @@ def test_page_shots_cover_how_to_use_home_and_spending_at_two_widths():
     assert "full_page=True" in src
 
 
+def test_home_loaded_shot_is_taken_after_spending_in_the_same_session():
+    src = _src()
+    body = src[src.index("def shoot_pages"):src.index("def main")]
+    assert "home-loaded" in body
+    assert body.index('name == "spending"') < body.index("home-loaded")      # after the sample is loaded
+    assert "new_context" in body and body.count("new_context") == 1         # the same session per width
+    assert 'f"{name}-{width}.png"' in src
+
+
+def test_go_home_opens_the_phone_menu_when_the_top_nav_is_collapsed():
+    src = _src()
+    body = src[src.index("def go_home"):src.index("def to_top")]
+    assert "stExpandSidebarButton" in body      # at 390 the nav lives behind the Menu button
+    assert body.index("stExpandSidebarButton") < body.index("click()")
+
+
 def test_guide_shots_are_step_1_to_5_at_1280_by_800():
     steps = _const("GUIDE_SHOTS")
     assert len(steps) == 5

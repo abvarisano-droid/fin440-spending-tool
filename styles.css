@@ -2342,6 +2342,74 @@ button[data-variant="segmented_control"]:focus-visible {
 
 }
 
+/* Home clarity: two paths side by side (a file, or the Playground) and a short "Best way to use it". The
+   columns stack on their own under 640px. Each path is a quiet glass card, like the other Home blocks. */
+.st-key-home_path_file,
+.st-key-home_path_play,
+.st-key-home_best {
+  gap: 0.6rem;
+  padding: 20px 22px !important;
+  background: var(--ss-glass-tile);
+  border: 1px solid var(--ss-edge);
+  border-radius: var(--ss-r-card);
+  box-shadow: var(--ss-hi), var(--ss-depth-2);
+}
+
+.st-key-home_path_file h3,
+.st-key-home_path_play h3,
+.st-key-home_best h3 {
+  font-size: 1.2rem !important;
+  line-height: 1.2 !important;
+  padding: 0 0 0.6rem !important;    /* clear space under the heading */
+}
+
+/* "Use the fictional sample" reads as a link: flush left, teal, underline on hover. */
+.st-key-home_path_file .st-key-home_sample {
+  margin-top: 0.5rem;
+}
+
+.st-key-home_path_file .st-key-home_sample button {
+  padding: 0 !important;
+  min-height: 0;
+  justify-content: flex-start;
+  background: transparent !important;
+  border: 0 !important;
+}
+
+.st-key-home_path_file .st-key-home_sample button,
+.st-key-home_path_file .st-key-home_sample button * {
+  color: var(--ss-teal) !important;
+  font-weight: 500;
+}
+
+.st-key-home_path_file .st-key-home_sample button:hover *,
+.st-key-home_path_file .st-key-home_sample button:focus-visible * {
+  color: var(--ss-teal-deep) !important;
+  text-decoration: underline;
+}
+
+.st-key-home_path_file ul,
+.st-key-home_best ol {
+  margin: 0;
+  padding-left: 1.2rem;
+  font-size: 14.5px;
+  line-height: 1.5;
+  color: var(--ss-muted);
+}
+
+.st-key-home_next {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+}
+
+@media (min-width: 1000px) {
+  .st-key-home_hero:has(.st-key-home_paths) {
+    width: 100%;
+    max-width: none;    /* as wide as home_below; the copy keeps its own readable width */
+  }
+}
+
 /* Hover lift on fine pointers, like the other cards. */
 @media (hover: hover) and (pointer: fine) {
   .st-key-guide_video:hover {

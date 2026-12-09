@@ -73,7 +73,7 @@ Grok (designer) owns the look: `DESIGN.md`, `.streamlit/config.toml`, `styles.cs
   call these.
 - `core/state.load_styles()` injects `styles.css` automatically once it exists.
 - Every block is keyed, so CSS can target `.st-key-<key>`. Keys (from `grep key= app_pages` and `core/ui.py`):
-  - Home: `home_hero` (holds `home_copy` with the title, lede, `home_cta`, the lock line and `home_playground` with the Playground link), `home_below` (holds `home_media` only when the how-to video or poster exists, then `home_steps` with `home_step_1` to `home_step_3`), `home_trust`, `home_disclaimer`. Widget keys: `home_upload`, `home_sample`.
+  - Home: `home_hero` (holds `home_copy` with the title, lede, `home_paths` (two columns: `home_path_file` with `home_cta`, the lock line, "What files work" and the sample link, and `home_path_play` with `home_playground` and its link) and `home_next` once data is loaded; then `home_best`, "Best way to use it"), `home_below` (holds `home_media` only when the how-to video or poster exists, then `home_steps` with `home_step_1` to `home_step_3`), `home_trust`, `home_disclaimer`. Widget keys: `home_upload`, `home_sample`.
   - How to use: `guide_steps` (with `guide_step_1` to `guide_step_5`), `guide_files`, `guide_faq`, `guide_video`
     (only when `assets/landing-howto.mp4` exists), `guide_links`.
   - Upload: `upload_source`, `sample_actions`, `sample_csv_download`, `column_mapper`, `raw_preview`,
