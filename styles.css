@@ -2852,3 +2852,146 @@ button[data-variant="segmented_control"]:focus-visible {
 [data-testid="stPopoverBody"]:has(.st-key-need_help_faq_link) [class*="st-key-need_help_ai_starter_"] button:active {
   transform: scale(0.98);
 }
+
+/* Need help chat: iMessage-style bubbles. Colours: white on --ss-teal is 5.84:1, --ss-ink on #e9e9eb is
+   14.0:1 (both pass WCAG AA 4.5:1). The thread is a fixed-height scroll area. Its only child is the "flow",
+   and column-reverse makes the browser start scrolled to the bottom, so the newest message is in view
+   while the markup stays oldest first. */
+.st-key-need_help_thread {
+  height: calc(100vh - 520px) !important;
+  min-height: 220px;
+  max-height: 520px;
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-start;    /* Streamlit sets "start", which ignores the reversal */
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.st-key-need_help_thread > [data-testid="stLayoutWrapper"] {
+  flex-shrink: 0;
+}
+
+.st-key-need_help_thread_flow,
+.st-key-need_help_pending {
+  gap: 6px !important;
+}
+
+/* The wrapper around each bubble is the flex item: it sets the side and the 85% cap. */
+[data-testid="stLayoutWrapper"]:has(> [class*="st-key-need_help_msg_user_"]),
+[data-testid="stLayoutWrapper"]:has(> [class*="st-key-need_help_msg_answer_"]),
+[data-testid="stLayoutWrapper"]:has(> [class*="st-key-need_help_msg_meta_"]) {
+  max-width: 85%;
+  width: fit-content;
+}
+
+[data-testid="stLayoutWrapper"]:has(> [class*="st-key-need_help_msg_user_"]) {
+  align-self: flex-end;
+}
+
+[data-testid="stLayoutWrapper"]:has(> [class*="st-key-need_help_msg_answer_"]),
+[data-testid="stLayoutWrapper"]:has(> [class*="st-key-need_help_msg_meta_"]) {
+  align-self: flex-start;
+}
+
+/* 14px between exchanges (6px flow gap plus 8px before each question after the first). */
+.st-key-need_help_thread_flow > [data-testid="stLayoutWrapper"]:has(> [class*="st-key-need_help_msg_user_"]):not(:first-child) {
+  margin-top: 8px;
+}
+
+[class*="st-key-need_help_msg_user_"],
+[class*="st-key-need_help_msg_answer_"] {
+  padding: 8px 14px;
+  border-radius: 18px;
+  gap: 0 !important;
+  width: fit-content;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+[class*="st-key-need_help_msg_user_"] {
+  background: var(--ss-teal);
+  border-bottom-right-radius: 5px;
+  margin-left: auto;
+}
+
+[class*="st-key-need_help_msg_answer_"] {
+  background: #e9e9eb;
+  border-bottom-left-radius: 5px;
+}
+
+[data-testid="stPopoverBody"]:has(.st-key-need_help_faq_link) [class*="st-key-need_help_msg_user_"] [data-testid="stMarkdownContainer"] :is(p, li, strong, code),
+[data-testid="stPopoverBody"]:has(.st-key-need_help_faq_link) [class*="st-key-need_help_msg_answer_"] [data-testid="stMarkdownContainer"] :is(p, li, strong, code) {
+  font-size: 0.95rem;
+  line-height: 1.45;
+  margin: 0;
+}
+
+[data-testid="stPopoverBody"]:has(.st-key-need_help_faq_link) [class*="st-key-need_help_msg_user_"] [data-testid="stMarkdownContainer"] :is(p, li, strong, code) {
+  color: #ffffff;
+}
+
+[data-testid="stPopoverBody"]:has(.st-key-need_help_faq_link) [class*="st-key-need_help_msg_answer_"] [data-testid="stMarkdownContainer"] :is(p, li, strong, code) {
+  color: var(--ss-ink);
+}
+
+/* Streamlit pulls every markdown block up by 1rem to cancel the last paragraph's margin; with margin 0 that crops the bubble. */
+[class*="st-key-need_help_msg_user_"] [data-testid="stMarkdownContainer"],
+[class*="st-key-need_help_msg_answer_"] [data-testid="stMarkdownContainer"] {
+  margin-bottom: 0;
+}
+
+[class*="st-key-need_help_msg_answer_"] [data-testid="stMarkdownContainer"] :is(ol, ul) {
+  margin: 0.25em 0;
+  padding-left: 1.3em;
+}
+
+[class*="st-key-need_help_msg_answer_"] [data-testid="stMarkdownContainer"] li + li {
+  margin-top: 0.2em;
+}
+
+/* Sources and the built-in label: one small muted line under the answer bubble. */
+[class*="st-key-need_help_msg_meta_"] {
+  gap: 2px !important;
+  padding-left: 6px;
+}
+
+[class*="st-key-need_help_msg_meta_"] [data-testid="stCaptionContainer"],
+[class*="st-key-need_help_msg_meta_"] [data-testid="stCaptionContainer"] p {
+  font-size: 0.72rem;
+  line-height: 1.3;
+  color: var(--ss-muted);
+}
+
+/* Typing bubble: three dots on the answer side while the model works. */
+.ss-typing {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 12px 14px;
+  background: #e9e9eb;
+  border-radius: 18px 18px 18px 5px;
+}
+
+.ss-typing span {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #4f5752;
+  animation: ss-typing-dot 1.2s ease-in-out infinite;
+}
+
+.ss-typing span:nth-child(2) { animation-delay: 0.15s; }
+.ss-typing span:nth-child(3) { animation-delay: 0.3s; }
+
+@keyframes ss-typing-dot {
+  0%, 60%, 100% { opacity: 0.35; transform: translateY(0); }
+  30% { opacity: 1; transform: translateY(-3px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ss-typing span {
+    animation: none;
+    opacity: 0.7;
+  }
+}
