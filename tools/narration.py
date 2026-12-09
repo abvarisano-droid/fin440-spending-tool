@@ -36,17 +36,23 @@ LINES = {
     "outro": "That's it. Upload your statement, or try the sample, and see what your spending could become.",
 }
 
-# The under-a-minute landing video (tools/record_landing.py): Home, the sample statement, Spending, the practice
-# money card, Proof, an end card. Plain and warm; it never claims "nothing is sent" (tickers go to Yahoo).
+# The landing video (tools/record_landing.py): Home and its three steps, the sample statement, Spending (Your
+# categories above Cancel a subscription), the shadow portfolio,
+# the Roth calculator on a percent of wants, the Playground last (practice money), a short end card. Each
+# line says what the feature does and why it matters, plainly. It never claims "nothing is sent" (tickers go
+# to Yahoo) and states no figures the pages do not show.
 LANDING_LINES = {
-    "welcome": "Welcome to Spend Shadow. Let's see what your spending could have grown into.",
-    "upload": "Upload your bank file, or use the sample statement, a fictional file we'll use here.",
-    "spending": "Every purchase is sorted into a category, so you see what went to wants.",
-    "practice": "You can also try it with practice money. Type an amount you could put in each month.",
-    "grow": "And see what it would have been worth today, with real fund prices.",
-    "proof": "Then Proof rechecks the key numbers a second way. All eight of eight checks pass.",
-    "outro": "That's it. Upload your CSV, or use the sample statement. "
-             "Your file is held only for this session and never saved.",
+    "welcome": "Welcome to Spend Shadow. See what your spending could have grown into.",
+    "steps": "Home lays out three steps: try the Shadow Portfolio, try the Roth calculator, "
+             "or try the Playground if you have typed amounts.",
+    "upload": "Upload your bank file, or use the sample statement, a fictional file.",
+    "spending": "Spending sorts every purchase. Double check your categories, and edit any that look off.",
+    "shadow": "The shadow portfolio pretends each purchase bought an index fund that day, "
+              "and shows what it would be worth now.",
+    "roth": "The Roth calculator puts a percent of your monthly wants into a Roth IRA, "
+            "up to the yearly limit, and it grows tax-free.",
+    "playground": "Last, the Playground. It is for typed amounts, with practice money and no file needed.",
+    "outro": "Held only for this session, never saved.",
 }
 
 

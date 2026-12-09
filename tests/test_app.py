@@ -71,20 +71,20 @@ def test_roth_percent_slider_drives_monthly():
     assert not at.exception and not at.error
     assert any("$300/month" in c.value for c in at.caption)
     assert at.number_input(key="roth_start_sp").value == 3684.72
-    # 100% = $614.12 -> $625, the whole yearly limit, so no room is left for a starting balance
+    # 100% = $614.12 -> $600 (rounded down, never more than the wants); 7,500 - 7,200 leaves $300 for a start
     at.slider(key="roth_pct").set_value(100).run()
-    assert any("$625/month" in c.value for c in at.caption)
-    assert at.number_input(key="roth_start_sp").value == 0
+    assert any("$600/month" in c.value for c in at.caption)
+    assert at.number_input(key="roth_start_sp").value == 300
 
 
 def test_roth_start_keeps_first_year_within_ira_limit():
-    # every category on the sample: $6,963.81 spent, $1,160.64/month -> $300 suggested,
-    # so the start is trimmed to 7,500 - 12 x 300 = $3,900
+    # every category on the sample: $6,963.81 spent, $1,160.64/month -> 25% = 290.16 -> $275
+    # suggested (rounded down), so the start is trimmed to 7,500 - 12 x 275 = $4,200
     at = _loaded()
     at.switch_page("app_pages/roth.py").run()
     at.multiselect(key="roth_cats").set_value(list(at.multiselect(key="roth_cats").options)).run()
-    assert any("$300/month" in c.value for c in at.caption)
-    assert at.number_input(key="roth_start_sp").value == 3900
+    assert any("$275/month" in c.value for c in at.caption)
+    assert at.number_input(key="roth_start_sp").value == 4200
     assert not at.warning
     at.number_input(key="roth_start_sp").set_value(5000).run()
     assert at.warning
@@ -821,3 +821,47 @@ def test_the_sample_workbook_still_has_every_check_run(monkeypatch):
     assert not at.exception
     assert all(_named_value(seen["wb"], nm) == 1 for nm in
                ("App_WantsTotal_Ran", "App_Shadow_Ran", "App_RothFV_Ran", "App_Redirect_Ran"))
+
+
+def _playground_with_fake_prices(monkeypatch):
+    import pandas as pd
+    import core.prices as prices
+
+    def fake_prices(ticker, start):
+        return pd.Series(100.0 + pd.RangeIndex(0, 2000).to_numpy() * 0.01,
+                         index=pd.bdate_range(start, periods=2000), dtype=float)
+
+    monkeypatch.setattr(prices, "fetch_adjusted_close", fake_prices)
+    monkeypatch.setattr(prices, "fetch_history",
+                        lambda t, years: fake_prices(t, pd.Timestamp.today() - pd.DateOffset(years=years)))
+    at = AppTest.from_file("../streamlit_app.py", default_timeout=90).run()
+    at.switch_page("app_pages/playground.py").run()
+    assert not at.exception and not at.error, [e.value for e in at.error]
+    return at
+
+
+def _fund_pills(at):
+    return next(b for b in at.get("button_group") if b.proto.id and "Funds to race" in b.proto.label)
+
+
+def test_playground_fifth_fund_is_not_kept_and_the_warning_shows(monkeypatch):
+    at = _playground_with_fake_prices(monkeypatch)
+    pills = _fund_pills(at)
+    assert pills.value == ["VOO", "QQQ", "BND"]
+    pills.select("SCHD").run()                      # the 4th fund is fine
+    assert _fund_pills(at).value == ["VOO", "QQQ", "BND", "SCHD"]
+    assert not any("Up to 4 funds" in w.value for w in at.warning)
+    _fund_pills(at).select("GLD").run()             # the 5th must bounce back
+    assert not at.exception, at.exception
+    assert _fund_pills(at).value == ["VOO", "QQQ", "BND", "SCHD"]
+    assert any("Up to 4 funds" in w.value and "Unpick one" in w.value for w in at.warning)
+    at.run()                                        # the message is for that one rerun only
+    assert not any("Up to 4 funds" in w.value for w in at.warning)
+
+
+def test_playground_typed_ticker_counts_toward_the_four(monkeypatch):
+    at = _playground_with_fake_prices(monkeypatch)
+    at.text_input(key="play_extra").set_value("VTI").run()   # 3 funds + VTI = 4
+    _fund_pills(at).select("GLD").run()                      # a 5th item in total
+    assert _fund_pills(at).value == ["VOO", "QQQ", "BND"]
+    assert any("Up to 4 funds" in w.value for w in at.warning)

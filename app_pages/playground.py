@@ -35,13 +35,26 @@ with etf_tab:
         period = c3.segmented_control("Starting", list(pg.PERIODS), default="5 years", key="play_period",
                                       help="The lump sum goes in on this day; the monthly amount goes in "
                                            "on the 1st of every month after it.")
+        def _cap_funds():
+            """One pick too many (funds plus the typed ticker): put the pill back as it was and
+            leave a flag so the warning shows on this rerun."""
+            picked = list(st.session_state["play_funds"] or [])
+            typed = clean_ticker(st.session_state.get("play_extra", "")) if st.session_state.get("play_extra", "").strip() else None
+            extra = 1 if typed and typed not in picked else 0
+            if len(picked) + extra > pg.MAX_FUNDS:
+                st.session_state["play_funds"] = list(st.session_state.get("_play_funds_ok", picked[:-1]))
+                st.session_state["_play_funds_over"] = True
+
         funds = st.pills("Funds to race (up to 4)", list(pg.FUNDS), selection_mode="multi",
                          default=["VOO", "QQQ", "BND"], format_func=lambda t: f"{t} · {pg.FUNDS[t]}",
-                         key="play_funds")
+                         key="play_funds", on_change=_cap_funds)
+        st.session_state["_play_funds_ok"] = list(funds or [])
         extra_raw = st.text_input("Add any ticker (optional)", max_chars=10, key="play_extra",
                                   placeholder="e.g. VTI, NVDA, ARKK")
 
     tickers = list(dict.fromkeys(list(funds or [])))
+    if st.session_state.pop("_play_funds_over", False):
+        st.warning(f"Up to {pg.MAX_FUNDS} funds at once keeps the graph readable. Unpick one.")
     if extra_raw.strip():
         extra = clean_ticker(extra_raw)
         if extra is None:

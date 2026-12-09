@@ -5,7 +5,7 @@ runs the other page's math off the same dollars.
 
 - Percent of wants (the default): the Shadow invests that share of every want purchase, on its
   own date (100% = every want, the original what-if). The Roth contributes that share of the
-  average monthly wants, rounded to the nearest $25 (see core/suggest.py).
+  average monthly wants, rounded down to the $25 step (see core/suggest.py).
 - Exact $ per month: the Shadow buys that amount on the 1st of every calendar month from the
   first to the last month of spending (dollar-cost averaging); the Roth contributes it monthly.
 """
@@ -40,7 +40,7 @@ def monthly_buys(spend: pd.DataFrame, dollars: float) -> pd.DataFrame:
                          "amount": float(dollars)})
 
 
-# Amount-first state: what the visitor typed on Home, Playground or the Roth page ---------------
+# Amount-first state: what the visitor typed on the Playground or the Roth page ---------------
 # Plain session values, not widget keys (Streamlit drops widget state between pages). The pages
 # write them when the visitor edits an amount and read them to pre-fill their own inputs, so a
 # typed amount follows the visitor around. `amount_touched` is False until the first edit: until
@@ -51,9 +51,9 @@ MONTHLY_KEY = "amount_monthly"
 TOUCHED_KEY = "amount_touched"
 DEFAULT_ONCE = 1_000
 DEFAULT_MONTHLY = 100
-MAX_ONCE = 10_000_000   # the one shared ceiling for every one-time amount box (Home, Playground, Roth)
+MAX_ONCE = 10_000_000   # the one shared ceiling for every one-time amount box (Playground, Roth)
 MAX_MONTHLY = 10_000.0  # and for every monthly amount box
-SET_MODE_KEY = "amount_set_mode"   # True while "Exact $ per month" was set by an amount typed on Home
+SET_MODE_KEY = "amount_set_mode"   # True while "Exact $ per month" was set by an amount typed on the Playground or the Roth page
 SET_MODE_NOTE = "Set from the amount you typed. Switch back to Percent of wants anytime."
 
 
@@ -107,7 +107,7 @@ def _write_back(widget_key: str, shared_key: str) -> None:
 
 
 def set_mode_note(where=st) -> None:
-    """Say so when "Exact $ per month" was switched on by an amount typed on Home, the Playground or the Roth page."""
+    """Say so when "Exact $ per month" was switched on by an amount typed on the Playground or the Roth page."""
     ss = st.session_state
     if ss.get(SET_MODE_KEY) and ss.get(MODE_KEY) == DOLLARS:
         where.caption(SET_MODE_NOTE)
