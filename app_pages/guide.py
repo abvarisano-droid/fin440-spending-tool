@@ -1,32 +1,15 @@
 import streamlit as st
 
 from core import state, ui
+from core.help import STEPS
 
 ui.page_header(
     "How to use Spend Shadow",
     lede="Five steps from a bank file to a number you can check. No file? Try the Playground with practice money.",
 )
 
-# (heading, text, [page links]). The screenshots are optional files in assets/guide/.
-STEPS = [
-    ("Pick a start", "Upload a CSV file, generate a sample statement, or plug in numbers in the Playground.",
-     [("app_pages/playground.py", "Go to Playground", ":material/show_chart:")]),
-    ("Load a bank file", "If uploading a bank file, upload a CSV from your bank or card, check the columns the "
-     "app guessed, then press Load transactions. Or press Use the sample statement to try a fictional one.",
-     [("app_pages/upload.py", "Go to Upload", ":material/upload:")]),
-    ("Read the spending", "See totals, categories, months and top merchants. Fix a category, split a merchant "
-     "or ignore a purchase, and every page follows.",
-     [("app_pages/spending.py", "Go to Spending", ":material/pie_chart:")]),
-    ("See what it could be", "The Shadow portfolio shows what your wants would be worth in a fund. The Roth page "
-     "shows what part of them could grow to by retirement. If using typed amounts, check out the Playground.",
-     [("app_pages/shadow.py", "Go to Shadow", ":material/trending_up:"),
-      ("app_pages/roth.py", "Go to Roth calculator", ":material/savings:"),
-      ("app_pages/playground.py", "Go to Playground", ":material/show_chart:")]),
-    ("Check the math", "Proof recomputes the key numbers a second way and lets you download an Excel workbook "
-     "with real formulas.",
-     [("app_pages/proof.py", "Go to Proof", ":material/verified:")]),
-]
-
+# The steps (heading, text, [page links]) live in core/help.py so the help panel shares them.
+# The screenshots are optional files in assets/guide/.
 with ui.section("guide_steps"):
     for n, (head, body, links) in enumerate(STEPS, start=1):
         with st.container(key=f"guide_step_{n}"):
