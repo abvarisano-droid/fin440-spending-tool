@@ -134,6 +134,68 @@ def test_no_key_starter_steps_are_separate_lines(fake):
     assert any(ln.startswith("2. ") for ln in lines)
 
 
+def _flow(at):
+    """The need_help block in page order: (kind, text) for markdown, caption, button and divider."""
+    out = []
+
+    def walk(block):
+        for child in block.children.values():
+            if hasattr(child, "children"):
+                walk(child)
+            elif child.type in ("markdown", "caption"):
+                out.append((child.type, child.value))
+            elif child.type == "button":
+                out.append(("button", child.label))
+            elif child.type == "divider":
+                out.append(("divider", ""))
+    walk(at.get_by_key("need_help"))
+    return out
+
+
+def _pos(flow, pred):
+    return [i for i, (k, v) in enumerate(flow) if pred(k, v)]
+
+
+def test_answer_comes_before_starters_and_counter(fake):
+    at = _ask(_app())
+    flow = _flow(at)
+    ans = _pos(flow, lambda k, v: k == "markdown" and "start-of-period annuity formula" in v)[0]
+    counter = _pos(flow, lambda k, v: k == "caption" and "questions left" in v)[0]
+    assert ans < counter
+    assert not _pos(flow, lambda k, v: k == "button" and v in STARTERS)  # key + history: starters hidden
+
+
+def test_no_key_answer_comes_before_starters(fake):
+    at = _app(key=None)
+    _starter(at, 1).click().run()
+    flow = _flow(at)
+    q = _pos(flow, lambda k, v: k == "markdown" and f"**{STARTERS[1]}**" in v)[0]
+    btn = _pos(flow, lambda k, v: k == "button" and v in STARTERS)
+    assert btn and q < min(btn)
+
+
+def test_newest_exchange_first_with_divider_between(fake):
+    at = _ask(_app(), "what is annuity due")
+    _ask(at, "what is xirr")
+    flow = _flow(at)
+    new = _pos(flow, lambda k, v: "**what is xirr**" in v)[0]
+    old = _pos(flow, lambda k, v: "**what is annuity due**" in v)[0]
+    divs = _pos(flow, lambda k, v: k == "divider")
+    assert new < old and any(new < d < old for d in divs)
+
+
+def test_no_key_starter_answer_is_labelled_built_in(fake):
+    at = _app(key=None)
+    _starter(at, 1).click().run()
+    flow = _flow(at)
+    assert _pos(flow, lambda k, v: k == "caption" and v == "From the built-in help, not AI.")
+
+
+def test_ai_answer_is_not_labelled_built_in(fake):
+    flow = _flow(_ask(_app()))
+    assert not _pos(flow, lambda k, v: "built-in help" in v)
+
+
 def test_blank_key_draws_nothing_new(fake):
     at = _app(key="   ")
     assert TEXT_KEY not in _ai_keys(at)
