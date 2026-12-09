@@ -56,10 +56,45 @@ def test_end_date_guard_is_the_first_step_and_gates_the_rest():
         assert "if: steps.guard.outputs.active == 'true'" in s, s[:60]
 
 
+def _step(name):
+    """Text of one step, from its `- name: <name>` line to the next step."""
+    parts = _text().split("\n      - ")
+    for p in parts:
+        if p.startswith(f"name: {name}\n"):
+            return p
+    raise AssertionError(f"no step named {name!r}")
+
+
+def test_job_runs_only_on_main():
+    text = _text()
+    job = text.split("  reprice:\n", 1)[1].split("    steps:", 1)[0]
+    assert "\n    if: github.ref == 'refs/heads/main'\n" in "\n" + job
+
+
+def test_checkout_uses_main_ref():
+    assert "        with:\n          ref: main\n" in _step("Check out")
+
+
+def test_checkout_does_not_persist_credentials():
+    assert "          persist-credentials: false" in _step("Check out")
+
+
+def test_commit_step_gets_token_from_github_token_env():
+    step = _step("Commit and push changed docs")
+    assert "        env:\n          GH_TOKEN: ${{ github.token }}\n" in step
+    assert step.index("        env:") < step.index("        run: |")
+
+
+def test_push_uses_token_url_to_head_main():
+    assert (
+        '          git push "https://x-access-token:${GH_TOKEN}'
+        '@github.com/${GITHUB_REPOSITORY}.git" HEAD:main\n'
+    ) in _text()
+
+
 def test_commit_message_and_push_to_main():
     text = _text()
     assert "Reprice sample shadow numbers (as of" in text
-    assert "git push origin HEAD:main" in text
     assert "python tools/reprice_sample.py" in text
     assert "docs/PRICES-AS-OF.md" in text and "docs/WRITEUP.md" in text
     assert "secrets." not in text

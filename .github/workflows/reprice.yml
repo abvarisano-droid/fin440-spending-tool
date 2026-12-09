@@ -14,6 +14,7 @@ concurrency:
 
 jobs:
   reprice:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - name: Date guard
@@ -32,6 +33,9 @@ jobs:
       - name: Check out
         if: steps.guard.outputs.active == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
 
       - name: Set up Python
         if: steps.guard.outputs.active == 'true'
@@ -50,6 +54,8 @@ jobs:
 
       - name: Commit and push changed docs
         if: steps.guard.outputs.active == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           if [[ -z "$(git status --porcelain docs/)" ]]; then
             echo "No price change; nothing to commit."
@@ -60,4 +66,4 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add docs/PRICES-AS-OF.md docs/WRITEUP.md
           git commit -m "Reprice sample shadow numbers (as of $asof)"
-          git push origin HEAD:main
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:main
