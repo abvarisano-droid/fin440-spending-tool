@@ -288,13 +288,16 @@ h3 {
   animation: none;
 }
 
-/* Need help? panel: anchored to the right, about half the viewport wide, starting just under the
-   button, scrolling inside 70vh so it never covers the left half. Full width on a phone. */
+/* Need help? panel: a tall narrow column pinned to the right, starting just under the button and
+   running to near the viewport bottom. On wide screens it sits in the empty gutter beside the
+   1180px content column (width = gutter minus 40px for the 42px right offset, gap and scrollbar);
+   below 1940px the gutter is under 340px, so it stays 360px and may overlap. Full width on a phone. */
 [data-testid="stPopoverBody"]:has(.st-key-need_help_faq_link) {
-  width: 50vw;
+  width: 360px;
   max-width: calc(100vw - 2rem) !important;
-  min-width: min(380px, calc(100vw - 2rem));
-  max-height: 70vh;
+  min-width: min(340px, calc(100vw - 2rem));
+  height: calc(100vh - 128px - 24px);
+  max-height: calc(100vh - 128px - 24px);
   overflow-y: auto;
   transform: none !important;
   left: auto !important;
@@ -302,11 +305,19 @@ h3 {
   top: 128px !important;
 }
 
+@media (min-width: 1940px) {
+  [data-testid="stPopoverBody"]:has(.st-key-need_help_faq_link) {
+    width: clamp(340px, calc((100vw - 1180px) / 2 - 40px), 440px);
+  }
+}
+
 @media (max-width: 640px) {
   [data-testid="stPopoverBody"]:has(.st-key-need_help_faq_link) {
     width: calc(100vw - 2rem);
     right: 1rem;
     top: 120px !important;
+    height: calc(100vh - 120px - 24px);
+    max-height: calc(100vh - 120px - 24px);
   }
 }
 
