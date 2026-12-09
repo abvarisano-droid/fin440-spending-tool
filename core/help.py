@@ -1,0 +1,272 @@
+"""Content and search for the "Need help?" panel.
+
+Everything here is plain data and pure functions: no network, no price fetch, no keys. The one
+search function is `answer(query, context)`: a deterministic keyword match, no AI. The panel
+(`render_panel`) is a thin layer over it and is placed once, in streamlit_app.py.
+
+Numbers in the text come from code constants and functions (core/tvm.py, core/proof.py,
+core/portfolios.py, core/montecarlo.py), never typed here, so the help cannot drift from the app.
+"""
+
+from __future__ import annotations
+
+import inspect
+import re
+from datetime import date
+from functools import lru_cache
+
+import numpy as np
+import pandas as pd
+
+from core import montecarlo, portfolios, proof, tvm
+
+# ---------- how-to steps (data only; app_pages/guide.py draws them, the panel lists them) ----------
+
+# (heading, text, [page links]). The screenshots are optional files in assets/guide/.
+STEPS = [
+    ("Pick a start", "Upload a CSV file, generate a sample statement, or plug in numbers in the Playground.",
+     [("app_pages/playground.py", "Go to Playground", ":material/show_chart:")]),
+    ("Load a bank file", "If uploading a bank file, upload a CSV from your bank or card, check the columns the "
+     "app guessed, then press Load transactions. Or press Use the sample statement to try a fictional one.",
+     [("app_pages/upload.py", "Go to Upload", ":material/upload:")]),
+    ("Read the spending", "See totals, categories, months and top merchants. Fix a category, split a merchant "
+     "or ignore a purchase, and every page follows.",
+     [("app_pages/spending.py", "Go to Spending", ":material/pie_chart:")]),
+    ("See what it could be", "The Shadow portfolio shows what your wants would be worth in a fund. The Roth page "
+     "shows what part of them could grow to by retirement. If using typed amounts, check out the Playground.",
+     [("app_pages/shadow.py", "Go to Shadow", ":material/trending_up:"),
+      ("app_pages/roth.py", "Go to Roth calculator", ":material/savings:"),
+      ("app_pages/playground.py", "Go to Playground", ":material/show_chart:")]),
+    ("Check the math", "Proof recomputes the key numbers a second way and lets you download an Excel workbook "
+     "with real formulas.",
+     [("app_pages/proof.py", "Go to Proof", ":material/verified:")]),
+]
+
+PRICE_SOURCE = "Prices come from Yahoo Finance adjusted closes, cached for one hour."
+PROOF_NUDGE = "Open Proof to run the checks."
+NO_PRICES = "No prices fetched yet this session. Open a page that shows prices, such as Shadow portfolio."
+EXAMPLE_NOTE = "Figures inside the check descriptions are from a made-up example, not your data."
+# For the later AI layer (not built yet): questions allowed per visitor session. Unused for now.
+HELP_AI_QUESTION_LIMIT = 30
+
+
+def esc(s: str) -> str:
+    """Escape each "$" once so Streamlit markdown does not read a pair as LaTeX."""
+    return re.sub(r"(?<!\\)\$", lambda _m: chr(92) + "$", s)
+
+
+# ---------- entries: one dict per answer (title, text, source, keys) ----------
+
+def _entry(title: str, text: str, source: str, keys: str = "") -> dict:
+    return {"title": title, "text": text, "source": source, "keys": keys}
+
+
+@lru_cache(maxsize=1)
+def _proof_checks() -> tuple:
+    """Every Proof check, built once on made-up prices so each name and how-text is the real one from
+    core/proof.py. No network: the prices are random numbers with a fixed seed."""
+    from core.state import SAMPLE_CSV
+
+    def prices(seed: int, vol: float) -> pd.Series:
+        rng = np.random.default_rng(seed)
+        idx = pd.bdate_range("2026-01-02", periods=200)
+        return pd.Series(100 * np.cumprod(1 + rng.normal(0.0004, vol, len(idx))), index=idx)
+
+    spend = pd.DataFrame({
+        "date": pd.to_datetime(["2026-01-03", "2026-02-10", "2026-03-15", "2026-05-01", "2026-06-20"]),
+        "description": list("abcde"), "amount": [10.0, 25.5, 40.0, 7.25, 100.0], "category": "Dining",
+    })
+    return tuple(proof.run_checks(spend, spend, prices(1, 0.01), sample_path=SAMPLE_CSV,
+                                  bnd=prices(3, 0.003), disc_monthly=150.0, disc_total=900.0))
+
+
+def verify_entries(ctx: dict) -> list[dict]:
+    last = ctx.get("proof")
+    if last:
+        status = f"Last Proof run: {last['passed']} of {last['total']} checks passed on {last['date']}."
+    else:
+        status = PROOF_NUDGE
+    how = next(h for head, h, _l in STEPS if head == "Check the math")
+    out = [_entry("How is this verified?", f"{how} {status}", "app_pages/proof.py",
+                  "verified verify verification proof check checks independent recompute excel workbook")]
+    out += [_entry(c.name, c.how, "core/proof.py", "verified verify check proof") for c in _proof_checks()]
+    return out
+
+
+def prices_entries(ctx: dict) -> list[dict]:
+    seen = ctx.get("prices_seen") or {}
+    if seen:
+        lines = "\n".join(f"- {t}: latest close {pd.Timestamp(d).date().isoformat()}" for t, d in sorted(seen.items()))
+        body = f"{lines}\n\n{PRICE_SOURCE}"
+    else:
+        body = f"{NO_PRICES}\n\n{PRICE_SOURCE}"
+    return [_entry("When were prices last updated?", body, "core/prices.py",
+                   "prices price updated latest close date yahoo finance ticker cache hourly fresh")]
+
+
+def step_entries() -> list[dict]:
+    return [_entry(head, body, "app_pages/guide.py", "how do i step guide use")
+            for head, body, _links in STEPS]
+
+
+def concept_entries() -> list[dict]:
+    d = proof.ROTH_DEFAULTS
+    n = (d["retirement_age"] - d["current_age"]) * 12
+    r = tvm.periodic_rate(d["rate"])
+    fv = tvm.fv_annuity(d["monthly"], r, n)
+    due = tvm.fv_annuity(d["monthly"], r, n, due=True)
+    eff = tvm.fv_annuity(d["monthly"], tvm.periodic_rate(d["rate"], convention="effective"), n)
+    base, catch = tvm.IRA_LIMIT_2026, tvm.IRA_CATCHUP_2026
+    older = tvm.annual_limit(tvm.CATCHUP_AGE)
+    mix = portfolios.PRESETS["60/40 VOO/BND"]
+    sig = inspect.signature(montecarlo.simulate_roth).parameters
+    ex = f"${d['monthly']:,.0f} a month at {d['rate']:.0%} for {n} months"
+    return [
+        _entry("Time value of money",
+               "Money now is worth more than the same money later, because it can earn a return. A single "
+               "sum grows as FV = PV (1 + r)^n, where r is the rate per period and n is the number of periods.",
+               "core/tvm.py (fv_lump)", "tvm compounding compound interest future value lump sum pv"),
+        _entry("Future value of an annuity",
+               f"Level deposits at the end of each period: FV = PMT [((1 + r)^n - 1) / r]. For {ex}, "
+               f"that is ${fv:,.2f}.",
+               "core/tvm.py (fv_annuity)", "fv ordinary annuity deposits payments pmt"),
+        _entry("Annuity due",
+               f"Deposits at the start of each period, so each one earns one more period: FV due = FV x (1 + r). "
+               f"Same example: ${due:,.2f}.",
+               "core/tvm.py (fv_annuity, due)", "annuity due start of month beginning toggle"),
+        _entry("APR vs effective rate",
+               f"APR mode uses r = APR / 12. Effective mode uses r = (1 + EAR)^(1/12) - 1. Same example "
+               f"gives ${fv:,.0f} with APR and ${eff:,.0f} with an effective rate.",
+               "core/tvm.py (periodic_rate)", "apr ear effective annual rate convention nominal rate"),
+        _entry("Real vs nominal returns",
+               "A real return has inflation taken out, so results are in today's dollars: (1 + real) = "
+               "(1 + nominal) / (1 + inflation). The Roth page treats its rate as real. Fund history "
+               "(Replay real fund months, CAGR) is nominal.",
+               "core/tvm.py (module notes)", "real nominal inflation today's dollars"),
+        _entry("XIRR",
+               "The yearly return that makes every dated cash flow add to zero: "
+               "sum of CF / (1 + r)^(days / 365) = 0. It weights each deposit by how long it was invested. "
+               "It shows \"can't compute\" when the span is under 7 days.",
+               "core/shadow.py (xirr)", "xirr money-weighted irr annual return cash flows"),
+        _entry("CAGR",
+               "Compound annual growth rate, the smooth yearly rate between two prices: "
+               "(P_end / P_start)^(365 / days) - 1. It is nominal and looks backward.",
+               "core/playground.py (cagr)", "cagr geometric average growth rate"),
+        _entry("Diversification and 60/40",
+               f"Spreading money across assets that do not move together lowers risk. The 60/40 mix puts "
+               f"{mix['VOO']:.0%} in VOO (stocks) and {mix['BND']:.0%} in BND (bonds), bought together and "
+               f"never rebalanced.",
+               "core/portfolios.py (PRESETS)", "diversification 60/40 stock bond mix portfolio risk"),
+        _entry("Volatility drag",
+               "Bumpy returns grow slower than their average: geometric growth is about the arithmetic "
+               "average minus sigma^2 / 2. That is why the Monte Carlo median sits below its mean.",
+               "core/montecarlo.py", "volatility drag sigma risk median mean geometric"),
+        _entry("Monte Carlo",
+               f"The same deposits, but each month's return is random: r ~ Normal(R / 12, sigma / sqrt(12)). "
+               f"Defaults: sigma {sig['annual_vol'].default:.0%}, {sig['n_sims'].default:,} runs, fixed seed. "
+               f"The fan shows the {', '.join(str(p) for p in montecarlo.PERCENTILES)}th percentiles.",
+               "core/montecarlo.py (simulate_roth)", "monte carlo simulation random percentile fan odds"),
+        _entry("Roth IRA limit",
+               f"The 2026 limit is ${tvm.IRA_LIMIT_2026:,.0f}, plus ${catch:,.0f} catch-up at age "
+               f"{tvm.CATCHUP_AGE} and older ({tvm.IRA_LIMIT_SOURCE}). The monthly payment is capped at "
+               f"limit / 12: ${base / 12:,.2f} before {tvm.CATCHUP_AGE}, ${older / 12:,.2f} from "
+               f"{tvm.CATCHUP_AGE}. The limit stays flat in today's dollars. Income eligibility is not modeled.",
+               "core/tvm.py (IRA_LIMIT_2026, annual_limit)", "roth ira limit cap catch-up contribution max 50"),
+    ]
+
+
+def all_entries(ctx: dict) -> list[dict]:
+    return verify_entries(ctx) + prices_entries(ctx) + step_entries() + concept_entries()
+
+
+# ---------- search ----------
+
+_STOP = {"a", "an", "the", "is", "are", "do", "does", "i", "how", "what", "of", "to", "and", "in", "it",
+         "my", "me", "for", "this", "that", "on", "with", "or", "when", "were", "was"}
+
+
+def _stem(w: str) -> str:
+    """A crude, deterministic stem so verified, verify and verification-ish words meet."""
+    if w.endswith("ies") and len(w) > 4:
+        w = w[:-3] + "y"
+    elif w.endswith("ied") and len(w) > 4:
+        w = w[:-3] + "y"
+    elif w.endswith("s") and not w.endswith("ss") and len(w) > 3:
+        w = w[:-1]
+    elif w.endswith("ing") and len(w) > 5:
+        w = w[:-3]
+    if w.endswith("ed") and len(w) > 4:
+        w = w[:-2]
+    if w.endswith("e") and len(w) > 3:
+        w = w[:-1]
+    return w
+
+
+def _tokens(s: str) -> list[str]:
+    return [_stem(w) for w in re.findall(r"[a-z0-9]+", s.lower().replace("'", ""))]
+
+
+def answer(query: str, context: dict) -> list[tuple[str, str, str]]:
+    """Keyword search over every help entry. Returns (title, text, source), best match first.
+
+    `context` carries session info: {"proof": {"date", "passed", "total"} or None,
+    "prices_seen": {ticker: last close date}}. Case-insensitive, deterministic, no network."""
+    words = set(_tokens(query)) - set(_tokens(" ".join(_STOP)))
+    if not words:
+        return []
+    scored = []
+    for i, e in enumerate(all_entries(context or {})):
+        head = set(_tokens(e["title"] + " " + e["keys"]))
+        body = set(_tokens(e["text"]))
+        score = sum(3 * (w in head) + (w in body) for w in words)
+        if score:
+            scored.append((-score, i, e))
+    scored.sort(key=lambda t: (t[0], t[1]))
+    return [(e["title"], e["text"], e["source"]) for _s, _i, e in scored]
+
+
+# ---------- the panel (called once from streamlit_app.py) ----------
+
+def session_context() -> dict:
+    import streamlit as st
+    return {"proof": st.session_state.get("_proof_last"),
+            "prices_seen": dict(st.session_state.get("_prices_seen") or {})}
+
+
+def _show(entry: dict) -> None:
+    import streamlit as st
+    st.markdown(f"**{esc(entry['title'])}**\n\n{esc(entry['text'])}")
+    st.caption(f"Source: `{entry['source']}`")
+
+
+def render_panel() -> None:
+    """The search box and the four tabs. Reads session state only; never fetches prices."""
+    import streamlit as st
+
+    ctx = session_context()
+    query = st.text_input("Search help", key="need_help_search", placeholder="Try annuity due or verified")
+    if query.strip():
+        hits = answer(query, ctx)
+        if not hits:
+            st.caption("Nothing found. Try another word, or browse the tabs.")
+        for title, text, source in hits[:6]:
+            _show(_entry(title, text, source))
+        st.divider()
+
+    verify, prices, how, concept = st.tabs(
+        ["How is this verified?", "When were prices last updated?", "How do I...?", "Explain a concept"])
+    with verify:
+        head, *checks = verify_entries(ctx)
+        st.markdown(esc(head["text"]))
+        st.markdown(proof.how_list(list(_proof_checks())))
+        st.caption(f"{EXAMPLE_NOTE} Source: `core/proof.py`")
+    with prices:
+        _show(prices_entries(ctx)[0])
+    with how:
+        for entry, (_h, _b, links) in zip(step_entries(), STEPS):
+            _show(entry)
+            for page, label, icon in links:
+                st.page_link(page, label=label, icon=icon)
+    with concept:
+        for entry in concept_entries():
+            _show(entry)

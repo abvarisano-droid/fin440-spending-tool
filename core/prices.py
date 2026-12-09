@@ -18,8 +18,27 @@ def clean_ticker(raw: str) -> str | None:
     return t if TICKER_RE.match(t) else None
 
 
-@st.cache_data(ttl=3600, show_spinner=False)
+def _note_seen(ticker: str, close: pd.Series) -> None:
+    """Remember each ticker's latest close date for the help panel. Runs on every call, cache hit or
+    not, because the cached body below does not run on a hit. Never raises."""
+    try:
+        if len(close):
+            seen = dict(st.session_state.get("_prices_seen") or {})
+            seen[ticker] = pd.Timestamp(close.index[-1]).date().isoformat()
+            st.session_state["_prices_seen"] = seen
+    except Exception:  # no session (plain scripts, tests): nothing to record
+        pass
+
+
 def fetch_adjusted_close(ticker: str, start: pd.Timestamp) -> pd.Series:
+    """The cached download, plus a note of the latest close date in session state."""
+    close = _fetch_cached(ticker, start)
+    _note_seen(ticker, close)
+    return close
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def _fetch_cached(ticker: str, start: pd.Timestamp) -> pd.Series:
     """Adjusted close (dividends and splits folded in) from `start` through today, so the
     portfolio is marked to the latest close. Raises RuntimeError on failure."""
     import yfinance as yf
@@ -45,6 +64,9 @@ def fetch_adjusted_close(ticker: str, start: pd.Timestamp) -> pd.Series:
     close.index = pd.DatetimeIndex(close.index).tz_localize(None).normalize()
     close = close[~close.index.duplicated(keep="last")]
     return close.astype(float)
+
+
+fetch_adjusted_close.__wrapped__ = _fetch_cached.__wrapped__  # tests call the real body, past the cache
 
 
 MARKET_PROXY = "SPY"  # total-return S&P 500 ETF, the "market" for beta and CAPM
