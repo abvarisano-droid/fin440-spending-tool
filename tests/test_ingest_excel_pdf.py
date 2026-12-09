@@ -233,8 +233,7 @@ def test_password_protected_pdf_is_refused():
     raw = pdf_bytes([["Date Description Amount", "05/01/2026 COFFEE -4.86"]], encrypt_with="hunter2")
     with pytest.raises(ingest.UnreadableFileError) as e:
         ingest.read_upload(Upload("locked.pdf", raw))
-    assert "password protected" in str(e.value)
-    assert "Download a CSV from your bank instead." in str(e.value)
+    assert str(e.value) == "This PDF is protected. Download a CSV from your bank instead."
 
 
 def test_more_than_50_pages_is_refused():

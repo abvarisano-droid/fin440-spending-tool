@@ -13,8 +13,13 @@ from test_ingest_excel_pdf import Upload, pdf_bytes
 BOMB_LIMIT_S = 5.0
 
 
-def _pdf_with_stream(data: bytes, filter_entry: str) -> bytes:
-    """A one page PDF whose content stream is `data` stored under the given /Filter entry."""
+PROTECTED = "This PDF is protected. Download a CSV from your bank instead."
+QUICK_S = 10.0  # the child spawn alone costs 1 to 2 s
+
+
+def _pdf_with_stream(data: bytes, filter_entry: str, obj5: bytes | None = None) -> bytes:
+    """A one page PDF whose content stream is `data` stored under the given /Filter entry.
+    obj5, when given, is added as object 5 (for an indirect /Filter 5 0 R)."""
     objs = [
         b"<< /Type /Catalog /Pages 2 0 R >>",
         b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
@@ -28,12 +33,72 @@ def _pdf_with_stream(data: bytes, filter_entry: str) -> bytes:
     offsets.append(len(out))
     out += (f"4 0 obj\n<< /Length {len(data)} /Filter {filter_entry} >>\nstream\n").encode()
     out += data + b"\nendstream\nendobj\n"
+    if obj5 is not None:
+        offsets.append(len(out))
+        out += b"5 0 obj\n" + obj5 + b"\nendobj\n"
     xref_at = len(out)
-    out += b"xref\n0 5\n0000000000 65535 f \n"
+    size = len(offsets) + 1
+    out += f"xref\n0 {size}\n0000000000 65535 f \n".encode()
     for off in offsets:
         out += f"{off:010d} 00000 n \n".encode()
-    out += b"trailer\n<< /Size 5 /Root 1 0 R >>\nstartxref\n" + str(xref_at).encode() + b"\n%%EOF\n"
+    out += f"trailer\n<< /Size {size} /Root 1 0 R >>\nstartxref\n".encode() + str(xref_at).encode() + b"\n%%EOF\n"
     return bytes(out)
+
+
+def _refused_quickly(raw: bytes, match: str | None = None) -> None:
+    start = time.monotonic()
+    with pytest.raises(ingest.UnreadableFileError) as e:
+        ingest.read_upload(Upload("x.pdf", raw))
+    assert time.monotonic() - start < QUICK_S
+    if match is not None:
+        assert str(e.value) == match
+
+
+def test_indirect_filter_flate_bomb_is_refused_quickly():
+    raw = _pdf_with_stream(zlib.compress(b"0" * (200 * 1024 * 1024), 9), "5 0 R", obj5=b"/FlateDecode")
+    _refused_quickly(raw)
+
+
+def test_hex_escaped_filter_name_bomb_is_refused_quickly():
+    raw = _pdf_with_stream(zlib.compress(b"0" * (200 * 1024 * 1024), 9), "/Fla#74eDecode")
+    _refused_quickly(raw)
+
+
+def test_many_streams_under_the_cap_each_but_over_in_total_are_refused():
+    chunk = zlib.compress(b"0" * (20 * 1024 * 1024), 9)
+    shim = ingest._BoundedZlib()
+    assert len(shim.decompress(chunk)) == 20 * 1024 * 1024
+    assert len(shim.decompress(chunk)) == 20 * 1024 * 1024
+    with pytest.raises(ingest.UnreadableFileError):
+        shim.decompress(chunk)  # the third pushes the running total past 50 MiB
+
+
+def test_one_output_past_the_cap_is_refused_by_the_shim():
+    with pytest.raises(ingest.UnreadableFileError):
+        ingest._BoundedZlib().decompress(zlib.compress(b"0" * (ingest.MAX_PDF_DECODED + 1024), 9))
+
+
+def test_empty_password_encrypted_pdf_is_refused_as_protected():
+    from test_ingest_excel_pdf import pdf_bytes as build
+    raw = build([["Date Description Amount", "05/01/2026 COFFEE -4.86"]], encrypt_with="")
+    _refused_quickly(raw, PROTECTED)
+
+
+def test_hex_escaped_encrypt_name_is_refused_as_protected():
+    from test_ingest_excel_pdf import pdf_bytes as build
+    raw = build([["Date Description Amount", "05/01/2026 COFFEE -4.86"]], encrypt_with="")
+    assert b"/Encrypt" in raw
+    _refused_quickly(raw.replace(b"/Encrypt", b"/Encr#79pt"), PROTECTED)
+
+
+def test_child_memory_cap_is_one_gib():
+    assert ingest._CHILD_MEMORY == 1024 ** 3
+
+
+def test_committed_sample_statement_still_parses():
+    from pathlib import Path
+    path = Path(__file__).parent / "fixtures" / "sample_statement.pdf"
+    assert len(ingest.read_upload(Upload("sample_statement.pdf", path.read_bytes()))) > 0
 
 
 def test_single_flate_bomb_is_refused_quickly():

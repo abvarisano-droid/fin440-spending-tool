@@ -13,6 +13,7 @@ import csv
 import io
 import re
 import unicodedata
+import zlib
 from dataclasses import dataclass
 
 import pandas as pd
@@ -250,12 +251,67 @@ PDF_TIMEOUT_S = 20.0
 MAX_PDF_DECODED = 50 * 1024 * 1024
 _PDF_TOO_BIG = f"That PDF expands to far more data than a statement should. {_PDF_ADVICE}"
 _PDF_TOO_SLOW = f"That PDF took too long to read. {_PDF_ADVICE}"
-_CHILD_MEMORY = 3 * 1024 ** 3
+_CHILD_MEMORY = 1024 ** 3
+_PDF_PROTECTED = f"This PDF is protected. {_PDF_ADVICE}"
+
+
+def _unescape_name(token: bytes) -> bytes:
+    """A PDF name with its #hh escapes decoded, so /Fla#74eDecode reads as /FlateDecode."""
+    return re.sub(rb"#([0-9A-Fa-f]{2})", lambda m: bytes([int(m.group(1), 16)]), token)
+
+
+def _has_encrypt_entry(raw: bytes) -> bool:
+    """True when the file has an /Encrypt name anywhere, including a hex-escaped spelling."""
+    return any(_unescape_name(t) == b"Encrypt" for t in re.findall(rb"(?<=/)[^\s/<>\[\]()%{}]+", raw))
 
 
 def _filter_names(dict_text: bytes) -> list[str]:
-    m = re.search(rb"/(?:Filter|F)\s*(\[[^\]]*\]|/[A-Za-z0-9]+)", dict_text)
-    return [n.decode() for n in re.findall(rb"/([A-Za-z0-9]+)", m.group(1))] if m else []
+    m = re.search(rb"/(?:Filter|F)\s*(\[[^\]]*\]|/[^\s/<>\[\]()%{}]+)", dict_text)
+    if not m:
+        return []
+    return [_unescape_name(n).decode("latin-1")
+            for n in re.findall(rb"(?<=/)[^\s/<>\[\]()%{}]+", m.group(1))]
+
+
+class _BoundedZlib:
+    """Stand-in for the zlib module inside pdfminer.pdftypes (child process only). Every Flate path
+    pdfminer has (decompress, and decompressobj used by decompress_corrupted) is capped: one output
+    past MAX_PDF_DECODED, or a running total across all streams past it, raises UnreadableFileError."""
+
+    error = zlib.error
+
+    def __init__(self) -> None:
+        self.total = 0
+        self.tripped = False
+
+    def _take(self, out: bytes) -> bytes:
+        self.total += len(out)
+        if len(out) > MAX_PDF_DECODED or self.total > MAX_PDF_DECODED:
+            self.tripped = True
+            raise UnreadableFileError(_PDF_TOO_BIG)
+        return out
+
+    def _budget(self) -> int:
+        return max(MAX_PDF_DECODED - self.total, 0) + 1
+
+    def decompress(self, data: bytes, *args, **kwargs) -> bytes:
+        return self._take(zlib.decompressobj().decompress(data, self._budget()))
+
+    def decompressobj(self, *args, **kwargs):
+        shim = self
+        real = zlib.decompressobj(*args, **kwargs)
+
+        class _Obj:
+            def decompress(self, data: bytes, max_length: int = 0) -> bytes:
+                return shim._take(real.decompress(data, shim._budget()))
+
+            def __getattr__(self, name):
+                return getattr(real, name)
+
+        return _Obj()
+
+    def __getattr__(self, name):
+        return getattr(zlib, name)
 
 
 def _check_stream_sizes(raw: bytes) -> None:
@@ -263,7 +319,6 @@ def _check_stream_sizes(raw: bytes) -> None:
     in bounded steps (zlib max_length), so a decompression bomb is stopped before pdfminer sees it."""
     import base64
     import binascii
-    import zlib
     total = 0
     pos = 0
     while True:
@@ -362,6 +417,8 @@ def _run_isolated(target, arg, timeout: float):
 def _pdf_rows(raw: bytes) -> list[list[str]]:
     """Rows of a PDF statement, parsed in a child process (see _run_isolated) after a bounded scan of
     every stream, so a decompression bomb or a runaway parse can't take the app down."""
+    if _has_encrypt_entry(raw):
+        raise UnreadableFileError(_PDF_PROTECTED)
     _check_stream_sizes(raw)
     return _run_isolated(_pdf_rows_inner, raw, PDF_TIMEOUT_S)
 
@@ -369,16 +426,25 @@ def _pdf_rows(raw: bytes) -> list[list[str]]:
 def _pdf_rows_inner(raw: bytes) -> list[list[str]]:
     try:
         import pdfplumber
+        from pdfminer import pdftypes
     except ImportError:  # pragma: no cover - pinned in requirements.txt
         raise UnreadableFileError(_NO_TABLE) from None
+    shim = _BoundedZlib()
+    pdftypes.zlib = shim  # child process only: every Flate decode in pdfminer is now capped
     try:
         pdf = pdfplumber.open(io.BytesIO(raw))
     except Exception as exc:
+        if shim.tripped:
+            raise UnreadableFileError(_PDF_TOO_BIG) from None
         text = f"{type(exc).__name__} {exc} {exc!r}".lower()  # pdfplumber 0.11.9 wraps the cause in args
         if "password" in text or "encrypt" in text:
-            raise UnreadableFileError(f"This PDF is password protected. {_PDF_ADVICE}") from None
+            raise UnreadableFileError(_PDF_PROTECTED) from None
         raise UnreadableFileError(_NO_TABLE) from None
     try:
+        doc = pdf.doc
+        if getattr(doc, "encryption", None) is not None or any(
+                "Encrypt" in getattr(x, "trailer", {}) for x in getattr(doc, "xrefs", [])):
+            raise UnreadableFileError(_PDF_PROTECTED)
         pages = pdf.pages
         if len(pages) > MAX_PDF_PAGES:
             raise UnreadableFileError(f"That PDF has more than {MAX_PDF_PAGES} pages. Download a shorter "
@@ -394,12 +460,16 @@ def _pdf_rows_inner(raw: bytes) -> list[list[str]]:
     except UnreadableFileError:
         raise
     except Exception as exc:
+        if shim.tripped:
+            raise UnreadableFileError(_PDF_TOO_BIG) from None
         text = f"{type(exc).__name__} {exc} {exc!r}".lower()
         if "password" in text or "encrypt" in text:
-            raise UnreadableFileError(f"This PDF is password protected. {_PDF_ADVICE}") from None
+            raise UnreadableFileError(_PDF_PROTECTED) from None
         raise UnreadableFileError(_NO_TABLE) from None
     finally:
         pdf.close()
+    if shim.tripped:  # pdfminer can swallow an error inside a lazy page parse
+        raise UnreadableFileError(_PDF_TOO_BIG)
     if table_rows:
         header = next((r for r in table_rows if _is_header_row(r)), None)
         if header is not None:  # a header repeated on every page is read once
