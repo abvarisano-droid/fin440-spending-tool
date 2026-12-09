@@ -464,13 +464,13 @@ def _call_site_key() -> str:
 def chart(c: alt.Chart, key: str | None = None) -> None:
     """Every chart goes through here so axis, legend and font styling live in one place.
 
-    A "Chart | Data" control under it (key `<key>_view`) swaps the chart for a formatted table of its
+    A "Chart | Data" control above it (key `<key>_view`) swaps the chart for a formatted table of its
     data and back. Streamlit's own chart toolbar is hidden in CSS so this is the one way to do it."""
     view_key = f"{key or _call_site_key()}_view"
     table = chart_data_table(c)
     if table is not None:
         view = st.segmented_control("Chart view", ["Chart", "Data"], default="Chart", key=view_key,
-                                    label_visibility="collapsed", width="content")
+                                    required=True, label_visibility="collapsed", width="content")
         if view == "Data":
             st.dataframe(table, hide_index=True, key=f"{view_key}_table")
             return

@@ -1047,8 +1047,17 @@ button[data-variant="pills"]:active,
   overflow: visible !important;
 }
 
-/* The Chart | Data toggle under every chart (core/ui.chart) replaces Streamlit's chart toolbar,
-   whose "Show data" has no way back (the dataframe toolbar is clipped by overflow: hidden above). */
+/* The Chart | Data toggle above every chart (core/ui.chart) replaces Streamlit's chart toolbar,
+   whose "Show data" has no way back (the dataframe toolbar is clipped by overflow: hidden above).
+   Scoped to the _view control (chart key plus _view): 44px tap targets and a little air above the row. */
+[class*="chart_"][class*="_view"] {
+  margin-top: 8px;
+}
+
+[class*="chart_"][class*="_view"] button[data-variant="segmented_control"] {
+  min-height: 44px;
+}
+
 [data-testid="stElementContainer"]:has([data-testid="stVegaLiteChart"]) [data-testid="stElementToolbar"] {
   display: none !important;
 }

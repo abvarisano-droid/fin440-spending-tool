@@ -38,6 +38,31 @@ def test_chart_view_toggle_is_not_wrapped_in_a_glass_card():
     assert not bare, f"{len(bare)} chart-card selectors still match the _view toggle"
 
 
+def test_chart_view_toggle_buttons_are_44px_tall_with_room_above():
+    # Scoped to the <key>_view control only, so the Playground segmented control keeps its 36px.
+    btn = _rule('[class*="chart_"][class*="_view"] button[data-variant="segmented_control"]')
+    assert int(re.search(r"min-height:\s*(\d+)px", btn).group(1)) >= 44
+    row = _rule('[class*="chart_"][class*="_view"]')  # first match is the row container rule
+    assert int(re.search(r"margin-top:\s*(\d+)px", row).group(1)) >= 8
+
+
+def test_chart_view_toggle_is_required_so_it_cannot_be_cleared_to_none():
+    import inspect
+    import streamlit as st
+    from core import ui
+    assert "required" in inspect.signature(st.segmented_control).parameters
+    src = inspect.getsource(ui.chart)
+    assert "required=True" in src
+    assert "above" in (ui.chart.__doc__ or "") and "under it" not in (ui.chart.__doc__ or "")
+
+
+def test_spending_cards_are_explicitly_top_aligned():
+    src = (Path(__file__).resolve().parent.parent / "app_pages" / "spending.py").read_text(encoding="utf-8")
+    assert re.search(r"st\.columns\(\[3, 2\],\s*vertical_alignment=\"top\"\)", src)
+    assert not re.search(r"under every chart", CSS)
+    assert re.search(r"above every chart", CSS)
+
+
 # ---- chart "Chart | Data" toggle (core/ui.chart) ----
 def _loaded():
     at = AppTest.from_file("../streamlit_app.py", default_timeout=90).run()
