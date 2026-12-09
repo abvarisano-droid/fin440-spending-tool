@@ -15,7 +15,7 @@ def test_saved_entry_lists_the_fixed_app_map():
     entry = next(e for e in helpmod.all_entries({}) if e["title"] == helpmod.SAVED)
     assert "the fixed app map" in entry["text"]
 
-PAGES = ["home", "guide", "upload", "spending", "shadow", "roth", "playground", "proof"]
+PAGES = ["home", "guide", "faq", "upload", "spending", "shadow", "roth", "playground", "proof"]
 TABS = ["How is this verified?", "When were prices last updated?", "How do I...?", "Explain a concept"]
 
 
@@ -67,7 +67,27 @@ def _panel(at):
 
 
 def _tab(at, label):
+    """The four tabs now live on the FAQ page."""
+    at.switch_page("app_pages/faq.py").run()
+    assert not at.exception, at.exception
     return next(t for t in at.tabs if t.label == label)
+
+
+def test_faq_page_has_search_and_four_tabs(no_network):
+    at = _app()
+    at.switch_page("app_pages/faq.py").run()
+    assert not at.exception, at.exception
+    assert at.text_input(key="faq_search")
+    assert [t.label for t in at.tabs if t.label in TABS] == TABS
+    at.text_input(key="faq_search").set_value("annuity due").run()
+    assert not at.exception, at.exception
+    assert any("Annuity due" in m.value for m in at.markdown)
+
+
+def test_panel_links_to_faq_and_has_no_tabs(no_network):
+    at = _app()
+    assert not [t for t in at.tabs if t.label in TABS]
+    assert at.get_by_key("need_help_faq_link")
 
 
 def _text(block):
@@ -80,7 +100,7 @@ def test_button_is_on_every_page(fake_prices):
         at.switch_page(f"app_pages/{page}.py").run()
         assert not at.exception, (page, at.exception)
         assert _panel(at).type == "popover", page
-        assert [t.label for t in at.tabs if t.label in TABS] == TABS, page
+        assert at.get_by_key("need_help_faq_link"), page
 
 
 def test_verified_tab_lists_every_check_with_its_how_text(no_network):
@@ -181,22 +201,25 @@ def test_answer_reads_session_context():
 
 def test_search_box_shows_answers_with_their_source(no_network):
     at = _app()
-    at.text_input(key="need_help_search").set_value("annuity due").run()
+    at.switch_page("app_pages/faq.py").run()
+    at.text_input(key="faq_search").set_value("annuity due").run()
     assert not at.exception
-    text = _text(_panel(at))
+    text = _text(at.main)
     assert "Annuity due" in text and "core/tvm.py" in text
 
 
 def test_search_with_no_match_says_so(no_network):
     at = _app()
-    at.text_input(key="need_help_search").set_value("zzzqqq").run()
+    at.switch_page("app_pages/faq.py").run()
+    at.text_input(key="faq_search").set_value("zzzqqq").run()
     assert not at.exception
-    assert "Nothing found" in _text(_panel(at))
+    assert "Nothing found" in _text(at.main)
 
 
 def test_help_never_fetches_even_with_everything_open(no_network):
     at = _app(_prices_seen={"VOO": "2026-12-08"}, _proof_last={"date": "2026-12-09", "passed": 8, "total": 8})
-    at.text_input(key="need_help_search").set_value("prices").run()
+    at.switch_page("app_pages/faq.py").run()
+    at.text_input(key="faq_search").set_value("prices").run()
     assert not at.exception
 
 

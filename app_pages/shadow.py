@@ -181,4 +181,5 @@ with st.expander("Purchase-by-purchase ledger", key="shadow_ledger"):
         },
         key="ledger_table",
     )
-st.caption("Past returns don't predict future returns. This is a what-if, not advice.")
+with st.container(key="shadow_disclaimer"):
+    st.caption("Past returns don't predict future returns. This is a what-if, not advice.")

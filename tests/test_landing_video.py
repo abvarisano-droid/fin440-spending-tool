@@ -50,60 +50,77 @@ def test_loaded_line_tells_the_truth_and_uses_the_new_sample_label():
     assert "Use the sample statement" in text
 
 
+LINE_KEYS = ["welcome", "paths", "files", "best", "playground", "help_open", "help_ask", "help_steps", "faq",
+             "outro"]
+
+
+def _record_body():
+    src = _landing_src()
+    return src[src.index("def record("):src.index("def shrink(")]
+
+
 def test_landing_lines_are_a_short_script():
     lines = narration.LANDING_LINES
-    assert 6 <= len(lines) <= 9
-    assert 85 <= _words(lines) <= 135, _words(lines)     # about 55 s of voice, under 75 s with the cards
+    assert list(lines) == LINE_KEYS
+    assert 100 <= _words(lines) <= 150, _words(lines)    # about 55 s of voice, under about 75 s with the cards
     joined = " ".join(lines.values()).lower()
-    for needle in ("welcome", "upload your bank file", "sample statement", "playground", "practice money",
-                   "roth", "shadow portfolio", "index fund"):
+    for needle in ("welcome", "upload your bank file", "playground", "practice money", "what files work",
+                   "best way to use it", "need help", "faq", "verified", "steps"):
         assert needle in joined, needle
-    assert "proof" not in narration.LANDING_LINES      # dropped to keep the clip under a minute
-    # the Playground is the last feature, after the shadow portfolio and the Roth
-    assert list(lines) == ["welcome", "steps", "upload", "spending", "shadow", "roth", "playground", "outro"]
-    assert "luck" not in joined and chr(8212) not in joined and "nothing is sent" not in joined
+    assert chr(8212) not in joined and "nothing is sent" not in joined and "luck" not in joined
     assert not re.search(r"\d", joined), joined          # no figures in the voice
     assert "never saved" in lines["outro"].lower()       # the truthful privacy line stays
     assert len(lines["outro"].split()) <= 9              # the end card is about 3 s
 
 
-def test_landing_script_says_what_the_roth_percent_step_does_without_inventing_numbers():
-    roth = narration.LANDING_LINES["roth"].lower()
-    assert "percent" in roth and "wants" in roth and "roth ira" in roth
-    assert "limit" in roth and "yearly" in roth
-    assert not re.search(r"\d", roth), roth                  # no figures: the page shows them, the voice does not
-    caption = _captions()["roth"].lower()
-    assert "percent" in caption and "wants" in caption and "limit" in caption
-    assert not re.search(r"\d", caption), caption
+def test_no_line_or_caption_has_an_em_dash():
+    for text in list(narration.LANDING_LINES.values()) + list(_captions().values()):
+        assert chr(8212) not in text and chr(8211) not in text, text
 
 
-def test_landing_script_has_no_amount_card_step_and_names_the_playground_in_its_caption():
-    assert "practice" not in narration.LANDING_LINES and "grow" not in narration.LANDING_LINES
-    assert _captions()["playground"] == "Playground: for typed amounts, with practice money"
+def test_every_line_key_has_a_scene_cue_in_the_recorder_in_script_order():
+    rec = _record_body()
+    positions = []
+    for key in LINE_KEYS:
+        cue = f'd.line("{key}"'
+        assert rec.count(cue) == 1, (key, rec.count(cue))
+        positions.append(rec.index(cue))
+    assert positions == sorted(positions)
+    for cue in re.findall(r'd\.line\("(\w+)"', rec):
+        assert cue in narration.LANDING_LINES, cue
 
 
-def test_landing_script_matches_the_changed_home_and_spending_copy():
+def test_scene_waits_come_from_the_clip_durations_not_fixed_sleeps():
+    rec = _record_body()
+    assert "time.sleep" not in rec
+    assert rec.count("d.wait_out()") >= len(LINE_KEYS) - 1      # each line plays out before the next scene
+    assert "page.wait_for_timeout(" not in rec.replace("page.wait_for_timeout(400)", "").replace(
+        "page.wait_for_timeout(250)", "").replace("page.wait_for_timeout(int(", "")
+
+
+def test_landing_script_matches_the_home_playground_help_and_faq_pages():
     lines = narration.LANDING_LINES
-    steps = lines["steps"].lower()
-    assert "shadow portfolio" in steps and "roth calculator" in steps and "playground" in steps
-    assert "typed amounts" in steps
+    assert "upload your bank file" in lines["paths"].lower() and "playground" in lines["paths"].lower()
+    assert "csv" in lines["files"].lower()
     assert "typed amounts" in lines["playground"].lower() and "practice money" in lines["playground"].lower()
-    spending = lines["spending"].lower()
-    assert "double check" in spending and "categories" in spending and "edit" in spending
+    assert "need help" in lines["help_open"].lower()
+    assert "starter" in lines["help_ask"].lower()
+    assert "faq" in lines["faq"].lower() and "top menu" in lines["faq"].lower() and "under start" not in lines["faq"].lower()
     caps = _captions()
-    assert "typed amounts" in caps["steps"].lower() and "double check" in caps["spending"].lower()
+    assert caps["playground"] == "Playground: for typed amounts, with practice money"
+    assert "faq" in caps["faq"].lower()
 
 
-def test_landing_recorder_shows_the_home_steps_and_categories_above_the_cancel_helper():
-    rec = _landing_src()
-    rec = rec[rec.index("def record("):rec.index("def shrink(")]
-    # Home: the steps (with the new links) are scrolled into view, after the welcome and before the upload click
-    assert rec.index('d.line("welcome")') < rec.index('d.line("steps")') < rec.index('d.line("upload")')
-    steps = rec[rec.index('d.line("steps")'):rec.index('d.line("upload")')]
-    assert '.st-key-home_steps' in steps
-    # Spending: Your categories, then Cancel a subscription below it
-    spend = rec[rec.index('d.line("spending")'):rec.index('slug="shadow"')]
-    assert spend.index(".st-key-category_editor") < spend.index(".st-key-cancel_helper")
+def test_landing_recorder_walks_home_playground_help_popover_and_faq_page():
+    rec = _record_body()
+    for needed in (".st-key-home_paths", ".st-key-home_path_file", ".st-key-home_best", ".st-key-home_upload",
+                   ".st-key-home_playground", ".st-key-need_help", ".st-key-need_help_ai_starter_0",
+                   ".st-key-faq_search", 'd.go("FAQ", "FAQ", slug="faq")', 'slug="playground"', "Explore"):
+        assert needed in rec, needed
+    # Home first, then the Playground page, then the help popover, then the FAQ page
+    assert rec.index('d.line("best")') < rec.index('slug="playground"') < rec.index('d.line("help_open"') \
+        < rec.index(".st-key-need_help_ai_starter_0") < rec.index('slug="faq"')
+    assert "api" not in rec.lower().replace("capture", "")      # the starter uses the keyword answer, no API call
 
 
 def test_narration_cli_can_pick_the_landing_script_and_keeps_the_old_usage():
@@ -149,6 +166,12 @@ def test_landing_recorder_owns_its_server_and_always_stops_it():
     tail = src[src.index("finally:"):]
     assert "terminate()" in tail and "wait(timeout=20)" in tail and "kill()" in tail
     assert tail.index("terminate()") < tail.index("wait(timeout=20)") < tail.index("kill()")
+
+
+def test_landing_recorder_drops_the_api_key_from_the_server_env():
+    src = _landing_src()
+    assert 'pop("ANTHROPIC_API_KEY"' in src
+    assert "env=" in src[src.index("subprocess.Popen"):]
 
 
 def test_landing_recorder_finds_the_home_link_by_href_not_by_text():
@@ -233,23 +256,10 @@ def _captions():
     return ast.literal_eval(src[start:src.index("\n}", start) + 2])
 
 
-def test_landing_recorder_walks_home_playground_roth_percent_and_no_longer_uses_the_amount_card():
+def test_landing_recorder_no_longer_uses_the_amount_card_or_the_old_pages():
     src = _landing_src()
-    for gone in ("home_amount", "home_monthly"):
+    for gone in ("home_amount", "home_monthly", 'slug="roth"', 'slug="shadow"', "category_editor"):
         assert gone not in src, gone
-    for needed in (".st-key-home_playground", ".st-key-play_kpis", ".st-key-roth_pct", ".st-key-roth_kpis",
-                   "Percent of wants", "My spending", 'slug="playground"', 'slug="roth"', "Explore", "Your money"):
-        assert needed in src, needed
-    rec = src[src.index("def record("):src.index("def shrink(")]
-    order = [rec.index(m) for m in ('d.line("welcome")', 'd.line("steps")', 'd.line("upload")', 'd.line("spending")',
-                                    'd.line("shadow")', 'd.line("roth")', 'd.line("playground")',
-                                    'd.line("outro"')]
-    assert 'd.line("proof")' not in rec
-    assert order == sorted(order)
-    # Your money > Shadow portfolio is opened by name, and its KPIs and chart are waited for (that load is cut)
-    assert 'slug="shadow"' in rec and ".st-key-shadow_kpis" in rec and ".st-key-chart_shadow" in rec
-    # the Playground is the last page visited, after the Roth step
-    assert rec.index('slug="roth"') < rec.index('slug="playground"')
 
 
 def test_home_demo_video_is_frozen_on_its_poster_in_the_recorder_only():

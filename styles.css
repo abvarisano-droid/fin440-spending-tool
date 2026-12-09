@@ -259,6 +259,77 @@ h3 {
   line-height: 1.55;
 }
 
+/* Need help? button: fixed right under the "Spend Shadow" wordmark, right-aligned with it. The
+   wordmark's right edge sits 16px (pill offset) + 26px (its own inset) from the viewport edge. */
+.st-key-need_help_bar {
+  position: fixed;
+  top: 80px;
+  right: 42px;
+  left: auto;
+  width: auto;
+  z-index: 1000050;
+}
+
+@media (max-width: 640px) {
+  .st-key-need_help_bar {
+    top: 72px;
+    right: 28px;    /* 8px pill offset + 20px wordmark inset */
+  }
+
+  /* Room under the pill for the fixed help button. */
+  [data-testid="stMainBlockContainer"] {
+    padding-top: 7.25rem;
+  }
+}
+
+/* The rise animation's forwards fill keeps a transform, which would make this wrapper the containing
+   block of the fixed bar. No animation on the wrapper that holds it. */
+[data-testid="stMainBlockContainer"] > [data-testid="stVerticalBlock"] > *:has(.st-key-need_help_bar) {
+  animation: none;
+}
+
+/* Need help? panel: anchored to the right, about half the viewport wide, starting just under the
+   button, scrolling inside 70vh so it never covers the left half. Full width on a phone. */
+[data-testid="stPopoverBody"]:has(.st-key-need_help_faq_link) {
+  width: 50vw;
+  max-width: calc(100vw - 2rem) !important;
+  min-width: min(380px, calc(100vw - 2rem));
+  max-height: 70vh;
+  overflow-y: auto;
+  transform: none !important;
+  left: auto !important;
+  right: 42px;
+  top: 128px !important;
+}
+
+@media (max-width: 640px) {
+  [data-testid="stPopoverBody"]:has(.st-key-need_help_faq_link) {
+    width: calc(100vw - 2rem);
+    right: 1rem;
+    top: 120px !important;
+  }
+}
+
+/* FAQ is a top-level menu item, kept last in the bar (Streamlit lists ungrouped pages first). */
+[data-testid="stToolbar"] div:has(> div > [data-testid="stTopNavLinkContainer"]):has([href$="/faq"]) {
+  order: 99 !important;    /* the nav row sets an inline order per item */
+}
+
+.st-key-need_help_faq_link {
+  margin-top: 0.25rem;
+}
+
+/* Disclaimers ("not financial advice", "fictional sample"): one step up and a touch darker. */
+.st-key-home_disclaimer [data-testid="stCaptionContainer"],
+.st-key-home_disclaimer [data-testid="stCaptionContainer"] p,
+.st-key-shadow_disclaimer [data-testid="stCaptionContainer"],
+.st-key-shadow_disclaimer [data-testid="stCaptionContainer"] p,
+.st-key-cancel_disclaimer [data-testid="stCaptionContainer"],
+.st-key-cancel_disclaimer [data-testid="stCaptionContainer"] p {
+  font-size: 0.95rem;
+  color: #3a413d;
+}
+
 /* The page lede: the plain caption right under a title reads a size up. */
 [data-testid="stMainBlockContainer"] > [data-testid="stVerticalBlock"] > [data-testid="stElementContainer"]:has([data-testid="stCaptionContainer"]):not(:has([aria-label="school icon"])) [data-testid="stCaptionContainer"] p {
   font-size: 15.5px;

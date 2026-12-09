@@ -127,7 +127,9 @@ def ask(question: str, ctx: dict, client=None) -> dict:
         text = _reply_text(client.messages.create(**build_request(question, ctx)))
         if not text:
             raise RuntimeError("empty reply")
-        return {"text": text, "sources": sources, "fallback": False, "hits": hits}
+        low = text.lower()
+        cited = [t for t in sources if t.lower() in low]  # only entries the answer actually names
+        return {"text": text, "sources": cited, "fallback": False, "hits": hits}
     except Exception:
         return {"text": "The AI answer is not available right now. Here are the closest help entries.",
-                "sources": sources, "fallback": True, "hits": hits}
+                "sources": [], "fallback": True, "hits": hits}

@@ -197,7 +197,8 @@ if subs:
                    "Can't find a cancel button? Copy this email (top-right icon), fill in your name, and "
                    "send it to their support address.")
         st.code(cancel.cancel_email(pick, amount, charged), language=None, wrap_lines=True)
-        st.caption(":material/info: A template, not legal advice. Keep a copy of what you send and any reply.")
+        with st.container(key="cancel_disclaimer"):
+            st.caption(":material/info: A template, not legal advice. Keep a copy of what you send and any reply.")
 
 options = list(dict.fromkeys(ALL_CATEGORIES + edits.ordered_categories(tx, list(wants_map()))))
 with st.expander("All transactions (change a category, untick a want, or ignore a purchase)", key="all_tx"):

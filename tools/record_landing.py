@@ -1,7 +1,6 @@
-"""Record the landing video (about a minute): a title card, Home and its three steps, the sample statement,
-Spending (Your categories above Cancel a subscription), the shadow
-portfolio, the Roth calculator on a percent of the monthly wants, the Playground last (practice money), a short
-end card.
+"""Record the how-to video (under about 75 s): a title card, Home (the two paths, What files work, Best way to
+use it), the Playground (one action), the Need help popover (a starter question and its stepped answer), the FAQ
+page (top menu FAQ, a search), a short end card.
 
 Dev tool only (not part of the app). It reuses the Director from tools/record_tutorial.py (captions, spotlight,
 cursor, jump cuts over page loads) and the voice from tools/narration.py (LANDING_LINES, Andrew, edge-tts).
@@ -121,13 +120,15 @@ LANDING_OVERLAY_JS = ("() => { (" + rt.OVERLAY_JS.strip() + ")(); "
 # The on-screen text, shorter than the spoken lines so each fits in two big lines (90 characters at most).
 CAPTIONS = {
     "welcome": "Welcome to Spend Shadow. See what your spending could have grown into.",
-    "steps": "Home: try the Shadow Portfolio or Roth calculator. Typed amounts? Try the Playground.",
-    "upload": "Upload your bank file, or use the fictional sample statement.",
-    "spending": "Spending: double check your categories, and edit any that look off.",
-    "shadow": "Shadow portfolio: what each purchase would be worth in an index fund today.",
-    "roth": "Roth: a percent of your monthly wants goes in, up to the yearly IRA limit.",
+    "paths": "Two paths: upload your bank file, or try the Playground.",
+    "files": "What files work: CSV exports from your bank or card site.",
+    "best": "Best way to use it: a few months of history, uploaded, then review.",
     "playground": "Playground: for typed amounts, with practice money",
-    "outro": "Upload your CSV or use the sample. Held only for this session, never saved.",
+    "help_open": "Stuck? Open Need help.",
+    "help_ask": "Tap a starter question.",
+    "help_steps": "The answer comes back in steps.",
+    "faq": "FAQ in the top menu: search it, or pick a tab.",
+    "outro": "Upload your CSV or try the Playground. Held only for this session, never saved.",
 }
 
 DROP_CARD = """() => { sessionStorage.setItem('ss-card-done', '1'); const c = document.getElementById('tut-card');
@@ -265,7 +266,7 @@ class LandingDirector(Director):
 
         def find():
             if slug:
-                return p.locator(f"a[href*='{slug}']").first
+                return p.locator(f"a[href$='/{slug}']").first    # not heading anchors (#...slug)
             return p.locator(f"a[href='{URL}/']").first
 
         link = find()
@@ -306,61 +307,31 @@ def record(browser, video_dir, clips):
     page.evaluate(DROP_CARD)
     page.wait_for_timeout(250)
 
-    # 1. Home, the split door (its own demo video is frozen on the still)
+    # 1. Home: welcome, then the two paths, the "What files work" list and "Best way to use it" (the page's own
+    #    demo video is frozen on the still). Each spotlight lands while its voice line plays.
     d.line("welcome")
     d.wait_out()
 
-    # 1b. scroll to the three steps, so the new links (Try the Shadow Portfolio, Try the Roth calculator, the
-    #     typed-amounts line, Try the Playground) are on screen
-    page.wait_for_selector(".st-key-home_steps", timeout=60000)
-    d.line("steps")
-    d.spot(".st-key-home_steps", settle=300)
+    page.wait_for_selector(".st-key-home_paths", timeout=60000)
+    d.line("paths")
+    d.spot(".st-key-home_paths", settle=100)
+    d.point(".st-key-home_upload button")          # path one: a bank file
+    d.point(".st-key-home_playground a")           # path two: the Playground
     d.wait_out()
 
-    # 2. the sample statement (the fictional CSV), which opens Spending
-    d.line("upload")
-    d.spot(".st-key-home_cta", settle=100)
-    d.point(".st-key-home_upload button")
-    d.hold(250)
-    d.point(".st-key-home_sample button")
-    d.wait_out()
-    d.unspot()
-    d.click_button(".st-key-home_sample button")
-    d.load(".st-key-spend_kpis")
-
-    # 3. Spending: every purchase sorted, so the wants show
-    d.line("spending")
-    d.spot(".st-key-spend_kpis", settle=1800)
-    d.spot(".st-key-chart_by_category")
-    d.spot(".st-key-category_editor", settle=300)    # Your categories, to double check and edit
-    d.spot(".st-key-cancel_helper")                  # then Cancel a subscription, just below it
+    d.line("files")
+    d.spot(".st-key-home_path_file", settle=100)
     d.wait_out()
 
-    # 4. Your money > Shadow portfolio: the first visit fetches prices (the load is cut), then KPIs and chart
-    d.go("Shadow portfolio", "Your money", slug="shadow")
-    d.load(".st-key-shadow_kpis")
-    page.wait_for_selector(".st-key-chart_shadow", timeout=60000)
-    d.line("shadow")
-    d.spot(".st-key-shadow_kpis", settle=2800)
-    d.spot(".st-key-chart_shadow")
+    d.line("best")
+    d.spot(".st-key-home_best", settle=100)
     d.wait_out()
 
-    # 5. the Roth calculator: a percent of the monthly wants (typing an amount flips it to dollars, so both
-    #    choices are checked and only clicked when they are not already selected)
-    d.go("Roth calculator", "Your money", slug="roth")
-    d.load(".st-key-roth_kpis")
-    d.choose("roth_mode", "My spending")
-    d.choose("roth_invest_mode", "Percent of wants")
-    d.line("roth")
-    d.spot(".st-key-roth_pct", settle=3200)
-    d.spot(".st-key-roth_kpis")
-    d.wait_out()
-
-    # 6. the Playground, last: practice money, no file needed (the first visit fetches prices, cut out)
+    # 2. the Playground: one short action (the first visit fetches prices, cut out)
     d.go("Playground", "Explore", slug="playground")
     d.load(".st-key-play_kpis")
     d.line("playground")
-    d.spot(".st-key-play_controls", settle=300)
+    d.spot(".st-key-play_controls", settle=100)
     d.point(".st-key-play_monthly input")
     d.wait_out()
     d.press()
@@ -372,11 +343,43 @@ def record(browser, video_dir, clips):
     d.unspot()
     d.load(".st-key-play_kpis",
            until="() => document.querySelector('.st-key-play_monthly input').value === '300'", top=False)
-    d.spot(".st-key-play_kpis", settle=1000)
-    d.spot(".st-key-play_chart", settle=700)
 
-    # 7. end card, about 3 s: the caption shows on the card (the overlay sits above it), then a short tail
-    #    (Proof was dropped to keep the clip short)
+    # 3. Need help: open the popover, tap the first starter question. No key is set in the recording, so the
+    #    starter shows the app's own keyword answer (this script calls no outside service for it).
+    d.line("help_open")
+    d.point(".st-key-need_help button")
+    d.wait_out()
+    d.click_button(".st-key-need_help button")
+    d.load(".st-key-need_help_ai_starter_0", top=False)
+    d.line("help_ask")
+    d.point(".st-key-need_help_ai_starter_0 button")
+    d.wait_out()
+    d.click_button(".st-key-need_help_ai_starter_0 button")
+    d.load(top=False)
+    d.line("help_steps")
+    d.spot('[data-testid="stPopoverBody"] ol', settle=100)    # scrolls the popover body so the numbered steps sit in view
+    d.wait_out()
+    page.keyboard.press("Escape")                  # close the popover before leaving the page
+
+    # 4. FAQ page: Start > FAQ, type a short word in the search (typing alone reruns nothing, so it plays
+    #    under the voice; Enter is the one rerun, cut from the video)
+    d.go("FAQ", "FAQ", slug="faq")
+    d.load(".st-key-faq_search")
+    d.line("faq")
+    d.spot(".st-key-faq_search", settle=100)
+    d.point(".st-key-faq_search input")
+    page.locator(".st-key-faq_search input").click()
+    page.keyboard.type("verified", delay=50)
+    d.wait_out()
+    d.press()
+    d.hold(PRESS_MS)
+    d.clicked = time.monotonic() - t0
+    page.keyboard.press("Enter")
+    d.load(".st-key-faq_search", until="() => document.querySelector('.st-key-faq_search input').value === 'verified'",
+           top=False)
+    d.hold(350)
+
+    # 5. end card, about 3 s: the caption shows on the card (the overlay sits above it), then a short tail
     d.unspot()
     d.caption_off()
     d.card("Try it now", "Upload your CSV, or click Use the sample statement", END_CARD_MS)
@@ -461,10 +464,12 @@ def main():
     tmp = tempfile.mkdtemp(prefix="spend-shadow-landing-")
     proc = None
     try:
+        env = dict(os.environ)
+        env.pop("ANTHROPIC_API_KEY", None)      # the video must not need a key: the Ask box stays hidden
         proc = subprocess.Popen([py, "-m", "streamlit", "run", "streamlit_app.py", "--server.headless", "true",
                                  "--server.address", "localhost",
                                  "--server.port", str(PORT), "--browser.gatherUsageStats", "false"],
-                                cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                                cwd=ROOT, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         wait_for_server(proc)
         clips = narration.render(os.path.join(tmp, "voice"), narration.LANDING_LINES)
         rt.OUT_W, rt.OUT_H = VIEW["width"], VIEW["height"]    # to_mp4 scales to these (1280x720, crf 30, AAC 64k)
