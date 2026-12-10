@@ -115,10 +115,10 @@ def test_no_key_starter_gives_the_built_in_answer(fake):
     _starter(at, 1).click().run()
     assert not at.exception, at.exception
     text = _panel_text(at)
-    assert f"**{STARTERS[1]}**" in text
+    assert STARTERS[1] in text
     from core import help as helpmod
     entry_text = helpmod.answer(STARTERS[1], {})[0][1]
-    assert helpmod._numbered_lines(helpmod.esc(entry_text)) in text  # the entry text, no title run-on
+    assert helpmod._numbered_lines(helpmod._bubble_text(entry_text)) in text  # the entry text, no title run-on
     assert fake.calls == []
     assert "questions left" not in text
 
@@ -169,19 +169,61 @@ def test_no_key_answer_comes_before_starters(fake):
     at = _app(key=None)
     _starter(at, 1).click().run()
     flow = _flow(at)
-    q = _pos(flow, lambda k, v: k == "markdown" and f"**{STARTERS[1]}**" in v)[0]
+    q = _pos(flow, lambda k, v: k == "markdown" and STARTERS[1] in v)[0]
     btn = _pos(flow, lambda k, v: k == "button" and v in STARTERS)
     assert btn and q < min(btn)
 
 
-def test_newest_exchange_first_with_divider_between(fake):
+def test_oldest_exchange_first_newest_last_no_divider(fake):
     at = _ask(_app(), "what is annuity due")
     _ask(at, "what is xirr")
     flow = _flow(at)
-    new = _pos(flow, lambda k, v: "**what is xirr**" in v)[0]
-    old = _pos(flow, lambda k, v: "**what is annuity due**" in v)[0]
-    divs = _pos(flow, lambda k, v: k == "divider")
-    assert new < old and any(new < d < old for d in divs)
+    new = _pos(flow, lambda k, v: "what is xirr" in v)[0]
+    old = _pos(flow, lambda k, v: "what is annuity due" in v)[0]
+    assert old < new  # chronological: the thread is scrolled to the newest at the bottom
+    assert not _pos(flow, lambda k, v: k == "divider")
+
+
+def test_user_and_answer_bubbles_have_their_own_keys(fake):
+    at = _ask(_app(), "what is annuity due")
+    _ask(at, "what is xirr")
+    assert at.get_by_key("need_help_thread")
+    assert "what is annuity due" in at.get_by_key("need_help_msg_user_0").markdown[0].value
+    assert "what is xirr" in at.get_by_key("need_help_msg_user_1").markdown[0].value
+    assert at.get_by_key("need_help_msg_answer_0").markdown[0].value.strip()
+    assert at.get_by_key("need_help_msg_answer_1").markdown[0].value.strip()
+
+
+def test_bubble_text_is_escaped(fake):
+    at = _ask(_app(), "<b>hi</b> & <script>x</script>")
+    bubble = at.get_by_key("need_help_msg_user_0").markdown[0].value
+    assert "<script>" not in bubble and "<b>" not in bubble
+
+
+def test_sources_are_one_line_under_the_answer(fake):
+    fake._text = "Annuity due is the start-of-period annuity formula."
+    at = _ask(_app())
+    meta = at.get_by_key("need_help_msg_meta_0")
+    assert any(c.value.startswith("Sources:") for c in meta.caption)
+    assert "Sources:" not in at.get_by_key("need_help_msg_answer_0").markdown[0].value
+
+
+def test_builtin_label_sits_under_the_answer_bubble(fake):
+    at = _app(key=None)
+    _starter(at, 1).click().run()
+    meta = at.get_by_key("need_help_msg_meta_0")
+    assert any(c.value == "From the built-in help, not AI." for c in meta.caption)
+
+
+def test_two_starters_give_two_chronological_exchanges(fake):
+    at = _app(key=None)
+    _starter(at, 0).click().run()
+    _starter(at, 1).click().run()
+    assert not at.exception, at.exception
+    flow = _flow(at)
+    first = _pos(flow, lambda k, v: STARTERS[0] in v)[0]
+    second = _pos(flow, lambda k, v: STARTERS[1] in v)[0]
+    assert first < second
 
 
 def test_no_key_starter_answer_is_labelled_built_in(fake):
@@ -254,13 +296,13 @@ def test_input_clears_after_ask(fake):
     assert forms and all(f.proto.form.clear_on_submit for f in forms)
 
 
-def test_two_questions_show_newest_first(fake):
+def test_two_questions_show_oldest_first(fake):
     at = _ask(_app(), "what is annuity due")
     _ask(at, "what is xirr")
     text = _panel_text(at)
-    assert "**what is xirr**" in text and "**what is annuity due**" in text
-    new, old = _history_order(text, "**what is xirr**", "**what is annuity due**")
-    assert new < old
+    assert "what is xirr" in text and "what is annuity due" in text
+    new, old = _history_order(text, "what is xirr", "what is annuity due")
+    assert old < new
     assert len(fake.calls) == 2
     assert "28 of 30 questions left" in text
 
@@ -275,7 +317,7 @@ def test_starter_asks_and_adds_to_history(fake):
     _starter(at, 1).click().run()
     assert not at.exception, at.exception
     text = _panel_text(at)
-    assert f"**{STARTERS[1]}**" in text
+    assert STARTERS[1] in text
     assert "It is the start-of-period annuity formula." in text
     assert len(fake.calls) == 1
     assert "29 of 30 questions left" in text
@@ -286,7 +328,7 @@ def test_starter_and_typed_question_both_stay_in_history(fake):
     _starter(at, 2).click().run()
     _ask(at, "what is xirr")
     text = _panel_text(at)
-    assert f"**{STARTERS[2]}**" in text and "**what is xirr**" in text
+    assert STARTERS[2] in text and "what is xirr" in text
     assert "28 of 30 questions left" in text
 
 
@@ -296,7 +338,7 @@ def test_limit_message_keeps_history_visible(fake):
     _ask(at, "one more")
     text = _panel_text(at)
     assert "You have used all 30 questions for this session." in text
-    assert "**what is xirr**" in text
+    assert "what is xirr" in text
     assert len(fake.calls) == 1
 
 
@@ -337,6 +379,30 @@ def test_api_error_falls_back_to_keyword_hits(monkeypatch):
     assert "boom" not in text
     assert "Annuity due" in text  # a keyword hit drawn with _show
     assert "Source: `core/tvm.py (fv_annuity, due)`" in text
+
+
+def test_earlier_exchanges_stay_drawn_while_the_model_answers(monkeypatch):
+    from core import help as helpmod
+    drawn, seen_during_ask = [], []
+    real_bubble = helpmod._bubble
+
+    def spy_bubble(kind, n, text, raw=False):
+        drawn.append((kind, n, text))
+        return real_bubble(kind, n, text, raw=raw)
+
+    def slow_ask(question, ctx, **_k):
+        seen_during_ask.extend(drawn)  # what is already on screen when the model call starts
+        return {"text": "A new answer.", "fallback": False, "hits": [], "sources": []}
+
+    monkeypatch.setattr(helpmod, "_bubble", spy_bubble)
+    monkeypatch.setattr(help_ai, "ask", slow_ask)
+    old = {"question": "what is xirr", "text": "An old answer.", "fallback": False, "hits": [], "sources": []}
+    at = _app(**{helpmod.AI_HISTORY_KEY: [old]})
+    drawn.clear()
+    _ask(at, "what is annuity due")
+    kinds = [(k, n) for k, n, _t in seen_during_ask]
+    assert ("user", 0) in kinds and ("answer", 0) in kinds  # the old exchange is still there
+    assert ("user", "pending") in kinds  # plus the pending question
 
 
 def test_sample_statement_text_never_reaches_the_request(fake):

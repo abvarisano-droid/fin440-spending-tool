@@ -155,7 +155,7 @@ def test_concept_tab_covers_every_topic(no_network):
     text = _text(_tab(at, TABS[3]))
     for topic in ("Time value of money", "Future value of an annuity", "Annuity due", "APR vs effective rate",
                   "Real vs nominal", "XIRR", "CAGR", "Diversification", "Volatility drag", "Monte Carlo",
-                  "Roth IRA limit"):
+                  "Roth IRA limit", "5-year projection"):
         assert topic in text, topic
 
 

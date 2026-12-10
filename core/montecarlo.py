@@ -39,6 +39,8 @@ def simulate_roth(
     seed: int = 0,
     due: bool = False,
     enforce_limit: bool = True,
+    block: int = 1,
+    percentiles: tuple = PERCENTILES,
 ) -> dict:
     """Simulate the Roth IRA balance path n_sims times.
 
@@ -51,13 +53,17 @@ def simulate_roth(
           can never go negative.
         method="bootstrap": r_t drawn i.i.d. with replacement from `history` (1-D array or
           Series of historical monthly simple returns; at least 12 values, else ValueError).
-          Also clipped at -0.99.
+          Also clipped at -0.99. With block > 1 (bootstrap only) each simulation is instead a
+          block bootstrap: consecutive runs of `block` historical months starting at random
+          indices (0..len(history)-block), concatenated and truncated to n_months, which keeps
+          month-to-month dependence. block=1 is the plain i.i.d. draw above. ValueError if
+          block < 1 or block > len(history).
     - Balance update each month: end of month b = b * (1 + r_t) + pmt; start of month
       (due=True) b = (b + pmt) * (1 + r_t). Starting balance is b_0.
     - Randomness: numpy.random.default_rng(seed), so results are reproducible.
 
     Returns dict: ages (age at end of each year), percentiles (DataFrame indexed by age with
-    p5, p25, p50, p75, p95), final (array of final balances), total_contributed (sum of
+    one column p<N> per entry of `percentiles`, default p5, p25, p50, p75, p95), final (array of final balances), total_contributed (sum of
     payments, excluding the starting balance), mean_final, n_sims, seed, method.
     """
     if method not in ("normal", "bootstrap"):
@@ -76,7 +82,15 @@ def simulate_roth(
         hist = hist[~np.isnan(hist)]
         if len(hist) < 12:
             raise ValueError("bootstrap needs at least 12 monthly returns")
-        rets = rng.choice(hist, size=(n_months, n_sims), replace=True)
+        if block < 1 or block > len(hist):
+            raise ValueError(f"block must be between 1 and {len(hist)} months")
+        if block == 1:
+            rets = rng.choice(hist, size=(n_months, n_sims), replace=True)
+        else:
+            n_blocks = -(-n_months // block)
+            starts = rng.integers(0, len(hist) - block + 1, size=(n_blocks, n_sims))
+            idx = (starts[:, None, :] + np.arange(block)[None, :, None]).reshape(n_blocks * block, n_sims)
+            rets = hist[idx[:n_months]]
     rets = np.maximum(rets, MIN_MONTHLY_RETURN)
 
     bal = np.full(n_sims, float(starting_balance))
@@ -90,11 +104,11 @@ def simulate_roth(
             year_end[(m + 1) // 12 - 1] = bal
 
     ages = np.arange(current_age + 1, retirement_age + 1)
-    pct = np.percentile(year_end, PERCENTILES, axis=1).T
-    percentiles = pd.DataFrame(pct, index=pd.Index(ages, name="age"), columns=[f"p{p}" for p in PERCENTILES])
+    pct = np.percentile(year_end, percentiles, axis=1).T
+    pct_frame = pd.DataFrame(pct, index=pd.Index(ages, name="age"), columns=[f"p{p}" for p in percentiles])
     return {
         "ages": ages,
-        "percentiles": percentiles,
+        "percentiles": pct_frame,
         "final": bal,
         "total_contributed": float(pmts.sum()),
         "mean_final": float(bal.mean()),

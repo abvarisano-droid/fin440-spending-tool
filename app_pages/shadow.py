@@ -1,11 +1,12 @@
 import altair as alt
+import numpy as np
 import pandas as pd
 import streamlit as st
 
-from core import invest, lab, ui
+from core import invest, lab, projection, ui
 from core.edits import unticked, want_categories
 from core.portfolios import PRESETS
-from core.prices import SHADOW_CHIPS, clean_ticker, fetch_adjusted_close, fetch_many
+from core.prices import SHADOW_CHIPS, clean_ticker, fetch_adjusted_close, fetch_history, fetch_many
 from core.shadow import build_shadow
 from core.state import discretionary_monthly, require_transactions, spending_only
 from core.suggest import suggest_monthly
@@ -102,18 +103,83 @@ if res.skipped:
 
 timeline = res.timeline.melt("date", ["invested", "value"], var_name="series", value_name="dollars")
 timeline["series"] = timeline["series"].map({"invested": "Spent (cumulative)", "value": f"Value in {ticker}"})
+SPENT_NAME, VALUE_NAME = "Spent (cumulative)", f"Value in {ticker}"
+_tooltip = [alt.Tooltip("date:T", title="Date"), alt.Tooltip("series:N", title="Series"),
+            alt.Tooltip("dollars:Q", title="Dollars", format="$,.2f")]
+proj, no_proj_reason = None, None
+try:
+    proj = projection.project(res.value, fetch_history(ticker, years=10), res.as_of, seed=0)
+except (RuntimeError, ValueError) as exc:
+    no_proj_reason = str(exc)
+
 with ui.section("chart_shadow", "Spent vs. shadow value"):
-    ui.chart(
-        alt.Chart(timeline)
-        .mark_line(interpolate="step-after")
-        .encode(
-            x=alt.X("date:T", title=None, axis=alt.Axis(format="%b %-d", labelOverlap=True)),
-            y=alt.Y("dollars:Q", title="Dollars"),
-            color=alt.Color("series:N", title=None),
-            tooltip=[alt.Tooltip("date:T", title="Date"), alt.Tooltip("series:N", title="Series"),
-                     alt.Tooltip("dollars:Q", title="Dollars", format="$,.2f")],
-        ),
-    )
+    if proj is None:
+        ui.chart(
+            alt.Chart(timeline)
+            .mark_line(interpolate="step-after")
+            .encode(
+                x=alt.X("date:T", title=None, axis=alt.Axis(format="%b %-d", labelOverlap=True)),
+                y=alt.Y("dollars:Q", title="Dollars"),
+                color=alt.Color("series:N", title=None),
+                tooltip=_tooltip,
+            ),
+        )
+        st.caption(f"No 5-year projection for {ticker}: {no_proj_reason}".replace("$", "\\$"))
+    else:
+        proj_name = (f"{ticker} projection (10-yr CAGR {proj.cagr:.1%})" if not proj.short
+                     else f"{ticker} projection ({proj.years_used:.1f}-yr history, CAGR {proj.cagr:.1%})")
+        # shaded p10 to p90 band, interpolated from the yearly points to the monthly center dates
+        days = (proj.center["date"] - res.as_of).dt.days.to_numpy()
+        band_days = (proj.band["date"] - res.as_of).dt.days.to_numpy()
+        band = pd.DataFrame({
+            "date": proj.center["date"],
+            "p10": np.interp(days, band_days, proj.band["p10"].to_numpy()),
+            "p90": np.interp(days, band_days, proj.band["p90"].to_numpy()),
+        })
+        center = proj.center.rename(columns={"value": "dollars"}).assign(series=proj_name)
+        names = [SPENT_NAME, VALUE_NAME, proj_name]
+        x = alt.X("date:T", title=None, axis=alt.Axis(format="%b %Y", labelOverlap=True))
+        # one legend object on both encodings so color and dash still merge; one column, so a phone never clips an entry
+        legend = alt.Legend(
+            title=None, orient="top", direction="horizontal", columns=1, columnPadding=20,
+            rowPadding=8, labelLimit=400, labelFontSize=12.5, labelColor=ui.TEXT, labelFont=ui.FONT,
+            symbolType="stroke", symbolSize=180, symbolStrokeWidth=3, offset=14, padding=0,
+        )
+        color = alt.Color("series:N", title=None, legend=legend,
+                          scale=alt.Scale(domain=names, range=[ui.SPENT, ui.SHADOW, ui.SHADOW]))
+        dash = alt.StrokeDash("series:N", title=None, legend=legend,
+                              scale=alt.Scale(domain=names, range=[[1, 0], [1, 0], [6, 4]]))
+        area = (
+            alt.Chart(band)
+            .mark_area(color=ui.FAN_OUTER, opacity=0.9)
+            .encode(x=x, y=alt.Y("p10:Q", title="Dollars"), y2="p90:Q")
+        )
+        steps = (
+            alt.Chart(timeline)
+            .mark_line(interpolate="step-after")
+            .encode(x=x, y=alt.Y("dollars:Q", title="Dollars"), color=color, strokeDash=dash, tooltip=_tooltip)
+        )
+        dashed = (
+            alt.Chart(center)
+            .mark_line()
+            .encode(x=x, y=alt.Y("dollars:Q", title="Dollars"), color=color, strokeDash=dash, tooltip=_tooltip)
+        )
+        label_text = (f"{ticker} in 5 yrs: ${proj.center_end:,.0f} "
+                      f"(range ${proj.p10_end:,.0f} to ${proj.p90_end:,.0f})")
+        # two lines, right-aligned at the last date, hanging below the p10 end of the band
+        label_two_lines = (f"{ticker} in 5 yrs: ${proj.center_end:,.0f}\n"
+                           f"(range ${proj.p10_end:,.0f} to ${proj.p90_end:,.0f})")
+        label = (
+            alt.Chart(pd.DataFrame({"date": [center["date"].iloc[-1]], "y": [proj.p10_end],
+                                    "t": [label_two_lines]}))
+            .mark_text(align="right", baseline="top", dx=0, dy=8, lineBreak="\n", lineHeight=15,
+                       color=ui.SHADOW, font=ui.FONT, fontSize=12)
+            .encode(x=alt.X("date:T"), y=alt.Y("y:Q"), text="t:N")
+        )
+        ui.chart(alt.layer(area, steps, dashed, label))
+        st.caption("Projection from each fund's history (up to 10 years). Range = 10th to 90th percentile of simulated outcomes. Not a promise; past returns don't predict future ones.")
+        st.caption((label_text + ". This grows only the money already in, with no new deposits, "
+                    "even in Exact $ per month mode.").replace("$", "\\$"))
 
 with ui.section("shadow_compare", "Same purchases, four portfolios"):
     picks = st.multiselect("Portfolios", list(PRESETS), default=list(PRESETS), max_selections=4,
