@@ -155,7 +155,7 @@ def test_concept_tab_covers_every_topic(no_network):
     text = _text(_tab(at, TABS[3]))
     for topic in ("Time value of money", "Future value of an annuity", "Annuity due", "APR vs effective rate",
                   "Real vs nominal", "XIRR", "CAGR", "Diversification", "Volatility drag", "Monte Carlo",
-                  "Roth IRA limit"):
+                  "Roth IRA limit", "5-year projection"):
         assert topic in text, topic
 
 
@@ -182,6 +182,18 @@ def test_answer_finds_verified_with_a_source():
     hits = helpmod.answer("Verified", {})
     assert hits and all(len(h) == 3 and h[2] for h in hits)
     assert any("verified" in h[0].lower() for h in hits)
+
+
+@pytest.mark.parametrize("query", ["can I upload a pdf", "excel file upload"])
+def test_pdf_and_excel_upload_questions_find_the_files_answer(query):
+    hits = helpmod.answer(query, {})
+    assert hits and hits[0][0] == helpmod.FILES, [h[0] for h in hits[:3]]
+
+
+def test_files_answer_says_excel_is_not_accepted_and_has_no_xlsx_claim():
+    text = next(t for title, t, _src in helpmod.answer("excel file upload", {}) if title == helpmod.FILES)
+    assert "Excel files are not accepted" in text, text
+    assert "(.xlsx)" not in text and "reads the first sheet" not in text, text
 
 
 def test_answer_is_case_insensitive_and_empty_for_nothing():

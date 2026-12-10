@@ -25,10 +25,11 @@ from core import montecarlo, portfolios, proof, tvm
 
 # (heading, text, [page links]). The screenshots are optional files in assets/guide/.
 STEPS = [
-    ("Pick a start", "Upload a CSV file, generate a sample statement, or plug in numbers in the Playground.",
+    ("Pick a start", "Upload a CSV or PDF file, generate a sample statement, or plug in numbers in the Playground.",
      [("app_pages/playground.py", "Go to Playground", ":material/show_chart:")]),
-    ("Load a bank file", "If uploading a bank file, upload a CSV from your bank or card, check the columns the "
-     "app guessed, then press Load transactions. Or press Use the sample statement to try a fictional one.",
+    ("Load a bank file", "If uploading a bank file, upload a CSV from your bank or card (a text PDF also "
+     "works, CSV is best), check the columns the app guessed, then press Load transactions. Or press Use the "
+     "sample statement to try a fictional one.",
      [("app_pages/upload.py", "Go to Upload", ":material/upload:")]),
     ("Read the spending", "See totals, categories, months and top merchants. Fix a category, split a merchant "
      "or ignore a purchase, and every page follows.",
@@ -167,6 +168,14 @@ def concept_entries() -> list[dict]:
                f"Defaults: sigma {sig['annual_vol'].default:.0%}, {sig['n_sims'].default:,} runs, fixed seed. "
                f"The fan shows the {', '.join(str(p) for p in montecarlo.PERCENTILES)}th percentiles.",
                "core/montecarlo.py (simulate_roth)", "monte carlo simulation random percentile fan odds"),
+        _entry("How is the 5-year projection made?",
+               "The Shadow chart extends the fund value 5 years. The center line is value x (1 + CAGR)^5, "
+               "where CAGR is the fund's trailing 10-year growth rate from Yahoo adjusted closes (the full "
+               "history if it is under 10 years). The shaded band is the 10th to 90th percentile of a "
+               "12-month block bootstrap of the fund's real monthly returns, with a fixed seed. It grows only "
+               "the money already in: no new deposits, even in Exact $ per month mode. Not a promise.",
+               "core/projection.py, core/montecarlo.py",
+               "5-year projection forecast future shadow chart dashed line band bootstrap cagr range"),
         _entry("Roth IRA limit",
                f"The 2026 limit is ${tvm.IRA_LIMIT_2026:,.0f}, plus ${catch:,.0f} catch-up at age "
                f"{tvm.CATCHUP_AGE} and older ({tvm.IRA_LIMIT_SOURCE}). The monthly payment is capped at "
@@ -196,7 +205,7 @@ CATEGORY = "How do I change a category?"
 NAV = [
     ("Start", "Home", "the landing page: upload your bank file, or use the sample statement."),
     ("Start", "How to use", "five steps, which bank files work, and a short FAQ."),
-    ("Start", "Upload", "load a bank or card CSV, check the columns, press Load transactions."),
+    ("Start", "Upload", "load a bank or card CSV or text PDF file, check the columns, press Load transactions."),
     ("Your money", "Spending breakdown", "totals, categories, months and top merchants; fix categories; "
      "Cancel a subscription."),
     ("Your money", "Shadow portfolio", "what your wants would be worth in a fund."),
@@ -241,12 +250,17 @@ def _task_lines() -> list[tuple[str, str]]:
          "follows you to the other pages. Race some ETFs runs practice money through up to 4 funds; Grow a "
          "Roth runs one monthly amount from a starting age to retirement. The Roth calculator also works "
          "with typed amounts (Enter my own)."),
-        (FILES, f"Open {up}. Any CSV from a bank or card site works, one row per transaction: the app finds "
-         "the date, description and amount columns (or separate debit and credit columns) and lets you fix them. "
+        (FILES, f"Open {up}. Any CSV from a bank or card site works, and so do text-based PDF statements "
+         "(up to 50 pages). CSV is the most reliable. Excel files are not accepted: save them as CSV. "
+         "PDFs must have selectable text: scanned, image-only or password-protected "
+         "PDFs, and PDFs with no readable table, are refused, and there is no OCR. Screenshots are not accepted. "
+         "A PDF is converted to CSV in your session, and the Download as CSV button saves that copy. "
+         "Every type goes through the same Check the columns step: the app finds the date, description and "
+         "amount columns (or separate debit and credit columns) and lets you fix them. "
          "Both number styles work (1,234.56 and 1.234,56), decided once per column. Dates can be day-first or "
          "month-first, decided once per file. Bank of America files with a summary block and Wells Fargo files "
          "with no header row work. Rows that can't be used are skipped and counted by reason. Only purchases "
-         "count as spending; refunds and deposits are left out. Uploads are capped at 10 MB."),
+         "count as spending; refunds and deposits are left out. Uploads are capped at 10 MB each."),
         (NOT_RUN, f"The Excel workbook on {pr} marks a check NOT RUN when the app had nothing to check, for "
          "example when a file has no wants spending. It never shows PASS for a check that did not run."),
         (WANT_NEED, f"Wants are the discretionary categories: {_wants_list()}. Needs, like groceries, gas and "
@@ -258,12 +272,13 @@ def _task_lines() -> list[tuple[str, str]]:
          "the purchase, and the page shows value now, gain and XIRR. The app does not use the phrase "
          "opportunity cost; this page is its version of the idea: what the money would be worth if invested "
          f"instead of spent. Open {sh}."),
-        (SAVED, "Your file is kept in this session's memory on the server and is never saved. Only fund "
+        (SAVED, "A CSV or PDF file, and the CSV converted from a PDF, is kept only in this session's memory on the "
+         "server and is never saved or sent anywhere. Only fund "
          "tickers and dates go to Yahoo Finance for prices; no amounts or merchants. The Excel workbook is "
          "built in memory and holds dates and amounts only, never descriptions. The cancel email is text you "
          "copy; nothing is sent. The optional help chat is sent only your typed question, the fixed app map, the top help "
          "entries, the latest price dates and the Proof summary, never your transactions."),
-        (START, f"Open Start > How to use for five steps. Step one is to pick a start: upload a CSV on {up}, "
+        (START, f"Open Start > How to use for five steps. Step one is to pick a start: upload a CSV or PDF file on {up}, "
          f"press Use the sample statement, or type amounts in the {pg_} with no file."),
         (ALL_WANTS, f"On the {ro}, the \"What your spending could become\" section shows your plan plus 25%, "
          "50% and all of the monthly average of your wants redirected into the Roth. The \"all of your wants\" "
@@ -286,7 +301,7 @@ def _task_lines() -> list[tuple[str, str]]:
 _HOWTO_KEYS = {
     HOW_CANCEL: "cancel unsubscribe subscription subscriptions netflix spotify stop paying email grown",
     PLAYGROUND: "playground no file without file typed amount enter an amount practice money",
-    FILES: "bank file files csv upload statement types format accepted number styles date order",
+    FILES: "bank file files csv upload statement types format accepted number styles date order pdf excel xlsx",
     NOT_RUN: "not run workbook excel check pass",
     WANT_NEED: "want wants need needs discretionary vs difference",
     SHADOW: "shadow portfolio opportunity cost invest instead fund grown grow value",
@@ -311,7 +326,7 @@ def app_map() -> str:
         f"- Cancel a subscription: load a file on {page_path('Upload')}, open {page_path('Spending breakdown')}, "
         f"scroll to Cancel a subscription. Growth: {page_path('Shadow portfolio')}.",
         f"- No file: {page_path('Playground')}, type Put in once and Plus each month.",
-        "- Files: any bank or card CSV, both number styles, either date order, up to 10 MB.",
+        "- Files: a bank or card CSV or text-based PDF (Excel files are not accepted), both number styles, either date order, up to 10 MB each.",
         f"- NOT RUN: a workbook check with nothing to check ({page_path('Proof')}).",
         f"- Wants vs needs: wants ({_wants_list()}) feed the Shadow portfolio and Roth.",
         "- Privacy: your file stays in the session and is never saved.",
@@ -353,13 +368,13 @@ def _tokens(s: str) -> list[str]:
 
 # Words a visitor may use for something the app words differently. Each one also searches for the app's words.
 _SYNONYMS = {
-    "unsubscribe": "cancel subscription", "cancel": "subscription", "statement": "bank file csv",
+    "unsubscribe": "cancel subscription", "cancel": "subscription", "statement": "bank file csv pdf excel",
     "import": "upload file", "upload": "file csv bank", "export": "download", "spreadsheet": "excel workbook",
     "xlsx": "excel workbook", "excel": "workbook download", "private": "privacy saved",
     "privacy": "saved data session", "store": "saved", "save": "saved data session",
     "opportunity": "shadow portfolio invest", "begin": "start", "beginning": "start", "started": "start",
     "recategorize": "change category", "rename": "category", "categorize": "category", "label": "category",
-    "format": "file csv", "type": "file csv", "etf": "fund voo bnd", "bond": "bnd", "stock": "voo",
+    "format": "file csv pdf excel", "type": "file csv pdf excel", "etf": "fund voo bnd", "bond": "bnd", "stock": "voo",
     "practice": "playground", "invest": "shadow portfolio",
 }
 _SYNONYMS_STEMMED = {_stem(k): v for k, v in _SYNONYMS.items()}

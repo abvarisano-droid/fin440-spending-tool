@@ -32,9 +32,8 @@ with etf_tab:
         monthly = c2.number_input("Plus each month ($)", 0, int(invest.MAX_MONTHLY), step=25, key="play_monthly", **edited)
         if suggested:
             c2.caption("Suggested from your file")
-        period = c3.segmented_control("Starting", list(pg.PERIODS), default="5 years", key="play_period",
-                                      help="The lump sum goes in on this day; the monthly amount goes in "
-                                           "on the 1st of every month after it.")
+        period = c3.segmented_control("Length of race", list(pg.PERIODS), default="5 years", key="play_period",
+                                      help="The race starts this long ago and ends at the latest close.")
         def _cap_funds():
             """One pick too many (funds plus the typed ticker): put the pill back as it was and
             leave a flag so the warning shows on this rerun."""

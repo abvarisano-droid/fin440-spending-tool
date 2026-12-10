@@ -358,3 +358,17 @@ Append only, newest at the bottom. One entry per finished phase or cross-boundar
 - **Panel UX:** the box clears on submit (`clear_on_submit`), this session's questions and answers show newest first, a spinner shows while it waits, and three starter questions sit under the box.
 - **Files:** core/help.py, core/help_ai.py, tests/test_help_chat.py (new), tests/test_help_ai.py, tests/test_help_ai_panel.py, README.md, HANDOFF.md.
 - **Auditor:** (1) no transaction data in the request (the app map and help text hold none); (2) how-to text matches the pages named in `app_map`; (3) the 20 probe questions ground correctly in tests/test_help_chat.py; (4) browser `clear_on_submit` is checked only through the form proto, not in a live browser.
+
+## 2026-12-09 claude (fin440-worker): keep the Streamlit app awake until Dec 16 (branch ops/keep-awake)
+- **Workflow:** `.github/workflows/keep-awake.yml` runs at 17 minutes past every 6th hour and by hand. It has a date guard (America/New_York, stops after 2026-12-16), read-only permissions, no secrets, and pinned actions. It installs `playwright==1.65.3` in the runner only (not in requirements.txt) and runs `tools/wake_app.py`.
+- **Script:** `tools/wake_app.py` loads the app URL headless, clicks "Yes, get this app back up!" if the sleep page shows it, then waits up to 180 s for "Spend Shadow" inside the app iframe. Exit 0 if loaded, 1 if not. No data is read or written.
+- **Cleanup:** remove keep-awake.yml and reprice.yml on Dec 17.
+- **Files:** tools/wake_app.py (new), tests/test_wake_app.py (new), tests/test_keep_awake_workflow.py (new), .github/workflows/keep-awake.yml (new), HANDOFF.md.
+- **Auditor:** (1) the action SHAs match reprice.yml; (2) no secrets or `${{ }}` in the workflow; (3) the guard skips every later step after the end date and the job still succeeds; (4) the live run needs a manual workflow_dispatch to confirm the wake button text.
+
+## 2026-12-09 claude (fin440-worker): PDF to CSV, sample fixture and landing video scene (branch feat/pdf-excel-upload)
+- **Fixture:** `tests/fixtures/sample_statement.pdf` (about 1 KB, one page, 8 fictional rows from `sample_data/sample_transactions.csv`), rebuilt byte for byte by `tools/make_sample_pdf.py`. It is not gitignored.
+- **Video:** `tools/record_landing.py` has a new Upload scene after "Best way to use it": the PDF is uploaded with `set_input_files` (that load is cut), then the note and the Download as CSV button are spotlighted (never clicked). New line "pdf" in `tools/narration.py` LANDING_LINES and a matching caption. `assets/landing-howto.mp4` and its poster were re-recorded.
+- **Tests:** `tests/test_sample_statement_pdf.py` (new: fixture size, not ignored, equals generator output, `pdf_to_csv` rows and totals equal the CSV rows), `tests/test_landing_video.py` (LINE_KEYS and a scene test).
+- **Files:** tools/make_sample_pdf.py, tests/fixtures/sample_statement.pdf, tests/test_sample_statement_pdf.py, tools/record_landing.py, tools/narration.py, tests/test_landing_video.py, assets/landing-howto.mp4, assets/landing-howto-poster.png, HANDOFF.md.
+- **Auditor:** (1) the fixture holds only sample rows (no real data); (2) the video shows the note "We turned your PDF into a CSV (8 rows). Check the preview." and the button, and the narration makes no claim the page does not; (3) the mp4 is under 4 MB and the length is within the script limit; (4) no em dashes.

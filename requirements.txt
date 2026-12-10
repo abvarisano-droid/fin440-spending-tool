@@ -5,5 +5,9 @@ numpy==2.5.3
 altair==6.3.0
 yfinance==1.7.0
 openpyxl==3.1.5
+pdfplumber==0.11.9
+pdfminer.six==20251230
+cryptography==51.0.1
+pypdfium2==5.15.2
 anthropic==2.14.0
 pytest==9.1.1
