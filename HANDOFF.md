@@ -365,3 +365,10 @@ Append only, newest at the bottom. One entry per finished phase or cross-boundar
 - **Cleanup:** remove keep-awake.yml and reprice.yml on Dec 17.
 - **Files:** tools/wake_app.py (new), tests/test_wake_app.py (new), tests/test_keep_awake_workflow.py (new), .github/workflows/keep-awake.yml (new), HANDOFF.md.
 - **Auditor:** (1) the action SHAs match reprice.yml; (2) no secrets or `${{ }}` in the workflow; (3) the guard skips every later step after the end date and the job still succeeds; (4) the live run needs a manual workflow_dispatch to confirm the wake button text.
+
+## 2026-12-09 claude (fin440-worker): PDF to CSV, sample fixture and landing video scene (branch feat/pdf-excel-upload)
+- **Fixture:** `tests/fixtures/sample_statement.pdf` (about 1 KB, one page, 8 fictional rows from `sample_data/sample_transactions.csv`), rebuilt byte for byte by `tools/make_sample_pdf.py`. It is not gitignored.
+- **Video:** `tools/record_landing.py` has a new Upload scene after "Best way to use it": the PDF is uploaded with `set_input_files` (that load is cut), then the note and the Download as CSV button are spotlighted (never clicked). New line "pdf" in `tools/narration.py` LANDING_LINES and a matching caption. `assets/landing-howto.mp4` and its poster were re-recorded.
+- **Tests:** `tests/test_sample_statement_pdf.py` (new: fixture size, not ignored, equals generator output, `pdf_to_csv` rows and totals equal the CSV rows), `tests/test_landing_video.py` (LINE_KEYS and a scene test).
+- **Files:** tools/make_sample_pdf.py, tests/fixtures/sample_statement.pdf, tests/test_sample_statement_pdf.py, tools/record_landing.py, tools/narration.py, tests/test_landing_video.py, assets/landing-howto.mp4, assets/landing-howto-poster.png, HANDOFF.md.
+- **Auditor:** (1) the fixture holds only sample rows (no real data); (2) the video shows the note "We turned your PDF into a CSV (8 rows). Check the preview." and the button, and the narration makes no claim the page does not; (3) the mp4 is under 4 MB and the length is within the script limit; (4) no em dashes.

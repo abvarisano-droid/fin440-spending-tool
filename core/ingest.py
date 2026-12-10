@@ -13,6 +13,7 @@ import csv
 import io
 import re
 import unicodedata
+import zlib
 from dataclasses import dataclass
 
 import pandas as pd
@@ -145,6 +146,371 @@ def _layout(text: str) -> tuple[int, bool, int]:
     except csv.Error:
         pass
     return 0, False, 0
+
+
+class UnreadableFileError(ValueError):
+    """An upload that can't be read as a statement. str(error) is a message safe to show the user."""
+
+
+MAX_UPLOAD_BYTES = 10 * 1024 * 1024
+MAX_PDF_PAGES = 50
+_PDF_ADVICE = "Download a CSV from your bank instead."
+_NO_TABLE = f"This PDF has no readable text table. {_PDF_ADVICE}"
+_NO_EXCEL = "Excel files are not accepted. Save it as CSV or upload the PDF statement."
+
+
+def read_upload(file) -> pd.DataFrame:
+    """Read an uploaded CSV or text-based PDF bank statement (file object or path).
+
+    Returns what read_csv returns. A PDF is turned into CSV text in memory (pdf_to_csv) and passed to
+    read_csv, so header scan, headerless files and row numbering behave the same as for a CSV; the
+    CSV text and its row count are left in attrs["pdf_csv"] and attrs["pdf_rows"]. Nothing is
+    written to disk; PDFs are never OCRed or sent anywhere. Excel files (and zips) are refused.
+    Raises UnreadableFileError (with a user-facing message) for anything it can't read."""
+    name = str(getattr(file, "name", file))
+    if hasattr(file, "getvalue"):
+        raw = file.getvalue()
+    elif hasattr(file, "read"):
+        raw = file.read()
+    else:
+        raw = open(file, "rb").read()
+    if isinstance(raw, str):
+        raw = raw.encode("utf-8")
+    if len(raw) > MAX_UPLOAD_BYTES:
+        raise UnreadableFileError("That file is larger than 10 MB. Download a shorter date range, "
+                                  "or a CSV from your bank, then upload again.")
+    ext = name.lower().rsplit(".", 1)[-1] if "." in name else ""
+    if ext in ("xlsx", "xls", "zip") or raw.startswith((b"PK\x03\x04", b"\xd0\xcf\x11\xe0")):
+        raise UnreadableFileError(_NO_EXCEL)
+    if raw.startswith(b"%PDF") or ext == "pdf":
+        text, n_rows = pdf_to_csv(raw)
+        df = read_csv(io.BytesIO(text.encode("utf-8")))
+        df.attrs["pdf_csv"] = text
+        df.attrs["pdf_rows"] = n_rows
+        return df
+    return read_csv(io.BytesIO(raw))
+
+
+def pdf_to_csv(raw: bytes) -> tuple[str, int]:
+    """A text-based PDF statement as CSV text, plus the number of data rows (header not counted).
+    Raises UnreadableFileError for an unreadable, protected, image-only or over-50-page PDF."""
+    rows = _pdf_rows(raw)
+    out = io.StringIO()
+    csv.writer(out).writerows(rows)
+    header = next((i for i, r in enumerate(rows) if _is_header_row(r)), None)
+    n_rows = len(rows) - (header + 1 if header is not None else 0)
+    return out.getvalue(), n_rows
+
+
+def _has_table(rows: list[list[str]]) -> bool:
+    """True if the rows hold a header row (within the scan window) or start with a transaction."""
+    window = rows[:_SCAN_LINES + 1]
+    return any(_is_header_row(r) for r in window) or (bool(rows) and _is_data_row(rows[0]))
+
+
+def _clean_cell(value) -> str:
+    """One PDF table cell as plain one-line text."""
+    if value is None:
+        return ""
+    return str(value).replace("\r\n", " ").replace("\n", " ").replace("\r", " ")
+
+
+_PDF_DATE = r"(?:\d{1,2}[/.\-]\d{1,2}[/.\-]\d{2,4}|\d{4}-\d{2}-\d{2})"
+_PDF_AMOUNT = r"[-+(]*\$?-?\d[\d,]*\.\d{2}\)?-?(?:\s?CR)?"
+_PDF_LINE = re.compile(rf"^\s*({_PDF_DATE})\s+(.+?)\s+({_PDF_AMOUNT})(?:\s+({_PDF_AMOUNT}))?\s*$")
+
+
+def _pdf_text_rows(lines: list[str]) -> list[list[str]]:
+    """Date, Description, Amount rows from text lines: a leading date and one trailing amount. If a
+    header line names a Balance column, a line ending in two amounts takes the first. Any other
+    line is skipped, never guessed at."""
+    if any(_is_split_sign_header(ln) for ln in lines):
+        raise UnreadableFileError("This PDF lists debits and credits in separate columns, so the sign of "
+                                  f"each amount can't be read safely. {_PDF_ADVICE}")
+    balance = any(re.search(r"\bbalance\b", ln, re.I) and re.search(r"\bdate\b", ln, re.I) for ln in lines)
+    rows = []
+    for ln in lines:
+        m = _PDF_LINE.match(ln)
+        if not m:
+            continue
+        date, desc, amount, second = m.groups()
+        if (second is None) == balance:  # a Balance header needs two amounts; otherwise one
+            continue
+        rows.append([date, desc.strip(), amount])
+    return rows
+
+
+def _is_split_sign_header(line: str) -> bool:
+    """A header line naming separate debit and credit (or withdrawal and deposit) columns."""
+    return (not _PDF_LINE.match(line) and bool(re.search(r"\bdate\b", line, re.I))
+            and bool(re.search(r"\b(debits?|withdrawals?)\b", line, re.I))
+            and bool(re.search(r"\b(credits?|deposits?)\b", line, re.I)))
+
+
+PDF_TIMEOUT_S = 20.0
+MAX_PDF_DECODED = 50 * 1024 * 1024
+_PDF_TOO_BIG = f"That PDF expands to far more data than a statement should. {_PDF_ADVICE}"
+_PDF_TOO_SLOW = f"That PDF took too long to read. {_PDF_ADVICE}"
+_CHILD_MEMORY = 1024 ** 3
+_PDF_PROTECTED = f"This PDF is protected. {_PDF_ADVICE}"
+_PDF_FILTER = f"This PDF uses a compression we don't read. {_PDF_ADVICE}"
+
+
+def _unescape_name(token: bytes) -> bytes:
+    """A PDF name with its #hh escapes decoded, so /Fla#74eDecode reads as /FlateDecode."""
+    return re.sub(rb"#([0-9A-Fa-f]{2})", lambda m: bytes([int(m.group(1), 16)]), token)
+
+
+def _has_encrypt_entry(raw: bytes) -> bool:
+    """True when the file has an /Encrypt name anywhere, including a hex-escaped spelling."""
+    return any(_unescape_name(t) == b"Encrypt" for t in re.findall(rb"(?<=/)[^\s/<>\[\]()%{}]+", raw))
+
+
+def _filter_names(dict_text: bytes) -> list[str]:
+    m = re.search(rb"/(?:Filter|F)\s*(\[[^\]]*\]|/[^\s/<>\[\]()%{}]+)", dict_text)
+    if not m:
+        return []
+    return [_unescape_name(n).decode("latin-1")
+            for n in re.findall(rb"(?<=/)[^\s/<>\[\]()%{}]+", m.group(1))]
+
+
+class _BoundedZlib:
+    """Stand-in for the zlib module inside pdfminer.pdftypes (child process only). Every Flate path
+    pdfminer has (decompress, and decompressobj used by decompress_corrupted) is capped: one output
+    past MAX_PDF_DECODED, or a running total across all streams past it, raises UnreadableFileError."""
+
+    error = zlib.error
+
+    def __init__(self) -> None:
+        self.total = 0
+        self.tripped = False
+        self.refused = False
+
+    def _take(self, out: bytes) -> bytes:
+        self.total += len(out)
+        if len(out) > MAX_PDF_DECODED or self.total > MAX_PDF_DECODED:
+            self.tripped = True
+            raise UnreadableFileError(_PDF_TOO_BIG)
+        return out
+
+    def _budget(self) -> int:
+        return max(MAX_PDF_DECODED - self.total, 0) + 1
+
+    def decompress(self, data: bytes, *args, **kwargs) -> bytes:
+        return self._take(zlib.decompressobj().decompress(data, self._budget()))
+
+    def decompressobj(self, *args, **kwargs):
+        shim = self
+        real = zlib.decompressobj(*args, **kwargs)
+
+        class _Obj:
+            def decompress(self, data: bytes, max_length: int = 0) -> bytes:
+                return shim._take(real.decompress(data, shim._budget()))
+
+            def __getattr__(self, name):
+                return getattr(real, name)
+
+        return _Obj()
+
+    def __getattr__(self, name):
+        return getattr(zlib, name)
+
+
+def _check_stream_sizes(raw: bytes) -> None:
+    """Refuse a PDF whose streams decode past MAX_PDF_DECODED in total. Every filter chain is decoded
+    in bounded steps (zlib max_length), so a decompression bomb is stopped before pdfminer sees it."""
+    import base64
+    import binascii
+    total = 0
+    pos = 0
+    while True:
+        at = raw.find(b"stream", pos)
+        if at < 0:
+            return
+        pos = at + 6
+        if raw[max(0, at - 3):at] == b"end":
+            continue
+        start = pos
+        if raw[start:start + 2] == b"\r\n":
+            start += 2
+        elif raw[start:start + 1] in (b"\n", b"\r"):
+            start += 1
+        end = raw.find(b"endstream", start)
+        if end < 0:
+            end = len(raw)
+        head = raw[max(0, at - 4096):at]
+        obj = head.rfind(b"obj")
+        names = _filter_names(head[obj + 3:] if obj >= 0 else head)
+        data = raw[start:end]
+        for name in names:
+            budget = MAX_PDF_DECODED - total
+            if name in ("FlateDecode", "Fl"):
+                try:
+                    data = zlib.decompressobj().decompress(data, budget + 1)
+                except zlib.error:
+                    break
+            elif name in ("ASCIIHexDecode", "AHx"):
+                try:
+                    digits = re.sub(rb"[^0-9A-Fa-f]", b"", data.split(b">")[0])
+                    data = binascii.unhexlify(digits[:len(digits) // 2 * 2])
+                except (binascii.Error, ValueError):
+                    break
+            elif name in ("ASCII85Decode", "A85"):
+                try:
+                    data = base64.a85decode(data.strip().removesuffix(b"~>"))
+                except ValueError:
+                    break
+            else:
+                break  # not decoded here: the child refuses LZW, RunLength and CCITTFax; images pass through
+            if len(data) > budget:
+                raise UnreadableFileError(_PDF_TOO_BIG)
+        else:
+            total += len(data) if names else 0
+            if total > MAX_PDF_DECODED:
+                raise UnreadableFileError(_PDF_TOO_BIG)
+
+
+def _child_main(conn, target, arg) -> None:
+    import sys
+    if sys.platform.startswith("linux"):
+        try:
+            import resource
+            resource.setrlimit(resource.RLIMIT_AS, (_CHILD_MEMORY, _CHILD_MEMORY))
+        except (ImportError, ValueError, OSError):  # pragma: no cover
+            pass
+    try:
+        msg = ("ok", target(arg))
+    except UnreadableFileError as exc:
+        msg = ("err", str(exc))
+    except BaseException:
+        msg = ("err", _NO_TABLE)
+    try:
+        conn.send(msg)
+    finally:
+        conn.close()
+
+
+def _run_isolated(target, arg, timeout: float):
+    """target(arg) in a spawned child process with a wall-clock timeout. The child is killed on
+    timeout. Returns the result or raises UnreadableFileError."""
+    import multiprocessing
+    ctx = multiprocessing.get_context("spawn")
+    recv, send = ctx.Pipe(duplex=False)
+    proc = ctx.Process(target=_child_main, args=(send, target, arg), daemon=True)
+    proc.start()
+    send.close()
+    try:
+        if not recv.poll(timeout):
+            raise UnreadableFileError(_PDF_TOO_SLOW)
+        try:
+            kind, value = recv.recv()
+        except (EOFError, OSError):
+            raise UnreadableFileError(_NO_TABLE) from None
+    finally:
+        if proc.is_alive():
+            proc.kill()
+        proc.join(5)
+        recv.close()
+    if kind == "err":
+        raise UnreadableFileError(value)
+    return value
+
+
+def _pdf_rows(raw: bytes) -> list[list[str]]:
+    """Rows of a PDF statement, parsed in a child process (see _run_isolated) after a bounded scan of
+    every stream, so a decompression bomb or a runaway parse can't take the app down."""
+    if _has_encrypt_entry(raw):
+        raise UnreadableFileError(_PDF_PROTECTED)
+    _check_stream_sizes(raw)
+    return _run_isolated(_pdf_rows_inner, raw, PDF_TIMEOUT_S)
+
+
+def _pdf_rows_inner(raw: bytes) -> list[list[str]]:
+    try:
+        import pdfplumber
+        from pdfminer import pdftypes
+    except ImportError:  # pragma: no cover - pinned in requirements.txt
+        raise UnreadableFileError(_NO_TABLE) from None
+    shim = _BoundedZlib()
+    pdftypes.zlib = shim  # child process only: every Flate decode in pdfminer is now capped
+
+    def _refuse_filter(*_args, **_kwargs):
+        shim.refused = True  # pdfplumber/pdfminer can wrap or swallow the error, so remember it
+        raise UnreadableFileError(_PDF_FILTER)
+
+    # LZW, RunLength and CCITTFax expand without a cap; statements only need Flate, so refuse them.
+    # decode() looks these names up in pdftypes at call time, so direct, indirect and hex-escaped
+    # filters all reach the patched functions. ASCII85/ASCIIHex grow at most 2x of the capped input;
+    # DCT, JBIG2 and JPX are passthroughs in pdfminer (no decoding), so they are left alone.
+    pdftypes.lzwdecode = _refuse_filter
+    pdftypes.rldecode = _refuse_filter
+    pdftypes.ccittfaxdecode = _refuse_filter
+    # pdfminer allocates about 9 bytes per column for a PNG predictor (/Columns near 1e9 is GBs, and
+    # Windows has no memory cap). One row of a statement stream is tiny, so refuse past 1,000,000 bytes.
+    _real_png_predictor = pdftypes.apply_png_predictor
+
+    def _bounded_png_predictor(pred, colors, columns, bitspercomponent, data):
+        if colors * columns * bitspercomponent // 8 > 1_000_000:
+            shim.tripped = True  # reported as the too-big message even if pdfplumber wraps the error
+            raise UnreadableFileError(_PDF_TOO_BIG)
+        return _real_png_predictor(pred, colors, columns, bitspercomponent, data)
+
+    pdftypes.apply_png_predictor = _bounded_png_predictor
+    try:
+        pdf = pdfplumber.open(io.BytesIO(raw))
+    except Exception as exc:
+        if shim.refused:
+            raise UnreadableFileError(_PDF_FILTER) from None
+        if shim.tripped:
+            raise UnreadableFileError(_PDF_TOO_BIG) from None
+        text = f"{type(exc).__name__} {exc} {exc!r}".lower()  # pdfplumber 0.11.9 wraps the cause in args
+        if "password" in text or "encrypt" in text:
+            raise UnreadableFileError(_PDF_PROTECTED) from None
+        raise UnreadableFileError(_NO_TABLE) from None
+    try:
+        doc = pdf.doc
+        if getattr(doc, "encryption", None) is not None or any(
+                "Encrypt" in getattr(x, "trailer", {}) for x in getattr(doc, "xrefs", [])):
+            raise UnreadableFileError(_PDF_PROTECTED)
+        pages = pdf.pages
+        if len(pages) > MAX_PDF_PAGES:
+            raise UnreadableFileError(f"That PDF has more than {MAX_PDF_PAGES} pages. Download a shorter "
+                                      "date range, or a CSV from your bank, then upload again.")
+        table_rows: list[list[str]] = []
+        lines: list[str] = []
+        for page in pages:
+            for table in page.extract_tables():
+                rows = [[_clean_cell(c) for c in r] for r in table]
+                if _has_table(rows):
+                    table_rows += rows
+            lines += (page.extract_text() or "").splitlines()
+    except UnreadableFileError:
+        raise
+    except Exception as exc:
+        if shim.refused:
+            raise UnreadableFileError(_PDF_FILTER) from None
+        if shim.tripped:
+            raise UnreadableFileError(_PDF_TOO_BIG) from None
+        text = f"{type(exc).__name__} {exc} {exc!r}".lower()
+        if "password" in text or "encrypt" in text:
+            raise UnreadableFileError(_PDF_PROTECTED) from None
+        raise UnreadableFileError(_NO_TABLE) from None
+    finally:
+        pdf.close()
+    if shim.refused:  # pdfminer can swallow an error inside a lazy page parse
+        raise UnreadableFileError(_PDF_FILTER)
+    if shim.tripped:
+        raise UnreadableFileError(_PDF_TOO_BIG)
+    if table_rows:
+        header = next((r for r in table_rows if _is_header_row(r)), None)
+        if header is not None:  # a header repeated on every page is read once
+            first = table_rows.index(header)
+            table_rows = [r for i, r in enumerate(table_rows) if r != header or i == first]
+        return table_rows
+    rows = _pdf_text_rows(lines)
+    if not rows:
+        raise UnreadableFileError(_NO_TABLE)
+    return [["Date", "Description", "Amount"]] + rows
 
 
 def _match(columns: list[str], hints: tuple[str, ...], taken: set[str]) -> str | None:

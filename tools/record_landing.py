@@ -42,7 +42,8 @@ URL = f"http://localhost:{PORT}"
 OUT = os.path.join(ROOT, "assets", "landing-howto.mp4")
 POSTER = os.path.join(ROOT, "assets", "landing-howto-poster.png")
 VIEW = dict(width=1280, height=720)    # CSS pixels, and the size of the finished video
-MAX_BYTES = 4_000_000                  # the site's budget for this file
+SAMPLE_PDF = os.path.join(ROOT, "tests", "fixtures", "sample_statement.pdf")    # fictional, from tools/make_sample_pdf.py
+MAX_BYTES = 4_000_000                 # the site's budget for this file
 CARD_HOLD = 1.6                        # seconds the title card is held at the start of the finished video
 POSTER_AT = 0.5                        # seconds into the finished video: a frame inside the title card
 SHRINK_CRFS = (32, 34, 36)             # tried in turn if crf 30 comes out over MAX_BYTES
@@ -123,6 +124,7 @@ CAPTIONS = {
     "paths": "Two paths: upload your bank file, or try the Playground.",
     "files": "What files work: CSV exports from your bank or card site.",
     "best": "Best way to use it: a few months of history, uploaded, then review.",
+    "pdf": "A PDF works too: we turn it into a CSV you can download.",
     "playground": "Playground: for typed amounts, with practice money",
     "help_open": "Stuck? Open Need help.",
     "help_ask": "Tap a starter question.",
@@ -325,6 +327,19 @@ def record(browser, video_dir, clips):
 
     d.line("best")
     d.spot(".st-key-home_best", settle=100)
+    d.wait_out()
+
+    # 1b. Upload: a fictional sample PDF is chosen while the page loads (that stretch is cut), then the voice line
+    #     plays over the note and the Download as CSV button. The button is spotlighted, never clicked.
+    d.go("Upload", "Start", slug="upload")
+    d.load(".st-key-csv_file")
+    d.clicked = time.monotonic() - t0
+    page.locator('.st-key-csv_file input[type="file"]').set_input_files(SAMPLE_PDF)
+    d.load(".st-key-pdf_csv_download", top=False)
+    d.line("pdf")
+    d.spot('[data-testid="stAlert"]', settle=100)
+    d.point(".st-key-pdf_csv_download button")
+    d.spot(".st-key-pdf_csv_download", settle=100)
     d.wait_out()
 
     # 2. the Playground: one short action (the first visit fetches prices, cut out)

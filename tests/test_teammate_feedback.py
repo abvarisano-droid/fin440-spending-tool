@@ -84,15 +84,16 @@ def _home():
 
 def test_guide_step_1_text_names_upload_sample_and_playground():
     texts, links = _step(_guide(), "guide_step_1")
-    assert "Upload a CSV file, generate a sample statement, or plug in numbers in the Playground." in texts
+    assert "Upload a CSV or PDF file, generate a sample statement, or plug in numbers in the Playground." in texts
     assert not any("Try the Playground with practice money, or load your own bank file." in t for t in texts)
     assert _targets(links) == [("Go to Playground", "playground")]
 
 
 def test_guide_step_2_starts_with_the_bank_file_condition():
     texts, links = _step(_guide(), "guide_step_2")
-    want = ("If uploading a bank file, upload a CSV from your bank or card, check the columns the app guessed, "
-            "then press Load transactions. Or press Use the sample statement to try a fictional one.")
+    want = ("If uploading a bank file, upload a CSV from your bank or card (a text PDF also works, CSV is best), "
+            "check the columns the app guessed, then press Load transactions. Or press Use the sample statement to try "
+            "a fictional one.")
     assert want in texts
     assert _targets(links) == [("Go to Upload", "upload")]
 

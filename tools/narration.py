@@ -45,6 +45,7 @@ LANDING_LINES = {
     "paths": "Home has two paths. Upload your bank file, or try the Playground if you have no file.",
     "files": "What files work? A CSV export from your bank or card website, up to ten megabytes.",
     "best": "Best way to use it: export a few months of history, upload it, then review your categories.",
+    "pdf": "Got a PDF statement? Upload it, and we turn it into a CSV you can download.",
     "playground": "The Playground takes typed amounts and practice money. Change a box, and the chart updates.",
     "help_open": "Stuck? Open Need help.",
     "help_ask": "Tap a starter question, and the answer comes back in steps.",
