@@ -296,7 +296,6 @@ h3 {
   width: 360px;
   max-width: calc(100vw - 2rem) !important;
   min-width: min(340px, calc(100vw - 2rem));
-  height: calc(100vh - 128px - 24px);
   max-height: calc(100vh - 128px - 24px);
   overflow-y: auto;
   transform: none !important;
@@ -316,7 +315,6 @@ h3 {
     width: calc(100vw - 2rem);
     right: 1rem;
     top: 120px !important;
-    height: calc(100vh - 120px - 24px);
     max-height: calc(100vh - 120px - 24px);
   }
 }
@@ -440,7 +438,7 @@ h3 {
 .st-key-roth_mc_controls,
 .st-key-roth_redirect,
 .st-key-proof_checks,
-[class*="st-key-chart_"] {
+[class*="st-key-chart_"]:not([class*="_view"]) {
   position: relative;
   isolation: isolate;
   gap: 0.75rem;
@@ -464,7 +462,7 @@ h3 {
 .st-key-roth_mc_controls::after,
 .st-key-roth_redirect::after,
 .st-key-proof_checks::after,
-[class*="st-key-chart_"]::after {
+[class*="st-key-chart_"]:not([class*="_view"])::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -477,7 +475,7 @@ h3 {
 }
 
 /* Chart cards: the Kronos frame, a thin cyan rule along the top edge. */
-[class*="st-key-chart_"]::before,
+[class*="st-key-chart_"]:not([class*="_view"])::before,
 .st-key-shadow_compare::before {
   content: "";
   position: absolute;
@@ -791,7 +789,7 @@ button[data-variant="pills"]:is([aria-checked="true"], [aria-pressed="true"], [d
   .st-key-roth_mc_controls:hover,
   .st-key-roth_redirect:hover,
   .st-key-proof_checks:hover,
-  [class*="st-key-chart_"]:hover {
+  [class*="st-key-chart_"]:not([class*="_view"]):hover {
     transform: translateY(-3px);
     box-shadow: var(--ss-hi), var(--ss-depth-3);
   }
@@ -806,7 +804,7 @@ button[data-variant="pills"]:is([aria-checked="true"], [aria-pressed="true"], [d
   .st-key-roth_mc_controls:hover::after,
   .st-key-roth_redirect:hover::after,
   .st-key-proof_checks:hover::after,
-  [class*="st-key-chart_"]:hover::after {
+  [class*="st-key-chart_"]:not([class*="_view"]):hover::after {
     opacity: 1;
   }
 
@@ -864,6 +862,24 @@ button[data-variant="pills"]:active,
 
 [data-testid="stNumberInputContainer"] button {
   background: transparent !important;
+}
+
+[data-testid="stNumberInputContainer"] button:hover {
+  background: rgba(10, 113, 108, 0.12) !important;
+}
+
+[data-testid="stNumberInputContainer"] button:active {
+  background: rgba(10, 113, 108, 0.22) !important;
+}
+
+/* Streamlit 1.64 removes the +/- buttons from a number input narrower than 7.5rem (120px).
+   A row holding one wraps instead of squeezing, so every input keeps at least 140px. */
+[data-testid="stHorizontalBlock"]:has([data-testid="stNumberInput"]) {
+  flex-wrap: wrap;
+}
+
+[data-testid="stHorizontalBlock"]:has([data-testid="stNumberInput"]) > [data-testid="stColumn"] {
+  min-width: 140px !important;
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -1024,11 +1040,26 @@ button[data-variant="pills"]:active,
 }
 
 /* fit-x charts already match the column; overflow hidden would clip long y-axis labels. */
-[class*="st-key-chart_"] [data-testid="stVegaLiteChart"],
-[class*="st-key-chart_"] [data-testid="stVegaLiteChart"] svg,
+[class*="st-key-chart_"]:not([class*="_view"]) [data-testid="stVegaLiteChart"],
+[class*="st-key-chart_"]:not([class*="_view"]) [data-testid="stVegaLiteChart"] svg,
 .st-key-shadow_compare [data-testid="stVegaLiteChart"],
 .st-key-shadow_compare [data-testid="stVegaLiteChart"] svg {
   overflow: visible !important;
+}
+
+/* The Chart | Data toggle above every chart (core/ui.chart) replaces Streamlit's chart toolbar,
+   whose "Show data" has no way back (the dataframe toolbar is clipped by overflow: hidden above).
+   Scoped to the _view control (chart key plus _view): 44px tap targets and a little air above the row. */
+[class*="chart_"][class*="_view"] {
+  margin-top: 8px;
+}
+
+[class*="chart_"][class*="_view"] button[data-variant="segmented_control"] {
+  min-height: 44px;
+}
+
+[data-testid="stElementContainer"]:has([data-testid="stVegaLiteChart"]) [data-testid="stElementToolbar"] {
+  display: none !important;
 }
 
 /* Chart toolbar: on touch screens it covers card titles and cannot be hovered away. */
@@ -1180,12 +1211,12 @@ button[data-variant="pills"]:focus-visible,
   .st-key-roth_mc_controls,
   .st-key-roth_redirect,
   .st-key-proof_checks,
-  [class*="st-key-chart_"] {
+  [class*="st-key-chart_"]:not([class*="_view"]) {
     padding: 18px 16px !important;
     border-radius: 20px !important;
   }
 
-  [class*="st-key-chart_"]::before,
+  [class*="st-key-chart_"]:not([class*="_view"])::before,
   .st-key-shadow_compare::before {
     left: 20px;
     right: 20px;
@@ -1350,7 +1381,7 @@ button[data-variant="pills"]:focus-visible,
   .st-key-roth_mc_controls,
   .st-key-roth_redirect,
   .st-key-proof_checks,
-  [class*="st-key-chart_"],
+  [class*="st-key-chart_"]:not([class*="_view"]),
   [class*="_kpis"] [data-testid="stMetric"],
   [data-testid="stExpander"] details {
     background: #ffffff !important;
@@ -1376,7 +1407,7 @@ button[data-variant="pills"]:focus-visible,
   .st-key-roth_mc_controls,
   .st-key-roth_redirect,
   .st-key-proof_checks,
-  [class*="st-key-chart_"],
+  [class*="st-key-chart_"]:not([class*="_view"]),
   [class*="_kpis"] [data-testid="stMetric"],
   [data-testid="stExpander"] details,
   [data-testid="stHeader"] [data-testid="stExpandSidebarButton"],
@@ -1650,7 +1681,7 @@ button[data-variant="pills"]:focus-visible,
 }
 
 /* Chart cards: the Kronos top rule now runs page color, cyan, then the page's second color. */
-[class*="st-key-chart_"]::before,
+[class*="st-key-chart_"]:not([class*="_view"])::before,
 .st-key-shadow_compare::before,
 .st-key-play_chart::before,
 .st-key-play_roth_chart::before {

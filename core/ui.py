@@ -7,7 +7,10 @@ need a new helper, add a request to HANDOFF.md. Keep the function signatures sta
 
 from __future__ import annotations
 
+import inspect
+import re
 from contextlib import contextmanager
+from pathlib import Path
 
 import altair as alt
 import streamlit as st
@@ -364,8 +367,113 @@ def kpi_row(key: str, items: list[dict]) -> None:
                 col.metric(**kwargs)
 
 
+def _chart_frames(c) -> list[pd.DataFrame]:
+    """Every DataFrame behind a chart, walking layers and concatenations."""
+    found: list[pd.DataFrame] = []
+    data = getattr(c, "data", None)
+    if isinstance(data, pd.DataFrame):
+        found.append(data)
+    for attr in ("layer", "hconcat", "vconcat", "concat"):
+        for child in getattr(c, attr, None) or []:
+            found.extend(_chart_frames(child))
+    return found
+
+
+def _encoding_meta(spec: dict) -> dict[str, dict]:
+    """field -> {title, format} read from the chart's own encodings (tooltips first), so the data
+    table says what the chart says."""
+    meta: dict[str, dict] = {}
+
+    def visit(node) -> None:
+        if isinstance(node, list):
+            for item in node:
+                visit(item)
+        elif isinstance(node, dict):
+            enc = node.get("encoding")
+            if isinstance(enc, dict):
+                for channel in sorted(enc, key=lambda ch: ch != "tooltip"):
+                    for spec_ in enc[channel] if isinstance(enc[channel], list) else [enc[channel]]:
+                        if not isinstance(spec_, dict) or "field" not in spec_:
+                            continue
+                        slot = meta.setdefault(spec_["field"], {})
+                        title = spec_.get("title")
+                        if title and "title" not in slot:
+                            slot["title"] = title
+                        fmt = spec_.get("format") or (spec_.get("axis") or {}).get("format")
+                        if fmt and "format" not in slot:
+                            slot["format"] = fmt
+            for value in node.values():
+                if isinstance(value, (dict, list)):
+                    visit(value)
+
+    visit(spec)
+    return meta
+
+
+def _format_cell(fmt: str | None):
+    """A d3 format like $,.2f, $,.0f, .1% or % as a Python formatter, or None."""
+    m = re.fullmatch(r"(\$?),?(?:\.(\d))?([f%])", fmt or "")
+    if not m:
+        return None
+    money, places, kind = m.group(1), int(m.group(2) or 0), m.group(3)
+    if kind == "%":
+        return lambda v: "" if pd.isna(v) else f"{v:.{places}%}"
+    return lambda v: "" if pd.isna(v) else f"{'$' if money else ''}{v:,.{places}f}"
+
+
+def chart_data_table(c) -> pd.DataFrame | None:
+    """The chart's data as a readable table: titled columns, $ and % formatted, no index."""
+    frames = _chart_frames(c)
+    if not frames:
+        return None
+    df = max(frames, key=len).reset_index(drop=True)
+    try:
+        meta = _encoding_meta(c.to_dict())
+    except Exception:  # an unusual spec still gets a table, just with raw names
+        meta = {}
+    out = pd.DataFrame(index=df.index)
+    for col in df.columns:
+        info = meta.get(col, {})
+        title = info.get("title")
+        if not title:
+            pct = re.fullmatch(r"p(\d+)", str(col))
+            title = f"{pct.group(1)}th percentile" if pct else str(col).replace("_", " ").capitalize()
+        if title in out.columns:
+            title = f"{title} ({col})"
+        series = df[col]
+        if pd.api.types.is_datetime64_any_dtype(series):
+            monthly = (series.dt.day == 1).all()
+            out[title] = series.dt.strftime("%b %Y" if monthly else "%b %d, %Y")
+            continue
+        fmt = _format_cell(info.get("format")) if pd.api.types.is_numeric_dtype(series) else None
+        out[title] = series.map(fmt) if fmt else series
+    return out
+
+
+def _call_site_key() -> str:
+    """A stable per-call-site key for charts whose page passed none."""
+    frame = inspect.currentframe()
+    here = Path(__file__).resolve()
+    while frame is not None and Path(frame.f_code.co_filename).resolve() == here:
+        frame = frame.f_back
+    if frame is None:
+        return "chart_anon"
+    return f"chart_{Path(frame.f_code.co_filename).stem}_{frame.f_lineno}"
+
+
 def chart(c: alt.Chart, key: str | None = None) -> None:
-    """Every chart goes through here so axis, legend and font styling live in one place."""
+    """Every chart goes through here so axis, legend and font styling live in one place.
+
+    A "Chart | Data" control above it (key `<key>_view`) swaps the chart for a formatted table of its
+    data and back. Streamlit's own chart toolbar is hidden in CSS so this is the one way to do it."""
+    view_key = f"{key or _call_site_key()}_view"
+    table = chart_data_table(c)
+    if table is not None:
+        view = st.segmented_control("Chart view", ["Chart", "Data"], default="Chart", key=view_key,
+                                    required=True, label_visibility="collapsed", width="content")
+        if view == "Data":
+            st.dataframe(table, hide_index=True, key=f"{view_key}_table")
+            return
     c = _apply_named_series_colors(c)
     c = _tight_age_axis(c)
     c = (

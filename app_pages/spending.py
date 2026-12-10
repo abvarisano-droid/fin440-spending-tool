@@ -51,7 +51,7 @@ by_cat = (
 )
 by_cat["share"] = by_cat["amount"] / total
 
-c1, c2 = st.columns([3, 2])
+c1, c2 = st.columns([3, 2], vertical_alignment="top")
 with c1, ui.section("chart_by_category", "By category"):
     ui.chart(
         alt.Chart(by_cat)
