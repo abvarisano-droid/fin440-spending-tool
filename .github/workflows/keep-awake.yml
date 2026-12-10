@@ -1,0 +1,54 @@
+name: Keep app awake
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"  # every 6 hours, off the hour
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: keep-awake
+  cancel-in-progress: false
+
+jobs:
+  wake:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Date guard
+        id: guard
+        run: |
+          until="2026-12-16"
+          today="$(TZ=America/New_York date +%F)"
+          if [[ "$today" > "$until" ]]; then
+            echo "Past $until (today is $today): skipping the wake."
+            echo "active=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "active=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Check out
+        if: steps.guard.outputs.active == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        if: steps.guard.outputs.active == 'true'
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Install Playwright
+        if: steps.guard.outputs.active == 'true'
+        run: pip install playwright==1.65.3
+
+      - name: Install Chromium
+        if: steps.guard.outputs.active == 'true'
+        run: python -m playwright install --with-deps chromium
+
+      - name: Wake the app
+        if: steps.guard.outputs.active == 'true'
+        run: python tools/wake_app.py
