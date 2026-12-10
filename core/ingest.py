@@ -11,7 +11,12 @@ from __future__ import annotations
 
 import csv
 import io
+import json
+import os
 import re
+import struct
+import subprocess
+import sys
 import unicodedata
 import zlib
 from dataclasses import dataclass
@@ -220,13 +225,16 @@ _PDF_AMOUNT = r"[-+(]*\$?-?\d[\d,]*\.\d{2}\)?-?(?:\s?CR)?"
 _PDF_LINE = re.compile(rf"^\s*({_PDF_DATE})\s+(.+?)\s+({_PDF_AMOUNT})(?:\s+({_PDF_AMOUNT}))?\s*$")
 
 
+_PDF_SPLIT_SIGN = ("This PDF lists debits and credits in separate columns, so the sign of "
+                   f"each amount can't be read safely. {_PDF_ADVICE}")
+
+
 def _pdf_text_rows(lines: list[str]) -> list[list[str]]:
     """Date, Description, Amount rows from text lines: a leading date and one trailing amount. If a
     header line names a Balance column, a line ending in two amounts takes the first. Any other
     line is skipped, never guessed at."""
     if any(_is_split_sign_header(ln) for ln in lines):
-        raise UnreadableFileError("This PDF lists debits and credits in separate columns, so the sign of "
-                                  f"each amount can't be read safely. {_PDF_ADVICE}")
+        raise UnreadableFileError(_PDF_SPLIT_SIGN)
     balance = any(re.search(r"\bbalance\b", ln, re.I) and re.search(r"\bdate\b", ln, re.I) for ln in lines)
     rows = []
     for ln in lines:
@@ -370,59 +378,154 @@ def _check_stream_sizes(raw: bytes) -> None:
                 raise UnreadableFileError(_PDF_TOO_BIG)
 
 
-def _child_main(conn, target, arg) -> None:
-    import sys
-    if sys.platform.startswith("linux"):
+def _read_proc_status() -> str:
+    try:
+        with open("/proc/self/status", encoding="ascii", errors="replace") as fh:
+            return fh.read()
+    except OSError:
+        return ""
+
+
+def _limit_from_status(status_text: str, headroom: int = _CHILD_MEMORY) -> int | None:
+    """The address-space limit for the child: its current VmSize plus headroom, or None when the
+    size can't be read (then no limit is set rather than one that is too small)."""
+    m = re.search(r"^VmSize:\s*(\d+)\s*kB", status_text, re.M)
+    return int(m.group(1)) * 1024 + headroom if m else None
+
+
+def _apply_memory_limit(resource_mod) -> None:
+    limit = _limit_from_status(_read_proc_status())
+    if limit is not None:
+        resource_mod.setrlimit(resource_mod.RLIMIT_AS, (limit, limit))
+
+
+def _import_pdf_libs() -> None:
+    """Import the PDF libraries before the memory limit is set, so it bounds only parsing growth."""
+    try:
+        import pdfminer.pdftypes  # noqa: F401
+        import pdfplumber  # noqa: F401
+    except ImportError:  # pragma: no cover - the target reports it
+        pass
+
+
+_PDF_PAGES = (f"That PDF has more than {MAX_PDF_PAGES} pages. Download a shorter "
+              "date range, or a CSV from your bank, then upload again.")
+_ERROR_MESSAGES = {"no_table": _NO_TABLE, "too_big": _PDF_TOO_BIG, "filter": _PDF_FILTER,
+                   "protected": _PDF_PROTECTED, "pages": _PDF_PAGES,
+                   "split_sign": _PDF_SPLIT_SIGN}
+_REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+_WORKER_SCRIPT = os.path.join(_REPO_ROOT, "core", "pdf_worker.py")
+_MAX_WORKER_OUTPUT = 4 * 1024 * 1024
+_MAX_WORKER_STDERR = 16 * 1024
+_SAFE_PREFIX = "pdf worker error:"
+
+
+def _error_code(message: str) -> str:
+    """The worker's code for one of our own refusal messages (anything else reads as no_table)."""
+    for code, text in _ERROR_MESSAGES.items():
+        if text == message:
+            return code
+    return "no_table"
+
+
+def _log_worker_error(exc: BaseException) -> None:
+    """One stderr line with the exception type and where it was raised, never its text (which can
+    hold statement contents)."""
+    tb = exc.__traceback__
+    while tb is not None and tb.tb_next is not None:
+        tb = tb.tb_next
+    where = (f"{os.path.basename(tb.tb_frame.f_code.co_filename)}:{tb.tb_lineno}"
+             if tb is not None else "unknown:0")
+    print(f"{_SAFE_PREFIX} {type(exc).__name__} at {where}", file=sys.stderr, flush=True)
+
+
+def _worker_command() -> list[str]:
+    # -I drops the cwd, PYTHONPATH and the script directory from sys.path, so `-m core.pdf_worker`
+    # cannot find core; the script path works because the worker adds the repo root itself.
+    return [sys.executable, "-I", _WORKER_SCRIPT]
+
+
+def _log_worker_failure(returncode, stderr: bytes) -> None:
+    lines = [ln for ln in stderr.decode("utf-8", "replace").splitlines() if ln.startswith(_SAFE_PREFIX)]
+    print(f"pdf worker failed: exit {returncode}; {' | '.join(lines)[:300]}", file=sys.stderr, flush=True)
+
+
+def _run_worker(raw: bytes, timeout: float, cmd: list[str] | None = None) -> list[list[str]]:
+    """Parse raw in a plain subprocess (see core/pdf_worker.py) with a wall-clock timeout. The worker
+    is killed on timeout or if it writes too much. Returns the rows or raises UnreadableFileError."""
+    import threading
+    proc = subprocess.Popen(cmd or _worker_command(), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                            stderr=subprocess.PIPE, cwd=_REPO_ROOT)
+    out, err = bytearray(), bytearray()
+    over = threading.Event()
+
+    def feed() -> None:
         try:
-            import resource
-            resource.setrlimit(resource.RLIMIT_AS, (_CHILD_MEMORY, _CHILD_MEMORY))
-        except (ImportError, ValueError, OSError):  # pragma: no cover
+            proc.stdin.write(struct.pack(">Q", len(raw)) + raw)
+            proc.stdin.close()
+        except OSError:  # the worker already exited
             pass
-    try:
-        msg = ("ok", target(arg))
-    except UnreadableFileError as exc:
-        msg = ("err", str(exc))
-    except BaseException:
-        msg = ("err", _NO_TABLE)
-    try:
-        conn.send(msg)
-    finally:
-        conn.close()
 
+    def drain_out() -> None:
+        while chunk := proc.stdout.read(65536):
+            out.extend(chunk)
+            if len(out) > _MAX_WORKER_OUTPUT:
+                over.set()
+                proc.kill()
+                return
 
-def _run_isolated(target, arg, timeout: float):
-    """target(arg) in a spawned child process with a wall-clock timeout. The child is killed on
-    timeout. Returns the result or raises UnreadableFileError."""
-    import multiprocessing
-    ctx = multiprocessing.get_context("spawn")
-    recv, send = ctx.Pipe(duplex=False)
-    proc = ctx.Process(target=_child_main, args=(send, target, arg), daemon=True)
-    proc.start()
-    send.close()
+    def drain_err() -> None:
+        while chunk := proc.stderr.read(65536):
+            if len(err) < _MAX_WORKER_STDERR:
+                err.extend(chunk[:_MAX_WORKER_STDERR - len(err)])
+
+    threads = [threading.Thread(target=t, daemon=True) for t in (feed, drain_out, drain_err)]
     try:
-        if not recv.poll(timeout):
+        for t in threads:
+            t.start()
+        threads[1].join(timeout)
+        if threads[1].is_alive():
             raise UnreadableFileError(_PDF_TOO_SLOW)
-        try:
-            kind, value = recv.recv()
-        except (EOFError, OSError):
-            raise UnreadableFileError(_NO_TABLE) from None
     finally:
-        if proc.is_alive():
+        if proc.poll() is None:
             proc.kill()
-        proc.join(5)
-        recv.close()
-    if kind == "err":
-        raise UnreadableFileError(value)
-    return value
+        try:
+            proc.wait(5)
+        except subprocess.TimeoutExpired:  # pragma: no cover
+            pass
+        for t in threads:
+            t.join(5)
+        for stream in (proc.stdin, proc.stdout, proc.stderr):
+            try:
+                stream.close()
+            except OSError:  # pragma: no cover
+                pass
+    payload = None
+    if not over.is_set():
+        try:
+            payload = json.loads(bytes(out))
+        except ValueError:
+            payload = None
+    if not isinstance(payload, dict) or ("rows" not in payload and "error" not in payload):
+        _log_worker_failure(proc.returncode, bytes(err))
+        raise UnreadableFileError(_NO_TABLE)
+    if "error" in payload:
+        if proc.returncode != 0 or _SAFE_PREFIX.encode() in err:
+            _log_worker_failure(proc.returncode, bytes(err))
+        raise UnreadableFileError(_ERROR_MESSAGES.get(payload["error"], _NO_TABLE))
+    if proc.returncode != 0 or not isinstance(payload["rows"], list):
+        _log_worker_failure(proc.returncode, bytes(err))
+        raise UnreadableFileError(_NO_TABLE)
+    return payload["rows"]
 
 
 def _pdf_rows(raw: bytes) -> list[list[str]]:
-    """Rows of a PDF statement, parsed in a child process (see _run_isolated) after a bounded scan of
+    """Rows of a PDF statement, parsed in a worker subprocess (see _run_worker) after a bounded scan of
     every stream, so a decompression bomb or a runaway parse can't take the app down."""
     if _has_encrypt_entry(raw):
         raise UnreadableFileError(_PDF_PROTECTED)
     _check_stream_sizes(raw)
-    return _run_isolated(_pdf_rows_inner, raw, PDF_TIMEOUT_S)
+    return _run_worker(raw, PDF_TIMEOUT_S)
 
 
 def _pdf_rows_inner(raw: bytes) -> list[list[str]]:
@@ -466,6 +569,7 @@ def _pdf_rows_inner(raw: bytes) -> list[list[str]]:
         text = f"{type(exc).__name__} {exc} {exc!r}".lower()  # pdfplumber 0.11.9 wraps the cause in args
         if "password" in text or "encrypt" in text:
             raise UnreadableFileError(_PDF_PROTECTED) from None
+        _log_worker_error(exc)
         raise UnreadableFileError(_NO_TABLE) from None
     try:
         doc = pdf.doc
@@ -474,8 +578,7 @@ def _pdf_rows_inner(raw: bytes) -> list[list[str]]:
             raise UnreadableFileError(_PDF_PROTECTED)
         pages = pdf.pages
         if len(pages) > MAX_PDF_PAGES:
-            raise UnreadableFileError(f"That PDF has more than {MAX_PDF_PAGES} pages. Download a shorter "
-                                      "date range, or a CSV from your bank, then upload again.")
+            raise UnreadableFileError(_PDF_PAGES)
         table_rows: list[list[str]] = []
         lines: list[str] = []
         for page in pages:
@@ -494,6 +597,7 @@ def _pdf_rows_inner(raw: bytes) -> list[list[str]]:
         text = f"{type(exc).__name__} {exc} {exc!r}".lower()
         if "password" in text or "encrypt" in text:
             raise UnreadableFileError(_PDF_PROTECTED) from None
+        _log_worker_error(exc)
         raise UnreadableFileError(_NO_TABLE) from None
     finally:
         pdf.close()

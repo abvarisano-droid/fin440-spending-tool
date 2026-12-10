@@ -2,6 +2,7 @@
 All data is fictional; PDFs are built in memory."""
 from __future__ import annotations
 
+import sys
 import time
 import zlib
 
@@ -148,10 +149,13 @@ def test_nested_flate_bomb_is_refused_quickly():
     assert time.monotonic() - start < BOMB_LIMIT_S
 
 
-def test_a_slow_child_is_killed_at_the_timeout():
+def test_a_slow_worker_is_killed_at_the_timeout(tmp_path):
+    script = tmp_path / "slow_worker.py"
+    script.write_text("import time\ntime.sleep(600)\n")  # a worker that would sleep 10 minutes
     start = time.monotonic()
-    with pytest.raises(ingest.UnreadableFileError):
-        ingest._run_isolated(time.sleep, 600, 1.0)  # a child that would sleep 10 minutes
+    with pytest.raises(ingest.UnreadableFileError) as e:
+        ingest._run_worker(b"x", 1.0, cmd=[sys.executable, "-I", str(script)])
+    assert str(e.value) == ingest._PDF_TOO_SLOW
     assert time.monotonic() - start < 15
 
 
