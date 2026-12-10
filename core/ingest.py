@@ -370,19 +370,52 @@ def _check_stream_sizes(raw: bytes) -> None:
                 raise UnreadableFileError(_PDF_TOO_BIG)
 
 
+def _read_proc_status() -> str:
+    try:
+        with open("/proc/self/status", encoding="ascii", errors="replace") as fh:
+            return fh.read()
+    except OSError:
+        return ""
+
+
+def _limit_from_status(status_text: str, headroom: int = _CHILD_MEMORY) -> int | None:
+    """The address-space limit for the child: its current VmSize plus headroom, or None when the
+    size can't be read (then no limit is set rather than one that is too small)."""
+    m = re.search(r"^VmSize:\s*(\d+)\s*kB", status_text, re.M)
+    return int(m.group(1)) * 1024 + headroom if m else None
+
+
+def _apply_memory_limit(resource_mod) -> None:
+    limit = _limit_from_status(_read_proc_status())
+    if limit is not None:
+        resource_mod.setrlimit(resource_mod.RLIMIT_AS, (limit, limit))
+
+
+def _import_pdf_libs() -> None:
+    """Import the PDF libraries before the memory limit is set, so it bounds only parsing growth."""
+    try:
+        import pdfminer.pdftypes  # noqa: F401
+        import pdfplumber  # noqa: F401
+    except ImportError:  # pragma: no cover - the target reports it
+        pass
+
+
 def _child_main(conn, target, arg) -> None:
     import sys
     if sys.platform.startswith("linux"):
         try:
             import resource
-            resource.setrlimit(resource.RLIMIT_AS, (_CHILD_MEMORY, _CHILD_MEMORY))
+            _import_pdf_libs()
+            _apply_memory_limit(resource)
         except (ImportError, ValueError, OSError):  # pragma: no cover
             pass
     try:
         msg = ("ok", target(arg))
     except UnreadableFileError as exc:
         msg = ("err", str(exc))
-    except BaseException:
+    except BaseException as exc:
+        print(f"pdf child failed: {type(exc).__name__}: {exc}"[:500].replace("\n", " "),
+              file=sys.stderr, flush=True)
         msg = ("err", _NO_TABLE)
     try:
         conn.send(msg)
