@@ -33,7 +33,7 @@ def _uses(text):
 def test_runs_on_schedule_and_by_hand_only():
     block = _top_block("on")
     assert [b for b in block if b.endswith(":")] == ["schedule:", "workflow_dispatch:"]
-    assert any(b.startswith('- cron: "17 */6 * * *"') for b in block)
+    assert any(b.startswith('- cron: "41 * * * *"') for b in block)
 
 
 def test_permissions_are_exactly_contents_read():
