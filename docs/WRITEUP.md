@@ -200,11 +200,11 @@ what ships. The AI wrote code, tests and drafts; it did not decide what the proj
 - **Spending:** $6,963.81 over 6 months ($1,160.63/month), from 260 purchases. Wants are 53%
   ($3,684.72, or $614.12/month). Top categories: Shopping $2,052.11, Groceries $1,626.89, Dining $763.66.
 <!-- PRICES:START -->
-- **Shadow portfolio (wants only), priced as of Dec 11, 2026 closes:** the $3,684.72 of wants in VOO
-  would be worth $3,448.05 (-6.42%). The 60/40 VOO/BND mix would be worth $3,547.78.
+- **Shadow portfolio (wants only), priced as of Dec 14, 2026 closes:** the $3,684.72 of wants in VOO
+  would be worth $3,408.65 (-7.49%). The 60/40 VOO/BND mix would be worth $3,527.66.
   Over a short window, which fund wins is mostly luck, so the Roth uses long-run averages.
   The full table is in docs/PRICES-AS-OF.md.
-  Each fund alone, same wants: VOO $3,448.05 (-6.42%); SCHD $3,817.45 (+3.60%); XLV $4,085.73 (+10.88%); QQQ $3,298.52 (-10.48%); GLD $3,199.52 (-13.17%).
+  Each fund alone, same wants: VOO $3,408.65 (-7.49%); SCHD $3,773.69 (+2.41%); XLV $4,061.60 (+10.23%); QQQ $3,253.36 (-11.71%); GLD $3,148.54 (-14.55%).
 <!-- PRICES:END -->
 - **Roth:**
   - $200/month from 21 to 65 at 7% grows to $705,070.79 on $105,600 put in (Excel `FV(0.07/12, 528, -200)`).
