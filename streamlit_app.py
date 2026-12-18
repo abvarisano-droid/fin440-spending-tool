@@ -13,7 +13,7 @@ reload_stale_modules()
 
 from core.state import load_styles  # noqa: E402
 
-st.set_page_config(page_title="Spend Shadow", page_icon=":material/savings:", layout="wide")
+st.set_page_config(page_title="Spend Shadow", page_icon=":material/savings:", layout="wide", menu_items={"About": "Made by Ashton Capes-Varisano"})
 load_styles()
 
 # Eight pages would wrap the top bar, so they sit in three sections: one row, three menus.

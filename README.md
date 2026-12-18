@@ -1,5 +1,7 @@
 # Spend Shadow (FIN 440)
 
+Created by Ashton Capes-Varisano.
+
 **Live:** https://fin440-spending-to-uaoynqbehwjlulmegnfrpf.streamlit.app/
 
 Type an amount, or upload a bank or card CSV or text-based PDF statement, and see where the money went, what it would be worth if every purchase
